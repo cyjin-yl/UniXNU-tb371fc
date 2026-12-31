@@ -54,6 +54,7 @@
 #include <pexpert/pexpert.h>
 #include <string.h>
 extern "C" {
+#include "QcomScm.h"
 #include "GpuPowerBoard.h"
 #include "A650Gmu.h"
 extern const uint8_t native_gpu_gmu_firmware[] __attribute__((weak_import));
@@ -1075,33 +1076,8 @@ extern "C" int tb371fc_first_light_gpu(void (*row)(const char *)) {
            !gpuRead(0x821);
 }
 #else
-// Mode 10. SIP SMC as UniXNU-tb128fu's scmCall (qcom_scm-smc.c): x0 function, x1 arginfo, x2.. arguments; INTERRUPTED (1)
-// resumes with x0 = 1 and the returned x6, V2_EBUSY (-12) retries after 30 ms up to 20 times. This core's IRQs stay masked
-// across the call and its resumes (tb128fu-022: an unmasked init_image was interrupted 10000 times in a row).
-struct ScmRes {int64_t a0; uint64_t a1;};
+// Mode 10.
 uint32_t gScmResumes;
-ScmRes scmCall(uint64_t fn, uint64_t arginfo, uint64_t p0, uint64_t p1, uint64_t p2) {
-    const boolean_t was = ml_set_interrupts_enabled(FALSE);
-    ScmRes out{-1000, 0};
-    uint64_t first = fn, a6 = 0;
-    gScmResumes = 0;
-    for (unsigned resume = 0, busy = 0; resume < 10000; gScmResumes = resume) {
-        register uint64_t x0 asm("x0") = first, x1 asm("x1") = arginfo, x2 asm("x2") = p0, x3 asm("x3") = p1;
-        register uint64_t x4 asm("x4") = p2, x5 asm("x5") = 0, x6 asm("x6") = a6, x7 asm("x7") = 0;
-        asm volatile("smc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x5), "+r"(x6), "+r"(x7)
-                     :: "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
-        if (x0 == 1) {first = 1; a6 = x6; ++resume; continue;}
-        if (int64_t(x0) == -12 && busy++ < 20) {first = fn; a6 = 0; IODelay(30000); continue;}
-        out = ScmRes{int64_t(x0), x1};
-        break;
-    }
-    // init_image lets TrustZone hash and verify the image, well over the 500 us (iPhoneOS default) after which XNU panics.
-    ml_irq_debug_abandon();
-    ml_set_interrupts_enabled(was);
-    return out;
-}
-// ARM_SMCCC_CALL_VAL(STD, SMC_64, OWNER_SIP, svc << 8 | cmd): PIL is service 2 (qcom_scm.h).
-constexpr uint64_t kScmPil(uint32_t cmd) {return 0x42000000u | (0x02u << 8) | cmd;}
 constexpr uint32_t kGpuPasId = 13;                                  // DT qcom,kgsl-hyp qcom,pas-id
 constexpr uint64_t kZapPhys = 0x8681a000, kZapBytes = 0x2000;       // DT pil_gpu_region@8681a000, no-map
 uint32_t le32(const uint8_t *p) {return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;}
@@ -1185,14 +1161,14 @@ bool zapLoad() {
     // qcom_scm_pas_init_image: ARGS(2, VAL, RW).
     z[0] = 3; native_gpu_step = 131;
     uint64_t start = mach_absolute_time();
-    ScmRes r = scmCall(kScmPil(0x01), 2 | (2u << 6), kGpuPasId, metaPhys, 0);
+    ScmRes r = scmInitImage(kGpuPasId, metaPhys, &gScmResumes);
     z[1] = int32_t(r.a0); z[2] = int32_t(r.a1); z[8] = int32_t(msSince(start)); z[7] = int32_t(gScmResumes);
     if (r.a0 || r.a1) return stop(3);
     if (relocate) {
         // qcom_scm_pas_mem_setup: ARGS(3).
         z[0] = 4; native_gpu_step = 132;
         start = mach_absolute_time();
-        r = scmCall(kScmPil(0x02), 3, kGpuPasId, kZapPhys, hi - lo);
+        r = scmMemory(kGpuPasId, kZapPhys, hi - lo);
         z[3] = int32_t(r.a0); z[4] = int32_t(r.a1); z[9] = int32_t(msSince(start));
         if (r.a0 || r.a1) return stop(4);
     }
@@ -1217,7 +1193,7 @@ bool zapLoad() {
     // qcom_scm_pas_auth_and_reset: ARGS(1).
     z[0] = 6; native_gpu_step = 134;
     start = mach_absolute_time();
-    r = scmCall(kScmPil(0x05), 1, kGpuPasId, 0, 0);
+    r = scmStart(kGpuPasId);
     z[5] = int32_t(r.a0); z[6] = int32_t(r.a1); z[10] = int32_t(msSince(start));
     if (r.a0 || r.a1) return stop(6);
     z[0] = 7;   // TrustZone authenticated the zap shader

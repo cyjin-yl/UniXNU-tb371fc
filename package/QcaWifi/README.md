@@ -39,4 +39,5 @@ macOS's own Wi-Fi menu needs Apple's private interface to the driver and does no
 
 ## State
 
-Everything compiles. Nothing has run yet, neither in QEMU nor on the tablet.
+QEMU: the link comes up and the card says who it is; what the driver does next has not been seen yet. Nothing has run on the tablet. OpenBSD has
+the QCA6390 in the driver but not in its list of cards ("notyet"): expect faults in code that nobody has run with this card.

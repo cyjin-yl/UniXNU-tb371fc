@@ -8,6 +8,7 @@
 #include <kern/startup.h>
 #include <kern/thread.h>
 #include <libkern/libkern.h>
+#include <net/bpf.h>
 #include <net/ethernet.h>
 #include <net/if.h>
 #include <net/if_dl.h>
@@ -51,6 +52,7 @@ static errno_t output(ifnet_t interface, mbuf_t packet)
             error = ENOBUFS;
         }
         lck_mtx_unlock(&sending);
+        bpf_tap_out(interface, DLT_EN10MB, packet, NULL, 0);
         busy = true;
     }
     ifnet_stat_increment_out(interface, error ? 0 : 1, error ? 0 : (uint32_t)size, error ? 1 : 0);
@@ -115,6 +117,8 @@ static bool attach(void)
     }
     if (error) {
         printf("TB NET: no interface, error %d\n", error);
+    } else {
+        bpfattach(card, DLT_EN10MB, ETHER_HDR_LEN);     /* the DHCP client sends through it */
     }
     return !error;
 }
@@ -131,6 +135,7 @@ static void take(const uint8_t *frame, uint32_t size)
         ifnet_stat_increment_in(card, 0, 0, 1);
         return;
     }
+    bpf_tap_in(card, DLT_EN10MB, packet, NULL, 0);
     /* The stack wants the packet to start behind the Ethernet header. */
     mbuf_pkthdr_setlen(packet, size);
     mbuf_pkthdr_setrcvif(packet, card);

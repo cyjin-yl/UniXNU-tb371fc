@@ -23,7 +23,7 @@ require = crypto.require
 RECIPES = {".cpp": "route_a_tb371fc_board_hw.cpp.json", ".c": "GeniSpi.c.json"}
 RECIPE_DIRECTORY = "build/route-a-tb371fc-board-hw"
 INCLUDES = ("drivers/Adreno650", "drivers/ArmSmmu4K", "drivers/AdrenoFirmware", "drivers/AdrenoPM4",
-            "drivers/A650Gmu", "drivers/a650-pm4/ffi", "package/Tb371fcGpu", "scripts/route_a_first_light")
+            "drivers/A650Gmu", "drivers/a650-pm4/ffi", "package/Tb371fcGpu", "package/QcomDsp", "scripts/route_a_first_light")
 SOURCES = ("drivers/Adreno650/*.cpp", "drivers/ArmSmmu4K/*.c", "drivers/AdrenoFirmware/*.c",
            "drivers/AdrenoPM4/AdrenoPM4.c", "drivers/A650Gmu/A650Gmu.c", "package/Tb371fcGpu/*.cpp",
            "package/Tb371fcGpu/RouteAGlue.c")

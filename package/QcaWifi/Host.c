@@ -34,6 +34,8 @@
 #include <sys/vnode_internal.h>
 #include <vm/vm_kern_xnu.h>
 #include "Host.h"
+#include "../QcomDsp/Rpmh.h"
+#include "../RootFile/RootFile.h"
 #include "tb371fc_pcie0_wifi.h"
 
 /* boot_progress.c has the real one: a stream of the applications SMMU that is not translated. */
@@ -44,7 +46,6 @@ __attribute__((weak)) bool boot_progress_smmu_bypass(__unused uint32_t stream, _
 #define COHERENT (1u << 20 | 0xfu << 16 | 2u << 22 | 2u << 24 | 2u << 26)
 #define BAR 0x60400000ull                               /* the same address on both sides, in the root complex's 0x60300000-0x63ffffff */
 #define ARENA (48u << 20)
-#define FIRMWARE "/usr/local/share/firmware/"
 #define MSI_ADDRESS 0x820u                              /* of the DBI: Synopsys' own MSI receiver, one word of 32 vectors */
 #define MSI_ENABLE 0x828u
 #define MSI_MASK 0x82cu
@@ -140,49 +141,19 @@ void *tbw_dma_arena(size_t *size, uint64_t *physical)
     return (void *)card.memory;
 }
 
-/* The firmware is the user's and stays out of the kernel: the root volume has it under the names that Linux uses. The caller frees it. */
 int tbw_firmware(const char *name, void **data, size_t *size)
 {
     static const char *const files[][2] = {
-        {"qwx-qca6390-hw2.0-amss", FIRMWARE "ath11k/QCA6390/hw2.0/amss.bin"},
-        {"qwx-qca6390-hw2.0-m3", FIRMWARE "ath11k/QCA6390/hw2.0/m3.bin"},
-        {"qwx-qca6390-hw2.0-board-2", FIRMWARE "ath11k/QCA6390/hw2.0/board-2.bin"},
+        {"qwx-qca6390-hw2.0-amss", ROOT_FILE_FIRMWARE "ath11k/QCA6390/hw2.0/amss.bin"},
+        {"qwx-qca6390-hw2.0-m3", ROOT_FILE_FIRMWARE "ath11k/QCA6390/hw2.0/m3.bin"},
+        {"qwx-qca6390-hw2.0-board-2", ROOT_FILE_FIRMWARE "ath11k/QCA6390/hw2.0/board-2.bin"},
     };
-    vfs_context_t context = vfs_context_kernel();
-    vnode_t file = NULLVP;
-    off_t bytes = 0;
-    int error = ENOENT, left = 0;
     for (size_t at = 0; at < sizeof(files) / sizeof(files[0]); at++) {
-        if (strcmp(files[at][0], name)) {
-            continue;
+        if (!strcmp(files[at][0], name)) {
+            return root_file_read(files[at][1], 16 << 20, data, size);
         }
-        name = files[at][1];
-        error = vnode_open(name, FREAD, 0, 0, &file, context);
-        break;
     }
-    *data = NULL;
-    if (!error) {
-        error = vnode_vtype(file) == VREG ? vnode_size(file, &bytes, context) : EISDIR;
-        if (!error && (bytes <= 0 || bytes > (16 << 20))) {
-            error = EFBIG;
-        }
-        if (!error && !(*data = tbw_alloc((size_t)bytes))) {
-            error = ENOMEM;
-        }
-        if (!error) {
-            error = vn_rdwr(UIO_READ, file, (caddr_t)*data, (int)bytes, 0, UIO_SYSSPACE, IO_NOAUTH, vfs_context_ucred(context), &left,
-                vfs_context_proc(context));
-            error = !error && left ? EIO : error;
-        }
-        vnode_close(file, FREAD, context);
-    }
-    if (error && *data) {
-        tbw_free(*data, (size_t)bytes);
-        *data = NULL;
-    }
-    *size = (size_t)bytes;
-    printf("WiFi: firmware %s: %lld bytes, error %d\n", name, bytes, error);
-    return error;
+    return ENOENT;
 }
 
 /* ---- PCIe ---- */
@@ -267,6 +238,12 @@ static int power_up(void)
     card.dbi = ml_io_map(0x60000000, 0x1000);
     card.iatu = ml_io_map(0x60001000, 0x1000);
     card.config = ml_io_map(0x60100000, 0x1000);
+    /* The card's supplies (vreg_s4a, s5a, s6a and s8c of the board's device tree). The boot loader leaves them on for others; if one is
+     * not there, the link says so. */
+    (void)rpmh_regulator_on("smpa4", 1800);
+    (void)rpmh_regulator_on("smpa5", 1900);
+    (void)rpmh_regulator_on("smpa6", 950);
+    (void)rpmh_regulator_on("smpc8", 1350);
     if (!root_clock(0x6b038, 1u) || !root_clock(0x6f014, 1u << 8 | 11u)) {          /* 19.2 MHz from the crystal; GPLL0 / 6 = 100 MHz */
         printf("WiFi: the PHY's reference clocks do not take their rates\n");
         return ENXIO;

@@ -2561,8 +2561,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "349fff41550fd86e65878a6ce9f10eaef822f95001a5f11695ed8fb66faa0c4f",
-      "bytes": 112109,
+      "sha256": "9a0e4d2bb1c5556bfe72351aa5e8dff60faff364f9cf7c3f681cc7461f371438",
+      "bytes": 110356,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -4035,16 +4035,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 7623,
-      "sha256": "a36f22fcf31a9ca4d827aa200cc55c4473d5e526f1d50147637e3a44ce7efd0c"
+      "bytes": 7711,
+      "sha256": "f2adf131d9cbe683f7b26b43ff4b96ecb6b54ee2bf885528d2303af5298de747"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 1879,
-      "sha256": "14a50f9039b5f9cb9a308dda29028c9cf14ae46ffc88083edd9f949dc0928fde"
+      "bytes": 1903,
+      "sha256": "52153387b6f1900ba2262989b8a21e75b1f74448925d7be7bea753639735c10d"
     },
     {
       "path": "scripts/route_a_guest_lab/lbk.sh",
@@ -7212,8 +7212,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "e58594e7a51cab462253980be6bff03e84c3c256b61d86efdc524c340cee208b",
-      "bytes": 17613,
+      "sha256": "37ca862b63fc7e0bc2c6b7245dc4237a383c636e4c250065a8ed97947ed7bfc1",
+      "bytes": 17877,
       "component": "route-a-macos"
     },
     {
@@ -7242,8 +7242,8 @@
     },
     {
       "path": "package/Tb371fcInput/UsbNetwork.c",
-      "sha256": "c62bf0fc6dfec506994a57d65e189bdedc80c42942c7d5a44cad4c3395a7810d",
-      "bytes": 6670,
+      "sha256": "967822506bd65e640e3aaabb05f5fc0c69de77d0bff172a0b4e81e9a20bced58",
+      "bytes": 6911,
       "component": "route-a-macos"
     },
     {
@@ -7259,9 +7259,69 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/QcomDsp/Dsp.c",
+      "sha256": "2022e44a8a7890827ba993c8daadd5e267835ff7c0b031f5da1fed2b8ee29570",
+      "bytes": 25460,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Dsp.h",
+      "sha256": "7f04c5487251163e170f39618a9da30b208ba94430215e6f1dd6960f00ff7394",
+      "bytes": 3214,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Host.cpp",
+      "sha256": "fcbf0c5435e0a50458f92d29e894f445663838daffa79455d2bba8c1f6c0f865",
+      "bytes": 11838,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/QcomScm.h",
+      "sha256": "18aef57d9e50ad1d670c9e1bee3deb297de87545ff1505f1f84b4f3b5a26a2e9",
+      "bytes": 2508,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/README.md",
+      "sha256": "f7ef9d5ad5e8f02cbe421c424de4c071a93a7f7b303495bbe9f96aac3c173cc0",
+      "bytes": 1585,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Rpmh.c",
+      "sha256": "75a195f40427714a0ff54a82c06949417c4612e7f545e9c4189a215202348420",
+      "bytes": 4517,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcomDsp/Rpmh.h",
+      "sha256": "deb9143b0e83db2f6a266e97ca64cac854ca512aceda227cfb49156800b85f82",
+      "bytes": 664,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/RootFile/RootFile.c",
+      "sha256": "3a0e404f0a6c22810f55a43f39889cb056d703c1738f2cbd98803d35044e2009",
+      "bytes": 1520,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/RootFile/RootFile.h",
+      "sha256": "a8c1c16d4f091c3d963d314f368b38ceb30feb2a16758ecb0dc85656a248fe3a",
+      "bytes": 602,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/qcom_dsp_test.c",
+      "sha256": "0223e2b0e6199a350d4c5b6e06d8bb2c9df769636a21f170102de886008a314e",
+      "bytes": 9509,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "c7adffd87ce05763e7555cc92b46420dccb010387b04f6033981e1283e996e59",
-      "bytes": 20674,
+      "sha256": "845f90be0e4cdbdd312fc9a1443f9504d7a223bc34338743196c05d8f4b28822",
+      "bytes": 19917,
       "component": "route-a-macos"
     },
     {
@@ -7272,14 +7332,14 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "cba4863c5480c7c8e17ed73a8823cea2617649cc7bed582058c21f0b3c3a9c04",
-      "bytes": 2339,
+      "sha256": "82aa49b15da780000c4d72571a0831e029f93167086d68c7720afd867dec5ce8",
+      "bytes": 2532,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "55d8c94b9360f978ec40e2813244c899762bb7182f4e882897be8f63c25501d1",
-      "bytes": 33328,
+      "sha256": "4a1745c64946a634986ca96e5af4ebada391983a35bb5921a5ccc1ce15cb3629",
+      "bytes": 33471,
       "component": "route-a-macos"
     },
     {
@@ -7295,5 +7355,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 893
+  "file_count": 903
 }

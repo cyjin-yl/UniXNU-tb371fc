@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- /Library/Preferences/SystemConfiguration/preferences.plist of the root: one service, en0 with DHCP. macOS writes such a file itself
+<!-- /Library/Preferences/SystemConfiguration/preferences.plist, in the template of the data volume: one service, en0 with DHCP. macOS writes such a file itself
      only for an interface with an IOEthernetInterface in the I/O registry, which UsbNetwork.c's en0 does not have. -->
 <plist version="1.0">
 <dict>
