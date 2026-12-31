@@ -9,7 +9,8 @@ exec > /dev/console 2>&1
 for volume in /private/var /private/tmp /Library /Users; do
     /sbin/mount | /usr/bin/grep " on $volume (tmpfs" || { echo "Route A: no memory volume on $volume"; exit 1; }
 done
-/bin/mkdir -p /Library/Preferences /Library/Caches /Library/Keychains '/Library/Application Support' || exit 1
+/bin/mkdir -p /Library/Preferences /Library/Caches /Library/Keychains '/Library/Application Support' \
+    /Library/Caches/ColorSync /Library/ColorSync/Profiles || exit 1 # colorsyncd refuses every display when its cache directory is not there
 /bin/chmod 1777 /Library/Caches # as on macOS: services with an account of their own keep their cache here (_iconservices)
 cd /private/var || exit 1
 /bin/mkdir -p run tmp boot log/asl db/diagnostics db/uuidtext db/launchd.db db/mds/system db/mds/messages folders \
