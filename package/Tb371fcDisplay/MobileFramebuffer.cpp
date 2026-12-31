@@ -34,6 +34,7 @@ constexpr unsigned kLayers = 4;
 
 // Fields of the family's object that a platform subclass owns or reads.
 enum Field : unsigned {
+    kTakesPower = 0x8c,     // the family's start clears it, the platform's driver sets it: without it every request to switch the display is refused
     kDisplayedSourceRects = 0x18c9, kDisplayedTargetRects = 0x1909, kDisplayedSurfaces = 0x1bf0,
     kCurrentSwap = 0x2000, kSwapQueue = 0x2008, kVsyncClients = 0x2078, kWorkLoop = 0x2110, kDefaultSurface = 0x2118,
     kWidth = 0x21b0, kHeight = 0x21b4, kPowerTarget = 0x21d0, kPowerState = 0x21d4, kDefaultFormat = 0x2200,
@@ -471,6 +472,7 @@ public:
 
     // The panel is already lit: say so once, as a power-up of the pipe would.
     void announcePower() {
+        store<uint8_t>(this, kTakesPower, 1);
         load<IOWorkLoop *>(this, kWorkLoop)->runAction([](OSObject *owner, void *, void *, void *, void *) -> IOReturn {
             struct {uint32_t keepRequest, request, keepTarget, target; uint8_t onlyIfChanged, pad[15];} change = {0, 1, 0, 1, 0, {}};
             static_cast<Tb371fcMobileFramebuffer *>(owner)->do_power_state_change_action_gated(&change, false);
