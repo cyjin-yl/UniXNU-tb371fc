@@ -35,7 +35,8 @@ import tempfile
 import uuid
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import data_seed  # noqa: E402
 from route_a_macos_resign_4k import build_trustcache_v1, bundle_trustcaches, resign_macho_bytes  # noqa: E402
 
 VOLUME = "Macintosh HD"
@@ -49,7 +50,7 @@ JOBS = {
     "ls": ["/bin/ls", "-la", "/bin"],
 }
 DIRECTORIES = {"Applications": 0o775, "Library": 0o755, "Users": 0o755, "Volumes": 0o755, "dev": 0o555, "private/etc": 0o755, "private/tmp": 0o1777, "private/var/db": 0o755,
-               "private/var/log": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
+               "private/var/log": 0o755, "System/Volumes/Data": 0o755, "System/Library/AssetsV2": 0o755, "System/Library/Caches": 0o755, "cores": 0o755, "private/var/run": 0o755, "private/var/tmp": 0o1777}
 LINKS = {"etc": "private/etc", "tmp": "private/tmp", "var": "private/var"}
 VERSION = "/System/Library/CoreServices/SystemVersion.plist"
 # LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LOAD_UPWARD_DYLIB
@@ -452,10 +453,22 @@ def job_environment(apple, wanted):
     return changed
 
 
+def job_arguments(apple, changed, wanted):
+    """Add one more argument to a job, for each LABEL:ARGUMENT of `wanted`. Works on job_environment()'s result."""
+    for entry in wanted:
+        label, _, argument = entry.partition(":")
+        found = [(path, data) for path, data, _ in apple if plistlib.loads(data)["Label"] == label]
+        if not argument or not found:
+            raise SystemExit(f"--job-argument {entry}: no such job, or not LABEL:ARGUMENT")
+        for path, data in found:
+            changed.setdefault(path, plistlib.loads(data))["ProgramArguments"].append(argument)
+    return changed
+
+
 def service_cache(image, paths, changed, there=()):
     """Apple's launchd service cache, cut down to the jobs and the extensions that this root has (`there`: its files).
 
-    Each kept entry is Apple's, unchanged except for job_environment(). Jobs written here are never
+    Each kept entry is Apple's, unchanged except for job_environment() and job_arguments(). Jobs written here are never
     added. This file does not decide what a system service is: see protect().
     """
     cache = plistlib.loads(image.read(SERVICE_CACHE))
@@ -645,6 +658,8 @@ def main():
                         help="also take this LaunchDaemons plist unchanged, with its program")
     parser.add_argument("--job-environment", action="append", default=[], metavar="LABEL:NAME=VALUE",
                         help="add this environment variable to the --apple-job LABEL; nothing else of the job changes")
+    parser.add_argument("--job-argument", action="append", default=[], metavar="LABEL:ARGUMENT",
+                        help="add this argument at the end of the --apple-job LABEL's command")
     parser.add_argument("--service-cache", action="store_true",
                         help="also take launchd's service cache, with only the --apple-job entries")
     parser.add_argument("--overlay", type=Path, metavar="DIR",
@@ -667,6 +682,7 @@ def main():
                         help="output of sosetta cache-seal; libraries in it are not taken as files")
     parser.add_argument("--shared-cache-report", type=Path, help="the report of the same command")
     parser.add_argument("--mib", type=int, default=64)
+    parser.add_argument("--data-mib", type=int, default=1024, help="size of the writable Data volume in memory (roots on a block device)")
     parser.add_argument("--output", type=Path, required=True, help="new directory outside the repository")
     args = parser.parse_args()
     if args.root_medium == "sdcc2" and (not args.normal_boot or args.mib <= 0 or args.mib % 4):
@@ -724,7 +740,7 @@ def main():
             plain["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = shell_job()
         plain.update(own_jobs(args.own_job))
         plain.update((name, data) for name, data, _ in apple)
-        changed = job_environment(apple, args.job_environment)
+        changed = job_arguments(apple, job_environment(apple, args.job_environment), args.job_argument)
         plain.update((name, plistlib.dumps(value)) for name, value in changed.items())
         # a program that is also in a list of copies stays the lowered one
         plain.update((name, image.read(name)) for name in args.copy if name not in files)
@@ -741,7 +757,12 @@ def main():
     here = Path(__file__).resolve().parent
     scripts = {name: (here / source).read_bytes() for name, source in root_scripts_for_medium(args.root_medium).items()} if args.normal_boot else {}
     if args.normal_boot:
-        plain["/usr/libexec/route-a/data.list"], plain["/usr/libexec/route-a/home.list"] = data_list(plain), home_list(plain)
+        homes = home_list(plain)
+        if args.root_medium != "ram":
+            accounts = [(int(user), int(group), home) for user, group, home in (line.split(" ", 2) for line in homes.decode().splitlines())]
+            seed = data_seed.build(tool, out / "data.raw", args.data_mib, data_seed.data_tar(files, links, plain, DATA_TEMPLATE, ACCOUNTS, accounts))
+            plain["/usr/libexec/route-a/data.seed"], plain["/usr/libexec/route-a/firmlinks"] = seed, data_seed.firmlinks()
+        plain["/usr/libexec/route-a/data.list"], plain["/usr/libexec/route-a/home.list"] = data_list(plain), homes
     (out / "root.tar").write_bytes(root_tar(files, links, plain, scripts))
     volume = Image(tool, out / "root.raw")
     for command in (("create", f"{args.mib}m", "-n", VOLUME), ("untar", out / "root.tar", "/"), ("verify",)):

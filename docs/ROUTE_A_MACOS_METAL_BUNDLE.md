@@ -271,7 +271,7 @@ What stopped the desktop after the login, each found in the guest's own log (`lo
 | Black screen, "failed to allocate graphics bindless pool" | A blit that the QEMU model refused had stopped the command processor; the pool never got a finished frame back | In the model (RGBA32F to RGBA16F in the 2D engine; samples ready at the shader's start with linear coordinates; compression flags that no one initialized). The driver now restarts a stopped GPU, see below |
 | Finder, audiomxd and coreaudiod end with SIGABRT after "SoftLinking client failed to load dependency" | SharePointManagement, BluetoothAudio and AudioDSP are linked when they are first used, so no list of dependencies names them, and the cut cache had left them out | `dsc/images.txt` names them |
 | TextInputMenuAgent ends with NSInternalInconsistencyException in `addItemWithTitle:` | `/System/Library/CoreServices/TextInputMenuCore.bundle` was not in the root: no bundle, a nil title | `l1.env` copies it, and the keyboard layouts, text encodings and certificates that other libraries open by path. `resources.py` takes the resources of every framework in the cut cache |
-| Finder aborts about 11 s after each start | `/System/Volumes/Data` was a link to `/` (tried for the wallpaper). Without the link it runs | no link; a Data volume of its own is still to do |
+| Finder aborts about 11 s after each start | `/System/Volumes/Data` was a link to `/` (tried for the wallpaper). Without the link it runs | no link: a Data volume of its own is mounted there (see "A writable Data volume") |
 | no wallpaper: WallpaperAerialsExtension ends with "attempt to insert nil object" from CacheDelete | the default wallpaper is a video that is purged and loaded again on the Data volume, which does not exist here; a link does not help | choose a picture in `~/Library/Application Support/com.apple.wallpaper/Store/Index.plist` (provider `com.apple.wallpaper.choice.image`) |
 | the picture is chosen but the desktop stays black: "NULL _blockArray", VTDecompression -12906 (no decoder found) | `DefaultDesktop.heic` is HEVC. With Apple's software decoder `VCPHEVC.bundle` in the root the search for a decoder of tiles still ends with -12906 | open; use a picture that is not HEIC (a JPEG made from it on the build machine) |
 | WindowServer composes without a pause, with "IOMFB was not able to set accessibility matrix" for each frame | the family's own method refuses every colour matrix, and WindowServer tries again with every frame. The matrix is 15 signed 32.32 fixed-point numbers; a null pointer means none | `swap_set_color_matrix` in `MobileFramebuffer.cpp` |
@@ -458,7 +458,36 @@ What was still wrong in that run:
 | `ControlCenter`: 133 command buffers failed with `InflightLimitExceeded` | NativeMetal refuses the 257th buffer in flight. Metal makes the caller wait in `commandBuffer` once `maxCommandBufferCount` are out. Seen only at QEMU's speed |
 | Grey, slow icons in each new session | `iconservicesagent` compiled about 160 shaders. The caches of all programs were taken out of the guest and are in the shader pack of the next root |
 | `colorsyncd`: `verify_device_registery_path failed` 220 times | `/Library/Caches/ColorSync` did not exist. `ufs_volumes.sh` makes it now |
-| "Macintosh HD" has the icon of a document | probably `IOStorageFamily.kext/Contents/Resources/Internal.icns`, which `IOMedia` names, was not in the root. It is now, not yet run |
+| "Macintosh HD" has the icon of a document | three parts were missing: the icons of `IOStorageFamily.kext`, the directory `/System/Volumes/Data`, and `kernelmanagerd`, which IconServices asks where that kext is (see below) |
+
+**The next run (QEMU, 2026-12-31, night; GPU model with the correction, shader pack of 256 shaders):**
+
+- Dock after 253 s, menu bar after 268 s, whole desktop after 328 s. No stop of the GPU (0 `CP fault`), no crashed program, no message of `colorsyncd`. All Dock icons have colour.
+- Backlight: both KTZ8866 were off (`was off` in the log: the pin of their supply was low, as the boot loader leaves it in the model) and are lit by the driver. The power key switches the light off and on.
+- The disk's icon was still that of a document. For `/`, `+[ISIconFactory _iconForURL:options:iconConfiguration:]` does not take `/` but the fixed path `/System/Volumes/Data/`, and makes a custom icon with a bookmark of it. Without that directory the bookmark is empty (Cocoa errors 260, then 259). A volume is mounted there now. A link to `/` in its place makes Finder abort.
+- macOS did not switch the display off: `powerd: WindowServer has not checked in … Refusing to change display state`. The first WindowServer had ended with `exit(0)`: it does that when no client comes within five seconds, and `loginwindow` waited twelve seconds for the first answer of `tccd`. `powerd` does not recover from the second one's check-in. The job has the argument `-debug` now, with which WindowServer does not count. It also saves the 40 s of the second start.
+- `powerd` holds the display on for five minutes after a wake (`com.apple.powermanagement.delayDisplayOff`), whatever `displaysleep` says.
+
+**A writable Data volume (QEMU, 2026-12-31; not run on the tablet):**
+
+macOS has a read-only system volume and a writable Data volume, and *firmlinks* lead from `/private`, `/Library`, `/Users`, `/Applications` and others to the second one. Until now these were separate memory volumes (tmpfs). `opendirectoryd` does not work on tmpfs, so accounts could not be changed. Now it is as on a Mac:
+
+- `data_seed.py` makes an APFS image with the first contents and packs its used blocks (3.5 MB) into `/usr/libexec/route-a/data.seed`, in the signed root.
+- `data_disk.cpp` is a disk in memory (`IOBlockStorageDevice`, 1 GiB, `--data-mib`). It starts from the seed, takes memory for a block when the block is written, and gives it back when APFS frees it. **What is written is gone after a restart.** Nothing is written to the SD card.
+- `ram_root.c` mounts the disk's APFS volume before `launchd` starts and sets the firmlinks. If any step fails, the memory volumes are used as before.
+
+Seen in the guest: `/dev/disk3s1 on /System/Volumes/Data (apfs, local, journaled, nobrowse)`, no crashed program, the desktop complete after about 340 s. A file made in `~/Desktop` appears on the desktop at once, `dscl . -create /Users/test RealName …` and `defaults write` keep their values. There is only one WindowServer (argument `-debug`).
+
+| What went wrong on the way | Cause |
+| --- | --- |
+| panic `trying to kalloc(Z_NOFAIL) with a large size` | the seed is several megabytes; `Z_NOFAIL` is for small sizes only |
+| `IOBlockStorageDriver::handleStart; err 'unsupported function' from reportRemovability` | a subclass of `IOBlockStorageDevice` compiled without `TARGET_OS_OSX=1`: its table of methods is shifted. `data_disk.cpp` refuses to compile like that now |
+| the mount ends with error 14 | `kernel_mount()` takes a device from kernel code only with `CONFIG_BASESYSTEMROOT`, which this kernel does not have. `vfs_syscalls.c` is compiled again with it |
+| `check_rootmount_qualification() returned false`, error 16 | APFS takes a mount without arguments for the mount of the root. The arguments follow the device's name now, with mount mode 1 |
+
+Still wrong: a document's icon has only its corner and the "?", not the sheet; `trustd` had no directory of its own in `/private/var/protected` (added, not run yet).
+
+A program of one's own runs in the guest without a new root: build it with the SDK and `ld64.lld -adhoc_codesign`, and fetch it with `cat < /dev/tcp/10.0.2.2/PORT > /tmp/x`. Asking IconServices from such a program found the fixed path in a few minutes.
 
 The first root with these parts (2026-12-31) stayed black. Two causes, both found with `launchd.log` and the busiest processes in the `PROFILE` lines:
 

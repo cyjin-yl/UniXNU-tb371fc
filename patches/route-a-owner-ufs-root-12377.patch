@@ -12,6 +12,8 @@ See scripts/route_a_owner_ufs_root/ufs_normal_root.cpp and scripts/route_a_owner
 - mac_base.c, bootargs.c: while Sandbox mpo_policy_init runs on its init thread, answers
   PE_parse_boot_arg_str("rd", ...) from rootdev=md0 or (rootdev=ufs0 + native-ufs-apfs-root=1)
   so Sandbox allows device-node reads without putting launchd into restore mode.
+- vfs_syscalls.c: XNU's kernel_mount() of a file system on a device, which it has for the BaseSystem only, takes the file
+  system's arguments; compiled with CONFIG_BASESYSTEMROOT. For the Data volume (ram_root.c, data_disk.cpp).
 
 The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
 --- a/bsd/dev/memdev.c
@@ -222,3 +224,19 @@ The base is the prepared xnu-12377.121.6 tree of the Route A macOS 27 build.
  	}
  
  	if (mac_late && mpc->mpc_ops->mpo_policy_initbsd != NULL) {
+--- a/bsd/vfs/vfs_syscalls.c
++++ b/bsd/vfs/vfs_syscalls.c
+@@ -1505,10 +1505,9 @@
+ 			char *devnamep = *devnamepp;
+ 			devpath = CAST_USER_ADDR_T(devnamep);
+ 			do_copyin_devpath = false;
+-			fsmountargs = USER_ADDR_NULL;
+-
+-			//Now that we have a mp, denote that this mount is for the basesystem.
+-			mp->mnt_supl_kern_flag |= MNTK_SUPL_BASESYSTEM;
++			/* Route A: this is ram_root.c's Data volume, not a BaseSystem. APFS takes "no arguments" for the mount of the
++			 * root, so its arguments follow the device's name, as in mount(2). */
++			fsmountargs += sizeof(devpath);
+ 		}
+ #endif // CONFIG_BASESYSTEMROOT
+ 

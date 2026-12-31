@@ -26,6 +26,9 @@
 #include <uuid/uuid.h>
 #include "verified_root.h"
 #include "ram_root.h"
+#if defined(XNU_OWNER_UFS_NORMAL_BOOT) && XNU_OWNER_UFS_NORMAL_BOOT
+#include "data_disk.h"
+#endif
 
 #if !DEVELOPMENT && !DEBUG
 #error the owner root is an explicit development build
@@ -165,7 +168,7 @@ native_owner_root_report(int apple_error, int owner)
 }
 
 static int
-read_root_file(const char *path, uint8_t **data, size_t *bytes, vfs_context_t context)
+read_root_file(const char *path, off_t most, uint8_t **data, size_t *bytes, vfs_context_t context)
 {
 	vnode_t file = NULLVP;
 	off_t size = 0;
@@ -176,19 +179,20 @@ read_root_file(const char *path, uint8_t **data, size_t *bytes, vfs_context_t co
 	}
 	*data = NULL;
 	error = vnode_vtype(file) == VREG ? vnode_size(file, &size, context) : EISDIR;
-	if (error == 0 && size > (1 << 20)) {
+	if (error == 0 && size > most) {
 		error = EFBIG;
 	}
 	if (error == 0) {
 		*bytes = (size_t)size;
-		*data = kalloc_data(*bytes + 1, Z_WAITOK | Z_ZERO | Z_NOFAIL);
-		error = vn_rdwr(UIO_READ, file, (caddr_t)*data, (int)size, 0, UIO_SYSSPACE, IO_NOAUTH,
+		*data = kalloc_data(*bytes + 1, Z_WAITOK | Z_ZERO);     /* the seed of the Data volume is too large for Z_NOFAIL */
+		error = *data == NULL ? ENOMEM : vn_rdwr(UIO_READ, file, (caddr_t)*data, (int)size, 0, UIO_SYSSPACE, IO_NOAUTH,
 		    vfs_context_ucred(context), &left, vfs_context_proc(context));
 		if (error == 0 && left != 0) {
 			error = EIO;
 		}
-		if (error != 0) {
+		if (error != 0 && *data != NULL) {
 			kfree_data(*data, *bytes + 1);
+			*data = NULL;
 		}
 	}
 	vnode_put(file);
@@ -283,7 +287,7 @@ fill_data_volume(vfs_context_t context)
 #define DATA_TEMPLATE "/System/Library/Templates/Data/"
 	uint8_t *list = NULL;
 	size_t list_bytes = 0, made = 0;
-	int error = read_root_file("/usr/libexec/route-a/data.list", &list, &list_bytes, context);
+	int error = read_root_file("/usr/libexec/route-a/data.list", 1 << 20, &list, &list_bytes, context);
 	if (error == ENOENT) {
 		return;
 	}
@@ -307,7 +311,7 @@ fill_data_volume(vfs_context_t context)
 		} else if (directory) {
 			path[length - 1] = '\0';
 		} else {
-			error = read_root_file(from, &data, &bytes, context);
+			error = read_root_file(from, 1 << 20, &data, &bytes, context);
 		}
 		if (error == 0 && !link) {
 			path[0] = '/';
@@ -328,6 +332,95 @@ fill_data_volume(vfs_context_t context)
 	}
 }
 
+#if defined(XNU_OWNER_UFS_NORMAL_BOOT) && XNU_OWNER_UFS_NORMAL_BOOT
+#define DATA_VOLUME "/System/Volumes/Data"
+
+/* APFS sets the firmlinks of a Data volume in the system volume's own group only. This one is on another disk. */
+static int
+set_firmlinks(char *list, vfs_context_t context)
+{
+	char *target = kalloc_data(MAXPATHLEN, Z_WAITOK | Z_ZERO | Z_NOFAIL), *next = list, *path;
+	int error = 0;
+	while (error == 0 && (path = strsep(&next, "\n")) != NULL && *path != '\0') {
+		vnode_t from = NULLVP, to = NULLVP;
+		char *relative = strchr(path, '\t');
+		if (relative == NULL) {
+			error = EINVAL;
+			break;
+		}
+		*relative++ = '\0';
+		if (snprintf(target, MAXPATHLEN, DATA_VOLUME "/%s", relative) >= MAXPATHLEN) {
+			error = ENAMETOOLONG;
+			break;
+		}
+		error = vnode_lookup(path, VNODE_LOOKUP_NOFOLLOW, &from, context);
+		if (error == 0) {
+			error = vnode_lookup(target, VNODE_LOOKUP_NOFOLLOW, &to, context);
+		}
+		if (error == 0) {
+			error = vnode_vtype(from) == VDIR && vnode_vtype(to) == VDIR ? vnode_setasfirmlink(from, to) : ENOTDIR;
+		}
+		if (to != NULLVP) {
+			vnode_put(to);
+		}
+		if (from != NULLVP) {
+			vnode_put(from);
+		}
+		if (error != 0) {
+			printf("RouteA owner root: firmlink %s: error %d\n", path, error);
+		}
+	}
+	kfree_data(target, MAXPATHLEN);
+	return error;
+}
+
+/* macOS's layout: a writable Data volume at /System/Volumes/Data, and firmlinks from the system volume into it. The volume is on a disk
+ * in memory (data_disk.cpp) that starts from the root builder's data.seed. ENOENT: this root has none. */
+static int
+mount_data_volume(vfs_context_t context)
+{
+	uint8_t *seed = NULL, *links = NULL;
+	size_t bytes = 0, link_bytes = 0;
+	char device[64] = "";
+	/* What mount_apfs gives mount(2): the device's name first (vfs_syscalls.c), a plain writable mount, no other owner for the files. */
+	struct {
+		char *device;
+		uint64_t flags;
+		uint16_t mode;
+		uint8_t rest[0x144 - 18];
+		uint32_t user, group;
+		uint32_t end;
+	} arguments = { .device = device, .mode = 1, .user = UINT32_MAX, .group = UINT32_MAX };
+	_Static_assert(offsetof(__typeof__(arguments), user) == 0x144, "APFS's arguments");
+	vnode_t top = NULLVP;
+	int error = read_root_file("/usr/libexec/route-a/data.seed", 256 << 20, &seed, &bytes, context);
+	if (error != 0) {
+		return error;
+	}
+	error = read_root_file("/usr/libexec/route-a/firmlinks", 1 << 20, &links, &link_bytes, context);
+	if (error == 0) {
+		error = tb_data_disk_open(seed, bytes, device, sizeof(device));
+	}
+	kfree_data(seed, bytes + 1);
+	if (error == 0) {
+		error = kernel_mount("apfs", NULLVP, NULLVP, DATA_VOLUME, &arguments, sizeof(arguments), MNT_DONTBROWSE,
+		    KERNEL_MOUNT_BASESYSTEMROOT, context);
+	}
+	if (error == 0) {
+		error = vnode_lookup(DATA_VOLUME, 0, &top, context);
+	}
+	if (error == 0) {
+		error = vnode_vfsisrdonly(top) ? EROFS : set_firmlinks((char *)links, context);
+		vnode_put(top);
+	}
+	if (links != NULL) {
+		kfree_data(links, link_bytes + 1);
+	}
+	printf("RouteA owner root: Data volume %s: error %d\n", device, error);
+	return error;
+}
+#endif
+
 /* A RAM root is read-only and has no Data volume, but every service needs a
  * writable /private/var, and some a writable /Library or /Volumes: logd stops when it cannot
  * make /Library/Preferences/Logging. The mounts are made here, before launchd: with System
@@ -345,6 +438,7 @@ route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid)
 		{ "/Library", 32ULL << 20, 0755 },
 		{ "/Users", 128ULL << 20, 0755 },  /* a link to /private/var/Users would end every open without links (ELOOP) */
 		{ "/Volumes", 4ULL << 20, 0755 },  /* diskarbitrationd makes its mount points here */
+		{ "/System/Volumes/Data", 4ULL << 20, 0755 },  /* IconServices takes the icon of / from this path; Finder and the sandbox resolve it */
 	};
 	vfs_context_t context = vfs_context_kernel();
 	extern volatile int native_owner_rosv_state;
@@ -353,6 +447,15 @@ route_a_owner_root_mount_volumes_for_uuid(const uint8_t *volume_uuid)
 	 * volume. APFS takes that from the volume group, which this root does not
 	 * have (kern_newsysctl.c). With 0, mount(8) would try to make / writable. */
 	native_owner_rosv_state = 1;
+#if defined(XNU_OWNER_UFS_NORMAL_BOOT) && XNU_OWNER_UFS_NORMAL_BOOT
+	if (mount_data_volume(context) == 0) {
+		native_owner_rosv_state = 2;    /* a read-only system volume with its Data volume */
+		if (volume_uuid != NULL) {
+			route_a_publish_machine_uuid(volume_uuid);
+		}
+		return;
+	}
+#endif
 
 	for (size_t i = 0; i < sizeof(volumes) / sizeof(volumes[0]); i++) {
 		/* The argument record of Apple's mount_tmpfs: pages, nodes, case-insensitive. */
