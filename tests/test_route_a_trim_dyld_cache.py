@@ -55,17 +55,12 @@ class TrimAndRootTest(unittest.TestCase):
         base = make_launchd_root.DATA_TEMPLATE + "private/var/db/"
         text = make_launchd_root.data_list({base + "dslocal/nodes/Default/users/root.plist": b"", "/etc/hosts": b"",
                                             base + "other": b""})
-        # The account records are a link to the root: opendirectoryd wants them on APFS.
+        # The account records are links to the root: opendirectoryd wants them on APFS, in a real directory that takes its index.
         self.assertEqual(text.decode().splitlines(), [
             "555 private/var/empty/", "755 private/var/db/", "755 private/var/db/dslocal/",
             "755 private/var/db/dslocal/nodes/",
-            "120755 private/var/db/dslocal/nodes/Default", "644 private/var/db/other"])
-
-    def test_the_index_of_the_account_records_is_on_the_data_volume(self):
-        node = make_launchd_root.DATA_TEMPLATE + "private/var/db/dslocal/nodes/Default/"
-        self.assertEqual(make_launchd_root.account_index({node + "users/root.plist": b""}),
-                         {node + "sqlindex": "/private/var/db/dslocal/nodes/sqlindex"})
-        self.assertEqual(make_launchd_root.account_index({"/etc/hosts": b""}), {})
+            "755 private/var/db/dslocal/nodes/Default/", "755 private/var/db/dslocal/nodes/Default/users/",
+            "120755 private/var/db/dslocal/nodes/Default/users/root.plist", "644 private/var/db/other"])
 
     def test_the_service_cache_keeps_what_the_root_has(self):
         job, there, missing = "/System/Library/LaunchDaemons/a.plist", "/System/Library/A.appex", "/System/Library/B.appex"
