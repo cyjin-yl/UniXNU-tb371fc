@@ -361,6 +361,20 @@ The likely cause for touch: `geni_spi_transfer()` clears the FIFO watermark befo
 
 The missing parts had two causes: `containermanagerd` had no settings of its own and refused every sandboxed program (INVALID_CONFIG_FILE), and without `/System/Library/FeatureFlags` launchd leaves MenuBarAgent out. The root now has both. **In QEMU** ControlCenter then stays alive and MenuBarAgent starts; MenuBarAgent, NotificationCenter and WallpaperAgent still stop in libsecinit because they get no container. Their reason stood in secinitd's answer: `Incoming message euid:501 does not match secinitd uid:0`. secinitd, lsd, iconservicesagent and sharedfilelistd each have a daemon and an agent with the same label, and `make_launchd_root.py` took only the daemon. It takes both now; the root with this change is not tested yet. This root has not started on the tablet yet. The charger's state and the clock ran in QEMU on 2026-12-30: the charger is read (its model has no source connected), and the clock takes the least time, because the model's counter starts at 0. On the tablet neither has run.
 
+## Touch, keys and pen reach nobody: two parts were missing
+
+The devices were published and their reports sent, but the cursor never moved, on the desktop in QEMU (2026-12-31). A report passes three places, and each can be looked at alone:
+
+| Place | How to look | What was missing |
+|---|---|---|
+| `Tb371fcHidDevice` → `IOHIDInterface` | `ioreg -w0 -l -r -c Tb371fcHidDevice` | nothing |
+| `IOHIDEventDriver`, which makes events of the reports | `ioreg -w0 -r -c IOHIDEventDriver`: one for each device; `HIDRMDeviceState` is `Allowed` | No personality. macOS 27 has the class in the kernel, but the match for keyboards is in the codeless `IOHIDEventDriver.kext`, and mice and digitizers belong to a driver extension. `MacHidInput.cpp` now adds one to the catalogue before it publishes |
+| WindowServer, which opens the event services | `log show --predicate 'process == "WindowServer" AND subsystem == "com.apple.iohid"'`: `Loaded 0 HID plugins` and `_IOHIDServiceCreate failed to load service plugin ret: 0xe00002c7` | `/System/Library/HIDPlugins` and `/System/Library/Extensions/IOHIDFamily.kext` with `IOHIDLib.plugin`. `l1.env` now takes both |
+
+A cursor on the screen says only that a pointing device exists, not that its events arrive.
+
+`audiomxd` at 63 % of a CPU, with launchd and configd busy too, on an idle desktop: it connects to `com.apple.BluetoothServices` sixty times a second, because `audioaccessoryd` (in `com.apple.cloudpaird.plist`) was not there. `l1.env` now takes it when the overlay has it. To find such a loop: `log show --last 20s --info --debug`, count the lines for each process, then the messages of the first with the numbers taken out.
+
 ## A dyld cache for more programs
 
 The guest's cache holds only the libraries its programs need. A new program can stop the root build with "is not in the image" although its library is in Apple's cache: the library was cut. Extend `progs2.txt` and `images.txt` in `scripts/route_a_guest_lab/dsc` and cut again. **The cut writes zeros into the extracted cache.** Try a plan once per extraction; a second cut with other programs works on a damaged cache, and the translation ends with "unsupported __unwind_info version".
