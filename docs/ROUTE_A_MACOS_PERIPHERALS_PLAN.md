@@ -41,7 +41,7 @@ Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared inte
 | Bluetooth (`GIC_SPI 607`, receiver of the serial engine) | every 1 to 5 ms | interrupt, and a look every 100 ms | QEMU: attached, but none came: the engine's `GENI_IRQ_EN` was off. Corrected, not run yet |
 | Wi-Fi (`GIC_SPI 141`, the root complex's MSI receiver) | every 1 ms | interrupt, else until the next timer | QEMU: 42 up to the firmware's start, where the model ends |
 | GPU (`GIC_SPI 300`) | interrupt through a hook of its own | the same through this layer | QEMU: "IRQ attach 0", 75 up to the desktop |
-| Buttons (`GIC_SPI 481`, PM8150 arbiter through PDC pin 1) | every 10 ms | both edges; then samples of 10 ms until the keys are at rest | |
+| Buttons (`GIC_SPI 481`, PM8150 arbiter through PDC pin 1) | every 10 ms | both edges; then samples of 10 ms until the keys are at rest | QEMU (2026-12-31): volume up and down pressed through the model's `qom-set /machine/spmi/io volume-up-key true`, four events for two presses |
 | Sound and microphone periods (1 ms while they run) | | not converted | |
 
 The run of 2026-12-31 in QEMU with these drivers reached Finder's menu bar after about 700 s and the Dock after about 800 s of guest time, on 1024x768 of the panel. No watchdog bite. The desktop's picture was still missing (plain yellow), and the Dock shows question marks for the apps that the root does not contain. The counts can be read from `slots` in `SharedInterrupts.cpp` with a debugger. The tablet has not run it yet.
