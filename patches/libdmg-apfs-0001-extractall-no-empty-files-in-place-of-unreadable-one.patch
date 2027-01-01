@@ -1,0 +1,100 @@
+From dd2ea00adc07552afd62c47541bacf99ab868300 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:06:53 +0000
+Subject: [PATCH 1/2] extractall: no empty files in place of unreadable ones
+
+A file whose contents could not be read stayed behind empty or cut off. If it
+had more names, they became links to it without a message. Each name is tried
+and reported now, and the failed file is removed. Failures in reading a
+directory or a symbolic link count as errors too.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016M13J1pNT4QhHQpAWsQDx6
+---
+ apfs/apfslib.c | 26 +++++++++++++++++++++-----
+ tests/run.sh   | 12 ++++++++++++
+ 2 files changed, 33 insertions(+), 5 deletions(-)
+
+diff --git a/apfs/apfslib.c b/apfs/apfslib.c
+index 26d2f4c..dce2e9c 100644
+--- a/apfs/apfslib.c
++++ b/apfs/apfslib.c
+@@ -495,7 +495,11 @@ static int extract_tree(extract_ctx_t* c, uint64_t dir, const char* destdir) {
+ 				APFS_ERR("cannot create directory %s", dest);
+ 				c->errors++;
+ 			} else {
+-				extract_tree(c, inode.ino, dest);
++				int sub = extract_tree(c, inode.ino, dest);
++				if(sub < 0) {
++					report("cannot list", dest, sub);
++					c->errors++;
++				}
+ 				extract_meta(c, &inode, dest);
+ 			}
+ 		} else if(type == APFS_S_IFLNK) {
+@@ -503,11 +507,15 @@ static int extract_tree(extract_ctx_t* c, uint64_t dir, const char* destdir) {
+ 			if(apfs_readlink(c->vol, inode.ino, &target) == APFS_OK) {
+ 				plat_remove(dest);
+ 				if(plat_symlink(target, dest) < 0) {
+-					APFS_WARN("cannot create symbolic link %s -> %s", dest, target);
++					APFS_ERR("cannot create symbolic link %s -> %s", dest, target);
++					c->errors++;
+ 				} else {
+ 					extract_meta(c, &inode, dest);
+ 				}
+ 				free(target);
++			} else {
++				APFS_ERR("cannot read link %s", dest);
++				c->errors++;
+ 			}
+ 		} else if(type == APFS_S_IFREG) {
+ 			size_t k;
+@@ -528,11 +536,19 @@ static int extract_tree(extract_ctx_t* c, uint64_t dir, const char* destdir) {
+ 					APFS_ERR("cannot create %s", dest);
+ 					c->errors++;
+ 				} else {
+-					if(write_contents(c->vol, &inode, f) < 0) {
+-						APFS_ERR("cannot extract %s", dest);
++					int bad = write_contents(c->vol, &inode, f);
++					if(fclose(f) != 0 && bad == APFS_OK)
++						bad = APFS_EIO;
++					if(bad < 0) {
++						/* No empty or half file in its place, and no further name of the inode may become a link to one: each
++						 * of them is tried and counted for itself. */
++						report("cannot extract", dest, bad);
+ 						c->errors++;
++						plat_remove(dest);
++						apfs_inode_release(&inode);
++						free(dest);
++						continue;
+ 					}
+-					fclose(f);
+ 					extract_meta(c, &inode, dest);
+ 					if(inode.nlink > 1) {
+ 						c->links = (link_map_t*)apfs_realloc(c->links, (c->nlinks + 1) * sizeof(link_map_t));
+diff --git a/tests/run.sh b/tests/run.sh
+index d0aa6d0..6e83bd7 100644
+--- a/tests/run.sh
++++ b/tests/run.sh
+@@ -243,6 +243,18 @@ t "stat" has "Size: 13" img.raw stat /tree/hello.txt
+ t "ln makes a hard link" A img.raw ln /tree/sub/r5k.bin /hard
+ t "the hard link reads" same img.raw /hard src/sub/r5k.bin
+ t "stat counts both links" has "Links: 2" img.raw stat /hard
++
++# A file that cannot be read: no name of it may come out empty, and the command must fail.
++t "mkdir for unreadable files" A img.raw mkdir /unread
++t "add a file to spoil" A img.raw add -c zlib src/sub/deeper/text.txt /unread/one
++t "give it a second name" A img.raw ln /unread/one /unread/two
++t "add a file that stays readable" A img.raw add src/hello.txt /unread/zz
++printf 'fpmc\143\000\000\000\210\023\000\000\000\000\000\000' >unknown-compression
++t "give it an unknown compression" A img.raw setattr /unread/one com.apple.decmpfs -f unknown-compression
++f "extractall of unreadable files fails" A img.raw extractall /unread outunread
++t "no name of the unreadable file is left" test ! -e outunread/one -a ! -e outunread/two
++t "the files after it are extracted" cmp -s outunread/zz src/hello.txt
++t "remove the unreadable files" A img.raw rmall /unread
+ t "ln -s" A img.raw ln -s tree/hello.txt /soft
+ t "the symbolic link resolves" has tree/hello.txt img.raw readlink /soft
+ t "mknod makes a FIFO" A img.raw mknod /fifo p
+-- 
+2.43.0
+

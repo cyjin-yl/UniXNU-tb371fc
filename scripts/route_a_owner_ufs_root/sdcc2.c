@@ -375,9 +375,16 @@ int sdcc2_init(struct sdcc2_host *h)
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = h->write_count = 0;
     h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED | SDCC2_HOST_1V8);
-    note(h, "sdcc2 clocks");
+    note(h, "sdcc2 controller reset");
+    /* As Linux' sdhci_msm_gcc_reset(): a kernel that started this one while it used the card leaves the controller in the middle of
+     * its work, and the card's clock then never gets stable. The reset needs four cycles of the sleep clock, 122 us. */
+    h->store(GCC, 4, h->load(GCC, 4) | 1U);
+    (void)h->load(GCC, 4);
+    h->delay_us(200);
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
-    h->delay_us(10);
+    (void)h->load(GCC, 4);
+    h->delay_us(200);
+    note(h, "sdcc2 clocks");
     if (root_clock(h, SOURCE_400KHZ)) return ETIMEDOUT;
     for (unsigned off = 8; off; off -= 4) {
         h->store(GCC + off, 4, h->load(GCC + off, 4) | 1);
@@ -399,6 +406,7 @@ int sdcc2_init(struct sdcc2_host *h)
     h->store(HC + 0x2e, 1, 14);
     h->store(HC + 0x38, 4, 0); /* polling only */
     h->store(HC + 0x34, 4, 0x03ff8083U | 0x20U);
+    note(h, "sdcc2 first clock");
     if (set_clock(h)) return ETIMEDOUT;
     h->delay_us(2000);
     if (command(h, 0, 0, 0) || command(h, 8, 0x1aa, R1) ||

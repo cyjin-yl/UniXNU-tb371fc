@@ -79,7 +79,8 @@ static struct {
 	bool graphics;                  /* the window server has the panel: no text on it */
 	unsigned x, y, reached;         /* reached: one bit per level */
 	int hang;                       /* first-light-hang=N, a test aid; -1 without it */
-	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it */
+	unsigned run;                   /* first-light-run=SECONDS after bsd_init, 0 without it: then nothing feeds the watchdog */
+	bool forever;                   /* first-light-run=forever, for a system that is used: a stopped kernel still ends in a reset */
 	unsigned wait;                  /* dwc3-wait=SECONDS for a host that reads the USB console */
 	unsigned profile;               /* first-light-profile=SECONDS between two lines, 0 without it */
 	uint64_t run_end, next_feed;    /* CNTVCT values */
@@ -460,8 +461,9 @@ reach(int level)
 	}
 	progress.reached |= 1u << level;
 	watchdog(levels[level].seconds);
-	if (level == LEVELS - 1 && progress.run && progress.wdt != WDT_PHYS) {
-		progress.run_end = __builtin_arm_rsr64("CNTVCT_EL0") + progress.run * __builtin_arm_rsr64("CNTFRQ_EL0");
+	if (level == LEVELS - 1 && (progress.run || progress.forever) && progress.wdt != WDT_PHYS) {
+		progress.run_end = progress.forever ? UINT64_MAX :
+		    __builtin_arm_rsr64("CNTVCT_EL0") + progress.run * __builtin_arm_rsr64("CNTFRQ_EL0");
 	}
 	draw_levels();
 	stamp();
@@ -633,6 +635,7 @@ boot_progress_early(const void *boot_arguments)
 	progress.identity = __builtin_arm_rsr64("TTBR0_EL1");
 	progress.hang = hang_level(args->CommandLine);
 	progress.run = argument_seconds(args->CommandLine, "first-light-run=");
+	progress.forever = has_boot_arg(args->CommandLine, "first-light-run=forever");
 	progress.wait = argument_seconds(args->CommandLine, "dwc3-wait=");
 	progress.profile = argument_seconds(args->CommandLine, "first-light-profile=");
 	dwc3_con.enabled = has_boot_arg(args->CommandLine, "dwc3-console=1");

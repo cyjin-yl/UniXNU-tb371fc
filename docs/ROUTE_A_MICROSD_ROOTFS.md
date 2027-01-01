@@ -122,6 +122,9 @@ Never hot-swap a mounted root. No card switch can guarantee a successful boot.
 
 ## Use the running Fedora card: the root as a file
 
+**Cards partitioned with `sfdisk`:** write `first-lba: 34` in its script. Kernels before 2027-01-02 refuse its default, 2048, with errno 22. This and the
+other pitfalls of a new card: [ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md).
+
 A second card is not required. The root can be one contiguous file on the exFAT partition of the card that already
 boots Fedora. No partition is changed, and XNU only reads.
 

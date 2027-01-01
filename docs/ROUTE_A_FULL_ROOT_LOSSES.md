@@ -1,6 +1,7 @@
 # What the first full macOS root lacks, and what went wrong in making it
 
-State: 2027-01-01. The root of macOS 27.3 (26C5035r) built that day is on a card. Nobody has started it yet. How it is built:
+State: 2027-01-01. The root of macOS 27.3 (26C5035r) built that day is on a card. It starts and runs its services, but not its
+login window yet: [ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md). How it is built:
 [ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md), "The whole system volume".
 
 ## What is lost
@@ -53,11 +54,12 @@ The root on the card was made before this check existed. The new `image` step ha
 
 ## What is still open
 
-1. **The LZBITMAP files.** They need something that reads this compression. A decoder of our own was not run: the permission check of the tool
-   this work is done with refused it for Safari's files, and that is not to be worked around. It is the owner's decision. What would do it:
-   support in `apfs-tool`, reviewed and tested against files whose contents are known, or unpacking the image on a Mac, where Apple's own system
-   reads it. Until then the files stay listed as lost.
-2. **`apfs-tool extractall`** must remove or report the further names of a hard link that it could not read, and end with an error status.
+1. **The LZBITMAP files: read.** The owner decided on 2027-01-01 to use their fork [cyjin-yl/libdmg-apfs](https://github.com/cyjin-yl/libdmg-apfs). As
+   published it refused all 3551 files as corrupt: Apple leaves bytes after the chunk that ends a stream, and the fork's check did not allow any. With that
+   check corrected (`patches/libdmg-apfs-0002-*.patch`), all 6687 files of the cryptex unpack without an error, each with the size that the image names.
+   60 more programs convert; one more is refused (`libMainThreadChecker.dylib`, a debugging aid). A root with these files is being made.
+2. **`apfs-tool extractall`: fixed** in `patches/libdmg-apfs-0001-*.patch`. It removes a file that it could not read, tries and reports each name of a hard
+   link, and ends with an error. Both patches belong in the fork; they are kept here because this work may not push there yet.
 3. **Sosetta**: one case per message above, starting with "section leaves file", which alone accounts for 25 programs.
 4. **The App cryptex** after item 1. ExclaveOS has no use here, and Rosetta's has not been looked at.
-5. **The first start on the tablet.** Nothing here says that this root starts.
+5. **The login window** and the other crashes of the first starts, see the file named at the top. Whether lost files cause any of them is not known.

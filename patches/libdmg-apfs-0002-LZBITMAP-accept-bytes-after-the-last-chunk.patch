@@ -1,0 +1,70 @@
+From 4894b86d97ff39cdbff0dac4c9155b9fe2b8515d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:12:45 +0000
+Subject: [PATCH 2/2] LZBITMAP: accept bytes after the last chunk
+
+Apple's files have them in every block seen: all 3551 type-14 files of the
+macOS 27.3 (26C5035r) OS cryptex were refused as corrupt because of this
+check. They are leftovers after the chunk that ends the stream.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_016M13J1pNT4QhHQpAWsQDx6
+---
+ apfs/lzbitmap_decode.c           | 13 ++++++++-----
+ tests/ordinary-type14-fixtures.c |  2 +-
+ 2 files changed, 9 insertions(+), 6 deletions(-)
+
+diff --git a/apfs/lzbitmap_decode.c b/apfs/lzbitmap_decode.c
+index 8961655..b91fd3d 100644
+--- a/apfs/lzbitmap_decode.c
++++ b/apfs/lzbitmap_decode.c
+@@ -9,9 +9,12 @@ static uint32_t read24(const uint8_t *p) {
+ static uint32_t read32(const uint8_t *p) {
+     return read24(p) | ((uint32_t)p[3] << 24);
+ }
+-/* The vendor decompressor ends at a zero-output chunk. Validate all
+- * framing first: no trailing or truncated chunks and bounded total output. */
+-static int exact_frame_size(const uint8_t *src, size_t len,
++/* The stream ends at a zero-output chunk. Validate all framing up to there
++ * first: no truncated chunks and bounded total output. Apple's own files often
++ * have more bytes after that chunk, left over from the encoder's buffer: in
++ * the 26C5035r cryptex, 164 after the first and 116 after the second block
++ * of /usr/lib/libLogRedirect.dylib. They are not part of the data. */
++static int frame_size(const uint8_t *src, size_t len,
+                             size_t capacity, size_t *total) {
+     size_t pos = 4, n = 0;
+     if (len < 4 || memcmp(src, "ZBM\x09", 4)) return -1;
+@@ -24,7 +27,7 @@ static int exact_frame_size(const uint8_t *src, size_t len,
+             plain > capacity - n) return -1;
+         pos += packed;
+         if (!plain) {
+-            if (packed != 6 || pos != len) return -1;
++            if (packed != 6) return -1;
+             *total = n;
+             return 0;
+         }
+@@ -43,7 +46,7 @@ size_t apfs_lzbitmap_decode(uint8_t *dst, size_t capacity,
+         memcpy(dst, src + 1, size - 1);
+         return size - 1;
+     }
+-    if (src[0] != 0x5a || exact_frame_size(src, size, capacity, &expected))
++    if (src[0] != 0x5a || frame_size(src, size, capacity, &expected))
+         return ZBM_BAD;
+     if (zbm_decompress(dst, capacity, src, size, &produced) != 0 ||
+         produced != expected) return ZBM_BAD;
+diff --git a/tests/ordinary-type14-fixtures.c b/tests/ordinary-type14-fixtures.c
+index 890c73f..f796a7c 100644
+--- a/tests/ordinary-type14-fixtures.c
++++ b/tests/ordinary-type14-fixtures.c
+@@ -77,7 +77,7 @@ puts("PASS real compressed bitmap/match fixture");
+  size_t literal_n=frame_literal(frame);assert(apfs_lzbitmap_decode(dst,3,frame,literal_n)==3&&!memcmp(dst,"cat",3));puts("PASS LZBITMAP literal chunk");
+  n=frame_repeat(frame);assert(apfs_lzbitmap_decode(dst,63,frame,n)==(size_t)-1);puts("PASS decoded-length limit");
+  assert(apfs_lzbitmap_decode(dst,64,frame,n-1)==(size_t)-1);puts("PASS truncated frame");
+- frame[n]=1;assert(apfs_lzbitmap_decode(dst,64,frame,n+1)==(size_t)-1);puts("PASS trailing data rejected");
++ frame[n]=1;assert(apfs_lzbitmap_decode(dst,64,frame,n+1)==64);puts("PASS bytes after the last chunk are left alone");
+  frame[0]=0x5a;frame[1]='X';assert(apfs_lzbitmap_decode(dst,64,frame,n)==(size_t)-1);puts("PASS invalid magic rejected");
+  n=frame_repeat(frame);put24(frame+4+6,1000);assert(apfs_lzbitmap_decode(dst,64,frame,n)==(size_t)-1);puts("PASS invalid metadata offset");
+  n=frame_repeat(frame);
+-- 
+2.43.0
+
