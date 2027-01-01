@@ -346,7 +346,7 @@ size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
     return length;
 }
 
-// A report of the touchpad, or none: time goes on, while a click is held or a scroll runs out. Returns whether it has to be called again soon.
+// A report of the touchpad (or of the test line, when nobody types on a cover), or none: time goes on, while a click is held or a scroll runs out. Returns whether it has to be called again soon.
 bool touchpad(const uint8_t *report, size_t length) {
     static Tb371fcTouchpad state;       // only the keyboard thread comes here
     static Tb371fcTouchpadFrame frame;
@@ -501,6 +501,16 @@ constexpr char kEventDriverPersonality[] =
     "<key>HIDScrollAccelerationType</key><string>HIDTrackpadScrollAcceleration</string>"
     "<key>HIDPointerResolution</key><integer>52232192</integer>"
     "<key>HIDScrollResolution</key><integer>52232192</integer>"
+    "</dict><dict>"
+    // The fingers again: direct touch needs to know which display they are on. macOS has one fixed UUID for a built-in display.
+    "<key>CFBundleIdentifier</key><string>com.apple.iokit.IOHIDFamily</string>"
+    "<key>IOClass</key><string>IOHIDEventDriver</string>"
+    "<key>IOProviderClass</key><string>IOHIDInterface</string>"
+    "<key>IOProbeScore</key><integer>2000</integer>"
+    "<key>HIDDefaultBehavior</key><string></string>"
+    "<key>VendorID</key><integer>6127</integer><key>ProductID</key><integer>5</integer>"
+    "<key>DisplayIntegrated</key><true/>"
+    "<key>displayUUID</key><string>37D8832A-2D66-02CA-B9F7-8F30A301B230</string>"
     "</dict></array>";
 bool matchEventDriver() {
     OSObject *parsed = OSUnserializeXML(kEventDriverPersonality);
@@ -556,6 +566,19 @@ int tb371fc_input_test(const char *line) {
             frame.contacts[i].y = uint16_t(x[i] * 10);
         }
         tb371fc_touch_publish(&frame);
+        return 0;
+    }
+    if (line[0] == 'p') {
+        unsigned button = 0;
+        const int fields = sscanf(line + 1, "%u %u %u %u %u %u", &button, &count, &x[0], &y[0], &x[1], &y[1]);
+        if (!touchpadDevice || button > 1 || count > 2 || fields != int(2 + 2 * count)) return EINVAL;
+        uint8_t report[4 + 5 * TB371FC_TOUCHPAD_CONTACTS] = {TB371FC_TOUCHPAD_REPORT, uint8_t(button | count << 4)};
+        for (unsigned i = 0; i < count; ++i) {
+            const uint8_t contact[] = {uint8_t(i << 4 | 3), uint8_t(x[i]), uint8_t(x[i] >> 8), uint8_t(y[i]), uint8_t(y[i] >> 8)};
+            memcpy(report + 4 + 5 * i, contact, sizeof(contact));
+        }
+        bool busy = touchpad(report, sizeof(report));
+        for (unsigned ticks = 0; busy && !count && ticks < 250; ++ticks) {IOSleep(TB371FC_TOUCHPAD_TICK_MS); busy = touchpad(nullptr, 0);}
         return 0;
     }
     if (line[0] == 'd') {
