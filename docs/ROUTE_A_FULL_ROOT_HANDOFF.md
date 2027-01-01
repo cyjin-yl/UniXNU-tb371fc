@@ -4,21 +4,20 @@
 
 ## 现在到哪了
 
-- **真机上看到的**（内核镜像 `v75`）：`en0`（Wi-Fi，自动连上）、`en1`（USB）有名字；时钟服务出现；`loginwindow` 不再退出；
-  `WindowServer` 完成初始化、提交一次画面，30 秒后因为没有 Metal 设备退出，反复重启。**还没有看到图形界面。**
+- **真机上看到的**（根卷 `out4`、内核 `v76`）：`WindowServer` 正常画图（82 帧、159 次 GPU 提交），用户看到鼠标能动；`loginwindow` 启动了设置助理的第一页
+  "语言选择"，**但窗口没有出现**。等待链：Language Chooser → `storagekitd` → `fskitd` → 内核缺 `com.apple.filesystems.lifs`。
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
 
 ## 下一步（按顺序）
 
-1. **带 `restricted` 标记的根卷 + `v76` 内核。** 构建目录（工作站开发盘上的 `UniXNU-tb371fc/full-root`）里：
-   - 根卷 `out4/root.raw`，由 `s4.sh` 改好，`s4b.sh` 去掉旧哈希表后重新签名；`s4b.out` 出现 `SIGNED4`、`N` 等于 `50733056` 才算好；
-     差异在 `delta4/`。
-   - 打包：`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k4.sh 27776 xnu-macos-v76`，
-     出现 `KDONE`。内核里有根卷的哈希，**两个必须一起换**。
-   - 上卡：用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkput.sh xnu-macos-v76 <full-root>/delta4`（先写差异，再写内核，
-     逐块读回比对，再启动）。`dkput.sh` 是新写的，**还没有用过**；它调用的 `delta.sh`、`kput.sh` 都用过。
-   - 看结果：`/usr/local/bin/metal_check` 不再 `FAIL device`；`WindowServer` 日志没有 "No suitable Metal devices"；`apsd` 不再崩溃。
+1. **`v77`：集合加 `lifs`、`autofs`、`hfs.kext`，根卷用 `out5`（含 DriverKit）。**
+   - 集合：云端容器里 `dchain.sh` 的根列表已加这三个，成功时 `dchain.out` 为 `DCOL-OK`；送到工作站 `kern/kc.macho`。
+   - 打包：先把 `kern/k1.json` 改名存档（不然拒绝覆盖），再把 `k4.sh` 里的 `out4` 换成 `out5` 存为 `k5.sh`，
+     `XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-v77`。根卷和内核必须一起换。
+   - 上卡：先重启平板，用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-v77 <full-root>/delta5`（最多等 12 小时，自动完成）。
+     `delta5` 是相对 `out3` 的差异，卡上现在是 `out4`：`out4` 改过的块也都在 `delta5` 里，或已恢复为相同内容时要另做 `out4`→`out5` 的差异，**用前先核对**。
+   - 看结果：`fskitd` 不再反复退出，语言选择窗口出现。
 2. **DriverKit（驱动扩展）。** 已答应用户修好后去掉 `dk=0x1001`。专用共享缓存在 cryptex 的
    `/System/DriverKit/System/Library/dyld/`，66 个库，25 MB，已取到 `dkc/`；脚本 `dk.sh`，日志 `dk.out`。
    - 66 个库里只有 `libcorecrypto` 被拒绝，因为它的 FIPS 封印：Apple 只给主库重新封印，所以它和已知的两个变体同类；而且这个缓存小，
@@ -31,7 +30,7 @@
    - 之后：同一个根卷打两个内核，一个带 `dk=0x1001`（先确认画面），一个不带（启动驱动扩展）。确认可用后，把 `s5.sh` 的步骤写进
      `make_full_root.py`（它的 `NOT_CONVERTED` 和 `cryptex_links()` 现在还跳过 DriverKit）。
 3. 设置助理出来后截图（只在用户建账户之前）；之后当作用户自己的会话，不再截图。
-4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`init_featureflags`。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
+4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`apsd`、`init_featureflags`。`mobileactivationd` 起不来（78），可能影响设置助理；不伪造激活。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
    仍然如此，原因未查。无代码 kext `autofs` 的签名被拒绝。41 个程序 Sosetta 不转换。Safari（App cryptex）未装。
 5. 外设与性能：[ROUTE_A_MACOS_PERIPHERALS_PLAN.md](ROUTE_A_MACOS_PERIPHERALS_PLAN.md)。下载的程序：第一次 JIT、第二次用上次的 AOT，还没有做。
 

@@ -7,13 +7,14 @@ Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HA
 
 ## How far it gets
 
-Root and Data mount, `launchd` ends its boot tasks, the services start, and there is a root shell on the USB console. With the kernel `v75`
-(2027-01-01) the cards are named `en0` and `en1`, Wi-Fi joins without help and the clock services are there. `loginwindow` stays up. `WindowServer`
-ends its initialization and hands one frame to the display driver, then finds no Metal device, waits 30 s, ends and is started again. **No picture of
-the desktop or of Setup Assistant has been seen yet.**
+Root and Data mount, the services start, and there is a root shell on the USB console. Wi-Fi joins without help. With the root that has the
+`restricted` flag on our Metal bundle and kernel `v76` (2027-01-01) **`WindowServer` draws: 82 frames in the first minutes, 159 GPU submissions, and
+the owner saw the pointer move on the screen.** `loginwindow` finds no account and starts Apple's Language Chooser, the first page of the Setup Assistant.
+**Its window does not appear:** it waits for `storagekitd`, that for `fskitd`, and that ends every 10 s because the kernel has no LiveFS
+(`com.apple.filesystems.lifs`). The kext is being added to the collection; not run yet.
 
-Next to run, built but not started on the tablet when this was written: our Metal bundle with the `restricted` flag, and a device tree model that
-macOS can read. `watchdogd`, `apsd` and `IOMFB_bics_daemon` still crash again and again, `init_featureflags` once.
+The model `TB371FC1,1` is in effect (`hw.model`), but `apsd` still ended with signal 6 in that run. Its reason has not been read again.
+`watchdogd` and `IOMFB_bics_daemon` still crash, `mobileactivationd` does not start (78).
 
 ## The pitfalls, in the order met
 
@@ -35,9 +36,11 @@ macOS can read. `watchdogd`, `apsd` and `IOMFB_bics_daemon` still crash again an
 | `WindowServer` waits for `clocksyncd` without an end, no `IOTimeSync` service in the registry | Only a kext named as a root of the collection keeps its personalities. As a mere dependency it is there and never starts | Name `IOTimeSyncFamily`, `IOgPTPPlugin` and `IONetworkingFamily` as roots (`scripts/route_a_native_network.py`) |
 | `IOTimeSyncClockManager` is there but never registers | It wants an `IOEthernetInterface` with a BSD name. Our cards were attached to the network stack only | `package/Tb371fcInput/EthernetPort.cpp` |
 | `ifconfig -l` shows only `lo0`; `configd` logs "waiting for quiet"; `IOUserResources` stays busy | A driver extension of Apple's wants `com.apple.driver.driverkit.serial`. The kernel waits for a missing kext and does not give up (watched for 4 minutes). `dk=0x1001` (no start of driver extensions) did not help | The kext as a root |
-| `WindowServer`: "No suitable Metal devices present after 30 seconds", then abort. `metal_check` can open the kernel service and gets no device | Our bundle in `/System/Library/Extensions` lacked the `restricted` flag, which the small root sets. Metal loads a bundle only from a place the Sandbox protects. **Read from the flags and from the earlier analysis of Metal; the repaired root has not been started yet** | `protected_own()` in `make_full_root.py` |
-| `apsd` ends with "object cannot be nil (key: ProductType)" | The device tree's `model` was no name of the form `NAMEn,n`, so MobileGestalt has no ProductType. **The link is an inference, not tested yet** | `TB371FC1,1` in `route_a_tb371fc_boot.py`, a name of our own |
+| `WindowServer`: "No suitable Metal devices present after 30 seconds", then abort. `metal_check` can open the kernel service and gets no device | Our bundle in `/System/Library/Extensions` lacked the `restricted` flag, which the small root sets. Metal loads a bundle only from a place the Sandbox protects. **Confirmed on the tablet:** with the flag the same kernel service is used and frames are drawn | `protected_own()` in `make_full_root.py` |
+| `apsd` ends with "object cannot be nil (key: ProductType)" | The device tree's `model` was no name of the form `NAMEn,n`, so MobileGestalt has no ProductType. **Not confirmed:** with a readable model `apsd` still ends with signal 6 | `TB371FC1,1` in `route_a_tb371fc_boot.py`, a name of our own |
 | the signed root is larger than the file on the card | `hash_table.py` puts its table behind the volume. A root copied from a signed one already has one | `truncate -s 24G` before signing again |
+| Language Chooser runs, the screen shows the pointer and no window | Its main thread waits for StorageKit, `storagekitd` for FSKit, and `fskitd` ends with "sending mach port to kernel: -536870911": no `com.apple.filesystems.lifs` in the kernel | `com.apple.filesystems.lifs` as a root of the collection (also `autofs` and `hfs.kext`). Not run yet |
+| `/dev/ttyACM0` on the PC is a plain file, and the tablet's console is silent | Our script wrote with `tee` while the tablet was away, so `tee` made the file, and the kernel could not make the device | Check `-c /dev/ttyACM0` before writing. Repair: delete the file, `mknod -m 660 /dev/ttyACM0 c 166 0` |
 
 ## What to do differently
 
