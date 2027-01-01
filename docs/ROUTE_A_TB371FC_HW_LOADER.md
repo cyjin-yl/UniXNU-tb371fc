@@ -661,3 +661,36 @@ guest: QEMU's gdbserver (attached in the first two runs, with one breakpoint on 
 library call it is in. That is how the wait in `gethostuuid` was found.
 
 Next: the project's A650 Metal driver in this root and collection, then a display service, then a visible frame.
+
+## The whole system volume (built 2027-01-01, not started yet)
+
+`make_launchd_root.py` picks single programs for a root of 5 GiB. `make_full_root.py` takes the other way round: Apple's system volume as it is,
+with every program converted in place. All of it is private: build it outside the repository and never publish it.
+
+| Step | Input | What it does |
+|---|---|---|
+| unpack | system volume and OS cryptex of the restore image | `apfs-tool extractall`. Only programs, launchd's files, `usr/share/firmlinks` and `System/Library/Templates/Data` are read later |
+| cache | `ipsw extract --dyld`, `sosetta cache-translate`, `sosetta cache-seal` | 4140 of 4142 images. `libcorecrypto_noasm` and `libcorecrypto_trace` are left out: Sosetta refuses their seal. Only `DYLD_IMAGE_SUFFIX` asks for them |
+| `code` | the unpacked trees | every arm64 program to `work/code`, with a note per file, so a second call goes on where the first stopped |
+| `data` | the volume, `work/code` | `data.tar`, the first contents of the Data volume (`card_data.py pack`) |
+| `image` | all of these | the volume unsealed and grown to 24 GiB, converted programs with Apple's owner, mode and flags, own files, jobs, the cache, `TrustCache.bin` |
+| sign | `hash_table.py --image root.raw` | the root's hashes behind the image, and a manifest of 1.5 MiB for the kernel (`pack.py --sd-hash-table`) |
+
+Result of 2027-01-01, macOS 27.3: 5298 programs, of which Sosetta refused 40 (`wc`, `ping`, `zip`, `smbd`, `tcpdump` among them: "section leaves
+file", or a file type it does not take). These stay as Apple made them. Read back from the finished volume: every 17th converted program, all own
+files, and by hand four files of the cache. `apfs-tool verify` finds no error.
+
+What differs from a Mac:
+
+- The boot tasks in `BOOT_TASKS_LEFT_OUT` are not there. launchd restarts the machine when one of them fails, and they are for the Secure
+  Enclave, exclaves and EndpointSecurity.
+- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. 2959 of its files, nearly all resources of
+  WebKit and Safari, have a compression that `apfs-tool` does not read: they are missing, and Safari (a cryptex of its own) is too.
+- DriverKit's shared cache is missing for the same reason, so no driver extension starts.
+- Firmlinks are Apple's list without `/AppleInternal` (no such directory in the volume) and `/usr/local` (drivers read firmware there early).
+
+### Where to build it
+
+On a solid-state disk. The same work on a hard disk that also holds the running system made that system wait for more than 30 s for its own
+writes, and it lost its disk. On the SSD: unpacking 2 min, programs 4 min, cache 5 min, image 1 min, signing 1 min (16 cores). Run one step at
+a time under `systemd-run` with `MemoryHigh=`, and stop when `/proc/pressure/io` of the system disk rises.

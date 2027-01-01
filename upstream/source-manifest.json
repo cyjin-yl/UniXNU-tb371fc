@@ -7685,14 +7685,14 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "4e318772afb85b3b5a4c4c640bb37a390fce4c7ffbe8e75c595928ad3600bcfd",
-      "bytes": 2354,
+      "sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
+      "bytes": 2540,
       "component": "route-a-macos"
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "14563088fccbe7f42281e8a0cb87907cb722db905f87d9194b2732be9150c02f",
-      "bytes": 1653,
+      "sha256": "10b58017153cbb4529acdb6cbf7b187717fa7a9825d3286bc35568f6bf20eed4",
+      "bytes": 1977,
       "component": "route-a-macos"
     },
     {

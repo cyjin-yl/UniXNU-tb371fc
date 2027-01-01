@@ -20,11 +20,13 @@ import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
+import shutil
 import stat
 import struct
 import subprocess
 import sys
 import tarfile
+from xml.parsers.expat import ExpatError
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -35,7 +37,15 @@ from route_a_macos_resign_4k import build_trustcache_v1, bundle_trustcaches, res
 TEMPLATE = small.DATA_TEMPLATE
 # Kernel code is part of the kernel collection, and DriverKit has a shared cache of its own, which this root does not have.
 NOT_CONVERTED = ("/System/Library/Extensions/", "/System/Library/DriverExtensions/", "/System/DriverKit/", "/System/Library/Kernels/")
-CPU_ARM64, CPU_X86_64 = 0x100000c, 0x1000007
+CPU_ARM64 = 0x100000c
+# launchd starts these once at each start, and restarts the machine when one of them fails (sysstatuscheck: when it succeeds). They are for
+# parts that this tablet or its kernel does not have: the Secure Enclave's data protection, exclaves, the EndpointSecurity extension, and the
+# eraser of a Mac that is to be wiped. launchd goes on when the program is not there.
+BOOT_TASKS_LEFT_OUT = ("/usr/libexec/init_data_protection", "/usr/libexec/init_exclavekit", "/usr/libexec/endpointsecurityd",
+                       "/usr/libexec/mobile_obliterator", "/usr/libexec/darwinos-boot-task", "/usr/libexec/sysstatuscheck",
+                       "/usr/libexec/mantashutdownhelper")
+# Where a Mac mounts the second system image of the restore image (WebKit and what goes with it); /System/Cryptexes/OS leads here.
+CRYPTEX = "/System/Volumes/Preboot/Cryptexes/OS"
 
 
 def architectures(path):
@@ -65,12 +75,12 @@ def programs(tree):
 
 def convert(job):
     """One program to work/code. What Sosetta does not take and has no pointer authentication gets a signature only."""
-    name, tree, work, sosetta, kernel = job
+    name, file, work, sosetta, kernel = job
     target = work / "code" / name[1:]
     note = target.with_name(target.name + ".route-a.json")
     if note.exists():
         return json.loads(note.read_text())
-    data = (tree / name[1:]).read_bytes()
+    data = file.read_bytes()
     thin = small.thin(data)
     plain = struct.unpack_from("<I", thin, 8)[0] & 0xff != 2
     record = {"path": name, "original_sha256": small.sha(data)}
@@ -89,17 +99,17 @@ def convert(job):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(program)
         record.update(bytes=len(program), sha256=small.sha(program))
-    for left in scratch.iterdir():
-        left.unlink()
+    shutil.rmtree(scratch)      # the translator leaves a directory there when it refuses a program
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(json.dumps(record))
     return record
 
 
 def code(args):
-    found = list(programs(args.tree))
-    print(f"{len(found)} programs", flush=True)
-    jobs = [(name, args.tree, args.work, args.sosetta, args.pacga_kernel) for name in found]
+    jobs = [(name, args.tree / name[1:], args.work, args.sosetta, args.pacga_kernel) for name in programs(args.tree)]
+    if args.cryptex:
+        jobs += [(CRYPTEX + name, args.cryptex / name[1:], args.work, args.sosetta, args.pacga_kernel) for name in programs(args.cryptex)]
+    print(f"{len(jobs)} programs", flush=True)
     records = []
     with Pool(args.jobs) as pool:
         for record in pool.imap_unordered(convert, jobs, chunksize=4):
@@ -124,17 +134,28 @@ def listing(text, top):
             directory = line.rstrip()[:-1].rstrip("/")
 
 
-def own_files(own, tree):
+def there(args, name):
+    return subprocess.run([args.apfs_tool, args.image, "stat", name], capture_output=True, check=False).returncode == 0
+
+
+def firmlinks(args):
+    """Apple's list without what this system volume does not have (/AppleInternal): the kernel stops at the first link that it cannot set.
+    /usr/local stays on the root, because drivers read firmware there before Data is mounted."""
+    pairs = [line.split("\t") for line in (args.tree / "usr/share/firmlinks").read_text().splitlines()]
+    return [(name, path) for name, path in pairs if name != "/usr/local" and there(args, name)]
+
+
+def own_files(args):
     """Our own files: {path: bytes} for the system volume and for Data. A file of Apple's at the same place stays Apple's."""
     system, data = {}, {}
-    files, records = small.own_tree(own)
+    files, records = small.own_tree(args.own_tree)
     for name, content in files.items():
         if name.startswith(TEMPLATE):
             data[name[len(TEMPLATE):]] = content
         elif data_seed.on_data(name[1:]):
-            if not (tree / (TEMPLATE + name)[1:].replace("//", "/")).exists():
+            if not there(args, TEMPLATE + name[1:]):
                 data[name[1:]] = content
-        elif not (tree / name[1:]).exists():
+        elif not there(args, name):
             system[name] = content
     used = {"/" + name for name in data} | set(system)
     return system, data, [record for record in records if record["path"] in used]
@@ -142,7 +163,7 @@ def own_files(own, tree):
 
 def data(args):
     """Apple's Templates/Data with its owners and modes, the directories services do not make themselves, and our own files."""
-    _, own, _ = own_files(args.own_tree, args.tree)
+    _, own, _ = own_files(args)
     code_of = {record["path"] for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record}
     text = subprocess.run([args.apfs_tool, args.image, "ls", "-R", TEMPLATE.rstrip("/")], capture_output=True, check=True).stdout.decode()
     args.output.mkdir(exist_ok=True)
@@ -169,8 +190,8 @@ def data(args):
             elif stat.S_ISREG(mode):
                 with ((args.work / "code" if name in code_of else args.tree) / name[1:]).open("rb") as content:
                     add(path, tarfile.REGTYPE, mode, uid, gid, content)
-        directories = {path: owner for path, owner in data_seed.DIRECTORIES.items()}
-        directories.update({path.rstrip("/"): (0o755, 0, 0) for path in args.data_directory})
+        more = [*args.data_directory, *(path for _, path in firmlinks(args))]
+        directories = {**{path.strip("/"): (0o755, 0, 0) for path in more}, **data_seed.DIRECTORIES}
         for path in [*own, *directories]:
             for parent in list(PurePosixPath(path).parents)[:-1]:
                 directories.setdefault(str(parent), (0o755, 0, 0))
@@ -191,6 +212,11 @@ def launchd_files(args):
     apple = []
     for directory in ("LaunchDaemons", "LaunchAgents"):
         for file in sorted((args.tree / "System/Library" / directory).glob("*.plist")):
+            try:
+                plistlib.loads(file.read_bytes())
+            except (ValueError, ExpatError):
+                print(f"{file.name}: not read, launchd's cache decides")
+                continue
             apple.append((f"/System/Library/{directory}/{file.name}", file.read_bytes(), ""))
     changed = small.job_arguments(apple, small.job_environment(apple, args.job_environment), args.job_argument)
     cache = plistlib.loads((args.tree / small.SERVICE_CACHE[1:]).read_bytes())
@@ -208,7 +234,7 @@ def launchd_files(args):
 
 def image(args):
     tool = args.apfs_tool
-    system, own_data, own_records = own_files(args.own_tree, args.tree)
+    system, own_data, own_records = own_files(args)
     records = [record for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record]
     shared = json.loads(args.shared_cache_report.read_text())
     plain, ours = launchd_files(args)
@@ -216,10 +242,10 @@ def image(args):
         name, _, source = entry.partition("=")
         plain[name] = Path(source).read_bytes()
     scripts = {name: (HERE / source).read_bytes() for name, source in small.UFS_ROOT_SCRIPTS.items()}
-    seed = data_seed.build(tool, args.work / "seed.raw", 64, data_seed.data_tar({}, {}, {}, TEMPLATE, small.ACCOUNTS, []))
-    links = "".join(line for line in (args.tree / "usr/share/firmlinks").read_text().splitlines(True)
-                    if not line.startswith("/usr/local\t"))     # drivers read firmware there before Data is mounted
-    system["/usr/libexec/route-a/data.seed"], system["/usr/libexec/route-a/firmlinks"] = seed, links.encode()
+    links = firmlinks(args)
+    empty = data_seed.data_tar({}, {}, {}, TEMPLATE, small.ACCOUNTS, [], [path for _, path in links])
+    system["/usr/libexec/route-a/data.seed"] = data_seed.build(tool, args.work / "seed.raw", 64, empty)
+    system["/usr/libexec/route-a/firmlinks"] = "".join(f"{name}\t{path}\n" for name, path in links).encode()
     raw = args.output / "root.raw"
     if raw.exists():
         raise SystemExit(f"{raw} is there already")
@@ -236,6 +262,16 @@ def image(args):
     run("volume", "role", "none")       # a system volume has a seal and a snapshot to start from; this one has the owner's signature
     run("grow", str(args.mib << 20))
     print("unsealed", flush=True)
+    if args.cryptex:
+        run("mkdir", "-p", CRYPTEX)
+        run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
+        run("symlink", CRYPTEX + small.SHARED_CACHE, small.SHARED_CACHE)   # dyld looks there first
+        print("cryptex written", flush=True)
+    missing = [name for name in BOOT_TASKS_LEFT_OUT if there(args, name)]     # one of them is a link
+    for name in missing:
+        run("rm", name)
+    replaced = {*system, *plain, *scripts, *missing}
+    records = [record for record in records if record["path"] not in replaced]
     archive = args.work / "root.tar"
     with tarfile.open(archive, "w", format=tarfile.PAX_FORMAT) as tar:
         def add(name, content, mode):
@@ -269,7 +305,7 @@ def image(args):
     (args.output / "TrustCache.bin").write_bytes(cache)
     report = {"schema": "route-a-tb371fc-full-root-v1", "apple_files": True, "private": True, "programs": len(records),
               "converted": sum(record["converted"] for record in records), "own_jobs": sorted(ours), "own_files": sorted(system),
-              "own_data": sorted(own_data), "removed_jobs": args.without_job, "trust_cache_entries": len(hashes),
+              "own_data": sorted(own_data), "removed_jobs": args.without_job, "removed_programs": missing, "trust_cache_entries": len(hashes),
               "shared_cache_images": len(shared["images"]), "bytes": raw.stat().st_size, "guest_executed": False}
     (args.output / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=1))
@@ -279,7 +315,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=("code", "data", "image"))
     path = lambda text: Path(text).resolve()
-    parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked by apfs-tool extractall")
+    parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked: at least its programs, launchd's files, usr/share/firmlinks and Templates/Data")
+    parser.add_argument("--cryptex", type=path, help="the OS cryptex, unpacked, without its System/Library/dyld")
     parser.add_argument("--image", type=path, help="the system volume as an APFS image")
     parser.add_argument("--apfs-tool", type=path)
     parser.add_argument("--sosetta", type=path)

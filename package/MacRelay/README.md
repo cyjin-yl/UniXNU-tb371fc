@@ -3,8 +3,9 @@
 `tablet-relay.sh` is a service of launchd in the root. It joins the owner's Wi-Fi and starts mcp-relay, a Node.js program that gives the owner's
 own assistants a shell on the tablet. So the tablet can hang on a fast charger and not on the debugging computer.
 
-The root holds no name of a network, no password and no token. After each start the owner puts them into `/private/var/db/tablet-relay` (see the
-head of the script); the Data volume is in memory, so the next start has forgotten them.
+The root holds no name of a network, no password and no token. The owner puts them into `/private/var/db/tablet-relay` (see the head of the
+script). On a card with a partition for the Data volume they stay there, readable by root only, and the tablet is online again after every start.
+With the Data volume in memory the next start has forgotten them. Whoever has the card can read them: the partition is not encrypted.
 
 Files of the own tree, none of them in this repository:
 
