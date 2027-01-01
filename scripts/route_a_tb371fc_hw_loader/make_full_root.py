@@ -267,7 +267,7 @@ def image(args):
         run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
         run("symlink", CRYPTEX + small.SHARED_CACHE, small.SHARED_CACHE)   # dyld looks there first
         print("cryptex written", flush=True)
-    missing = [name for name in BOOT_TASKS_LEFT_OUT if (args.tree / name[1:]).exists()]
+    missing = [name for name in BOOT_TASKS_LEFT_OUT if there(args, name)]     # one of them is a link
     for name in missing:
         run("rm", name)
     replaced = {*system, *plain, *scripts, *missing}
