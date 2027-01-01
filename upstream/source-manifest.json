@@ -3004,7 +3004,7 @@
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
       "bytes": 28300,
-      "sha256": "baac68755f502d6ec05bfa36faa76d5625ed393b2c7d85b55b4daac6977ce08f",
+      "sha256": "eae873ca1a48186f352b597d514be79af151694d4b3cf6803456c0233b6cd4f2",
       "local_revision": {
         "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 26728,
@@ -3139,7 +3139,7 @@
     {
       "path": "scripts/build_route_a_macos_startup.py",
       "bytes": 72093,
-      "sha256": "b38d382d5856ab13b81d9586e75d1ca30275aba5ca74fc3acfa9ca38491928ce",
+      "sha256": "18caa930393651d459abd4070ca1e9569f2ee7a75f49d67e3adac4598969a631",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },

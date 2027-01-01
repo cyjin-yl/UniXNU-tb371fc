@@ -92,7 +92,7 @@ LAUNCHD_PATCHES = {
     "lockdown": ("patches/route-a-macos27-lockdown-mode-public-sysctl-12377.patch",
                  "33674e5791bf48893238654eefedde171199314208b05058d47bb93a0347feb7"),
     "aes": ("patches/route-a-macos-dev-aes-provider-board-hw-12377.patch",
-            "946ce4b9d4226a8aa33cee25e889dd96f1dd3d2adc408e66eb8ff556950fce04"),
+            "e53be87557766a36096143a843cbf180fdd19b8c6b5b0aadcb9aba499e6f462a"),
 }
 # overlay include path: source, its digest, digest after the patch
 LAUNCHD_HEADERS = {
@@ -142,7 +142,7 @@ LAUNCHD_UNITS = {
     "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
         "7ec28ed1bae153bbcd9dc9b5724115375c3ae8f8417f0c5baf6baa6eb827d924",
         "0c6430a6817e86ce625dc456cddc2cf97896bbadd6707f423222301bdd56bca8",
-        "aes", "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17"),
+        "aes", "d3c3f127eaafe3aed915532dee7782e0a6c5f499cd15a8e314cd10f866649bd5"),
 }
 LAUNCHD_DEFINES = {"IOStartIOKit": ("-DXNU_ROUTE_A_TB371FC_NATIVE_AES=1",)}
 STACK_PINS = {
