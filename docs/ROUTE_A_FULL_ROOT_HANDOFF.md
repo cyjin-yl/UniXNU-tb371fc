@@ -11,7 +11,11 @@
 
 ## 下一步（按顺序）
 
-1. **显存池**：`Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface`，先查分配为什么失败，再决定是否只是加大 `tb371fc-gpu-pool`。
+1. **设置助理回到语言页的原因已查清**：`mbsystemadministration` 要把临时用户目录放进内存磁盘映像，`diskimagescontroller` 报
+   "Cannot find IO object of class AppleDiskImagesController"（153），内核集合缺 `com.apple.driver.AppleDiskImages2`。`v78` 加上它，并一次补齐纯软件模块
+   （`smbfs`、`cd9660`、`udf`、`webdav`、`SCSITaskUserClient`、`IOUserEthernet`、`Compression`、`AppleEncryptedArchive`；`nfs` 因缺六个 `_MALLOC` 类内核入口的映射被拒绝，未加）。正在构建。
+   **显存**：全屏 RGBA16F 纹理分配失败，推测是 256 MiB 的程序窗口满了（未证实）；`v78` 前 8 个高位窗口改为 512 MiB，并有 `sysctl kern.tb_gpu_clients` 可直接看。
+   **正确做法（用户要求自适应）**：像 Linux 一样每个程序一张 GPU 页表（`CP_SMMU_TABLE_UPDATE`），各有 16 GiB 地址，就不需要固定窗口。未做。
    **换内核的步骤**：`kern/k1.json` 改名存档（不然拒绝覆盖）；`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-vNN`；
    重启平板，用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-vNN <空目录或差异目录>` 自动完成（只换内核用 `kput.sh`）。
    卡上现在是 `out5`，以后的根卷差异都要相对 `out5` 做。**用户建了账户以后，数据分区不许重写。**

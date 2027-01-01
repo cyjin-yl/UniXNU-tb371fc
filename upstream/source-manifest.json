@@ -1215,21 +1215,28 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "3ad5e1eb675ddfe143d72cb5b3e8c3b0789f8894aed8ce825da400887ebf6424",
-      "bytes": 60654,
+      "sha256": "5a306544ed248073162eaa05be544d9f476f2c1eafe3be1cd768b6eefb826531",
+      "bytes": 61223,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-        "previous_bytes": 60011,
-        "previous_sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
-        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run.",
+        "derived_from_commit": "ceb91677a01d6603d14115440be0bcb336756fc4",
+        "previous_bytes": 60654,
+        "previous_sha256": "3ad5e1eb675ddfe143d72cb5b3e8c3b0789f8894aed8ce825da400887ebf6424",
+        "reason": "Give the first eight high Metal client windows 512 MiB each, the rest 256 MiB, and therefore 44 client slots.",
+        "validation": "The static assertion checks that the windows end with the 34-bit address space. No hardware run.",
         "previous_revision": {
-          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-          "previous_bytes": 48729,
-          "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
-          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+          "previous_bytes": 60011,
+          "previous_sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
+          "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+          "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run.",
+          "previous_revision": {
+            "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+            "previous_bytes": 48729,
+            "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
+            "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+            "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          }
         }
       }
     },
@@ -1386,9 +1393,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoUserClient.h",
-      "sha256": "0030c87cbcbcee7b8a95707c797d8c56644ceef7e06bc96f90245e64d513218e",
+      "sha256": "1698180ae9176418a07393ce60e834f0c5c08bf7b94650b80aaa2dcdc3559e6e",
       "bytes": 8415,
-      "component": "gpu-backend-v129"
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "ceb91677a01d6603d14115440be0bcb336756fc4",
+        "previous_bytes": 8415,
+        "previous_sha256": "0030c87cbcbcee7b8a95707c797d8c56644ceef7e06bc96f90245e64d513218e",
+        "reason": "Give the first eight high Metal client windows 512 MiB each, the rest 256 MiB, and therefore 44 client slots.",
+        "validation": "The static assertion checks that the windows end with the 34-bit address space. No hardware run."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoVm.cpp",
@@ -2629,8 +2643,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "4115448b1959ff6125cc66f3b7e9807a2193ff146e4f0c0dfbe6b52fc503b840",
-      "bytes": 111583,
+      "sha256": "f0a176aa957e9fb89e928814add9c431766c6e8703ce78f632eb63753d6358b9",
+      "bytes": 113275,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
