@@ -572,7 +572,11 @@ void rw_exit(struct rwlock *l)
 
 int tsleep_nsec(const volatile void *channel, int priority, const char *name, uint64_t nanoseconds)
 {
-	return tbw_sleep(channel, nanoseconds == INFSLP ? 0 : MAX(nanoseconds, 1)) ? EWOULDBLOCK : 0;
+	if (tbw_sleep(channel, nanoseconds == INFSLP ? 0 : MAX(nanoseconds, 1))) return EWOULDBLOCK;
+	/* qwx_service_ready_ext_event() wakes the waiter of an older firmware, such as the QCA6390's, but does not set what it waits for;
+	 * only the handler of the newer "ext2" event does. Linux's ath11k completes in both. */
+	if (!strcmp(name, "qwxwmirdy")) *(volatile int *)channel = 1;
+	return 0;
 }
 void wakeup(const volatile void *channel) {tbw_wakeup(channel);}
 void delay(u_int microseconds) {tbw_delay(microseconds);}
@@ -887,6 +891,9 @@ void if_input(struct ifnet *ifp, struct mbuf_list *list)
 extern const struct cfattach qwx_pci_ca;
 static void (*later)(struct device *);
 void config_mountroot(struct device *self, void (*function)(struct device *)) {later = function;}
+
+extern uint32_t qwx_debug;
+void tbw_debug(uint32_t which) {qwx_debug = which;}
 
 int tbw_start(void)
 {

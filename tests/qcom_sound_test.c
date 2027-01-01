@@ -15,12 +15,13 @@ static void answer(const uint8_t *to, uint32_t opcode, const uint32_t *body, uin
 {
     uint8_t p[64] = {0};
     memcpy(p, to, 20);
-    p[0] = 0x50; p[1] = 1;                                      /* an answer */
-    p[2] = (uint8_t)(20 + words * 4); p[3] = 0;
+    p[0] = 0x80; p[1] = 1;                                      /* an answer; the tablet's DSP has 32 bytes before the contents */
+    p[2] = (uint8_t)(32 + words * 4); p[3] = 0;
     p[4] = to[8]; p[5] = to[9]; p[8] = to[4]; p[9] = to[5];
     memcpy(p + 16, &opcode, 4);
-    memcpy(p + 20, body, words * 4);
-    receiver(NULL, NULL, p, 20 + words * 4);
+    memset(p + 20, 0xee, 12);
+    memcpy(p + 32, body, words * 4);
+    receiver(NULL, NULL, p, 32 + words * 4);
 }
 
 void sound_host_ask(bool begin) {assert(asking == !begin); asking = begin;}

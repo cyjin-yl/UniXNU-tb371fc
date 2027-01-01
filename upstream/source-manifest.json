@@ -2363,8 +2363,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Eight processors run launchd and its services in QEMU. Not run on the physical tablet.",
-      "bytes": 6053,
-      "sha256": "518ce0b4ec85c14534ca3114b841ffba73d67d28a6e1985291c5b7d963951c9e"
+      "bytes": 7131,
+      "sha256": "34c45bb98f4ffb9c9cfd1db2d25532c912a462c182e4c39655f3d422b34466bc"
     },
     {
       "path": "package/Tb371fcCpu/SharedInterrupts.cpp",
@@ -3741,8 +3741,8 @@
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
-      "sha256": "8acc1eb0a9c9f608f480fd54f9746ce3ab38264af03dd0c2562ad81dcff1d56d",
-      "bytes": 9167,
+      "sha256": "03bb548602a02b6b49b0db17e7ecf39e2ff9d6bce816e7addbd52bce632e1685",
+      "bytes": 9416,
       "component": "route-a-macos"
     },
     {
@@ -3814,8 +3814,8 @@
       "component": "route-a-macos",
       "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 7198,
-      "sha256": "184c82a62801882fa4209a73e90f59ca498acf4b6b8ffdf30b8416856296d0a6"
+      "bytes": 7652,
+      "sha256": "c7c4393feebccda8573f6bb99ad7364bac04fbaf9b50fea9add1e02bc86bc6ef"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.ld",
@@ -5352,8 +5352,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12400,
-      "sha256": "2280cceef7bc525d5cff6900654ffed142b9aead93c45ddb1f9a7f72d4042896"
+      "bytes": 12831,
+      "sha256": "31ee9fa06cf281b8201c2a17d893b41cfc749e996478911594fb3a0fc35bab77"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "fdb1db3bdcad536873a55a5736bc1e6fea08697a9a35ba32f1f4672f5da4c6fd",
-      "bytes": 1263,
+      "sha256": "62c3dc201bfb8bfc83f65c87d083a9ad86228ef653678b076f77265ddb2f0bee",
+      "bytes": 1419,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "a47dab818a22ac13dc8cfa5a8182405268cbdf2d47db10b98812cbfaafe5894a",
-      "bytes": 25232,
+      "sha256": "832d87b62ea9b1524928e7d5c15d6916919b46933798c21e18bad9bbf768446b",
+      "bytes": 34796,
       "component": "route-a-macos"
     },
     {
@@ -7283,15 +7283,21 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/Tb371fcInput/Tb371fcTouchpad.h",
+      "sha256": "f4045a89d00107fb8c4434f12b5670f1d847d298ab0c191652fe0628368d67a4",
+      "bytes": 7417,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "2670527ac0e9974fb86b0c31e9bbb840a38b05acd1a30200898eceb8e5dc5e51",
-      "bytes": 19880,
+      "sha256": "65a35868c3491261ff568a806194e0b2a317ab72938579a0ec869d2fd48c5278",
+      "bytes": 19922,
       "component": "route-a-macos"
     },
     {
       "path": "scripts/route_a_native_wifi.py",
-      "sha256": "e12689111034d8a8b62d2d7d246af6cd8980e1e757aab8e9a8baf76abb7f5562",
-      "bytes": 4525,
+      "sha256": "5bfae254bf001e8daa3650324d6727345de6be6b55bfefe4de9fd1bcf0fdc6c8",
+      "bytes": 4752,
       "component": "route-a-macos"
     },
     {
@@ -7410,8 +7416,8 @@
     },
     {
       "path": "package/QcomDsp/Sound.c",
-      "sha256": "c537f641dd8912a45a0ff15babdec0a5f98cbfd16f281151a37b8fa0280cf8ca",
-      "bytes": 15987,
+      "sha256": "89259a034766a2eb555ff9fed61043a7e0bf3742400ec1cd097ca231d7f2eac6",
+      "bytes": 16160,
       "component": "route-a-macos"
     },
     {
@@ -7494,8 +7500,8 @@
     },
     {
       "path": "tests/qcom_sound_test.c",
-      "sha256": "ae876c29bcdd839b2b29936148fc7d3bd229ea6a1788cc55d41210c6eb837756",
-      "bytes": 7168,
+      "sha256": "3fb358672b3f10f8e0736e61c48b51a2209fb3f7d9f7e636b800e3fe5ef9a00e",
+      "bytes": 7249,
       "component": "route-a-macos"
     },
     {
@@ -7590,8 +7596,8 @@
     },
     {
       "path": "tests/qca_bluetooth_test.c",
-      "sha256": "99ee3ff0e647fa916ab682f7795fd89c6244ff46fd5cf26b77112b32ef91d8c7",
-      "bytes": 6486,
+      "sha256": "889288015b3e8e61015bdacbdacb16a51bbc5425a16b72bf049d75f06a2fa6f1",
+      "bytes": 7273,
       "component": "route-a-macos"
     },
     {
@@ -7602,20 +7608,20 @@
     },
     {
       "path": "package/QcaBluetooth/Controller.c",
-      "sha256": "339935867adeac929aac00b6863816e7cdaa8b0e06102cc9c5a5ab27f1eda627",
-      "bytes": 8287,
+      "sha256": "484835464094393c28aa1ce05bf0ada42ff67e405dab405a3d7ba026187c8a04",
+      "bytes": 10472,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/Controller.h",
-      "sha256": "239d876729215b5d712c652ea9cdecb633114315172176a93df3030bfef9ad33",
-      "bytes": 1742,
+      "sha256": "4e21527a1f661a12c9a28caed44e99a892daa8bf8cca27219f1e3f816d645ae9",
+      "bytes": 2405,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "5c60699a03a74762f74f79fd1e7a2a1a26e875a84d5e0088349bf3602dcd09c9",
-      "bytes": 20819,
+      "sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
+      "bytes": 25315,
       "component": "route-a-macos"
     },
     {
@@ -7638,14 +7644,14 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "d6f5de4d8a8d641ea7160ea96cb021a33b7e6075d42d83cf71ef687df0b0be80",
-      "bytes": 21414,
+      "sha256": "f3606c65eff4cc9617dacdbf590539d686721730c099c79c7310ff32a1f5c224",
+      "bytes": 21535,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaWifi/Host.h",
-      "sha256": "d13b5f7f480192eb4726656a693db627e5aaafc61539dd0975cd0ee5045bf5ef",
-      "bytes": 2878,
+      "sha256": "189e9c38206c5f837af14feabba29cc094e5e8d391f47b1675cbf943dcbc215d",
+      "bytes": 2975,
       "component": "route-a-macos"
     },
     {
@@ -7656,8 +7662,8 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "554620489a4543eabfdd44ecfb4f5cf55970c0814306daa4775fc96878277316",
-      "bytes": 34541,
+      "sha256": "9fc926171dc3cf77cfa3242f83a00bb3d53263e7febece19898f7e4843605d76",
+      "bytes": 34916,
       "component": "route-a-macos"
     },
     {
@@ -7668,10 +7674,10 @@
     },
     {
       "path": "package/QcaWifi/symbols.txt",
-      "sha256": "da9daa49edd1afea2af88ecbc5c40faf9ec5e355a4c5043f69bb0fc6fa1af60d",
-      "bytes": 33809,
+      "sha256": "73108b52e8b43d1bade370354fc3167cebf107b37e860e6f97c97077b9c8cc90",
+      "bytes": 33819,
       "component": "route-a-macos"
     }
   ],
-  "file_count": 956
+  "file_count": 957
 }

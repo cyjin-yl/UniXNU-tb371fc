@@ -6,6 +6,7 @@
 #include <IOKit/IOCPU.h>
 #include <IOKit/IODeviceTreeSupport.h>
 #include <IOKit/IOLib.h>
+#include <IOKit/IOPlatformExpert.h>
 #include <libkern/c++/OSSymbol.h>
 extern "C" {
 #include <machine/machine_routines.h>
@@ -16,6 +17,7 @@ extern char const_boot_args[];
 extern uint64_t cpu_ttep;   // pmap_paddr_t; the kernel's translation table
 extern vm_offset_t ml_static_vtop(vm_offset_t);
 extern bool gic_v3_nonsecure;
+extern unsigned int kernel_debugger_entry_count;
 void tb371fc_start_secondary_cpus(void);
 // How far each processor came: 1 in reset_vector (caches off), 2 with its MMU on (both in start.s), 3 in its own initCPU().
 struct alignas(64) CpuStep {volatile uint64_t step;} tb371fc_cpu_step[8];
@@ -120,9 +122,25 @@ start_secondary_cpus(void *, wait_result_t) {
     thread_terminate(current_thread());
 }
 
+// The end of a shutdown or a restart. Without it the kernel waited here for its own 30 s limit, panicked, and the
+// tablet then stood still: the watchdog did not end that boot. After a panic the text stays for five seconds.
+static int
+halt_restart(unsigned int type) {
+    if (type != kPEHaltCPU && type != kPERestartCPU && type != kPEUPSDelayHaltCPU) return 0;
+    if (kernel_debugger_entry_count) {
+        const uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + 5 * __builtin_arm_rsr64("CNTFRQ_EL0");
+        while (__builtin_arm_rsr64("CNTVCT_EL0") < end) {}
+    }
+    register uint64_t x0 __asm__("x0") = type == kPERestartCPU ? 0x84000009u : 0x84000008u;   // SYSTEM_RESET, SYSTEM_OFF
+    __asm__ volatile("dsb sy\n\tsmc #0" : "+r"(x0) :: "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13",
+        "x14", "x15", "x16", "x17", "memory");
+    return 0;   // the firmware does not know the call
+}
+
 // Called once, by the boot processor in PE_cpu_machine_init().
 void
 tb371fc_start_secondary_cpus(void) {
+    if (!PE_halt_restart) PE_halt_restart = halt_restart;
     thread_t thread;
     if (!gic_v3_nonsecure || ml_get_topology_info()->num_cpus < 2) return;   // Group 0 (plain QEMU) has no SGI path here
     if (kernel_thread_start(start_secondary_cpus, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);

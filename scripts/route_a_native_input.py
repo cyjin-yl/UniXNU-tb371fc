@@ -57,7 +57,7 @@ UNITS = {
     "package/Tb371fcCpu/SharedInterrupts.cpp": (),
     "package/Tb371fcUsbHost/UsbPort.c": (),
 }
-HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcCpu/SharedInterrupts.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
+HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcTouchpad.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcCpu/SharedInterrupts.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",

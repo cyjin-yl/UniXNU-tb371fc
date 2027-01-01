@@ -16,17 +16,64 @@ enum {
 static uint32_t word(const uint8_t *at) {return at[0] | at[1] << 8 | at[2] << 16 | (uint32_t)at[3] << 24;}
 static uint32_t half(const uint8_t *at) {return at[0] | (uint32_t)at[1] << 8;}
 
-/* The next event: its code, and its parameters up to `room`. Other packets do not come before a stack is there. */
-static int event(const struct qca_bluetooth_wire *wire, uint8_t *code, uint8_t *data, size_t room, size_t *length)
+int qca_bluetooth_next(struct qca_bluetooth_stream *s, uint8_t byte)
 {
+    /* commands, data, voice, events, isochronous data: how long the header is, and where in it the length of the rest */
+    static const struct {uint8_t head, at, bytes;} form[6] = {{0, 0, 0}, {3, 2, 1}, {4, 2, 2}, {3, 2, 1}, {2, 1, 1}, {4, 2, 2}};
+    if (!s->kind) {
+        if (byte && byte < 6) {
+            *s = (struct qca_bluetooth_stream){.kind = byte};
+            return 0;
+        }
+        return byte >= QCA_BLUETOOTH_AWAKE && byte <= QCA_BLUETOOTH_ASLEEP ? byte : -1;
+    }
+    if (s->have < form[s->kind].head) {
+        s->head[s->have++] = byte;
+        if (s->have == form[s->kind].head) {
+            const uint8_t *length = s->head + form[s->kind].at;
+            s->left = length[0] | (form[s->kind].bytes == 2 ? (uint32_t)length[1] << 8 : 0);
+        }
+    } else {
+        s->left--;
+    }
+    if (s->have == form[s->kind].head && !s->left) {
+        s->kind = 0;
+    }
+    return 0;
+}
+
+/* The next event: its code, and its parameters up to `room`. The firmware also sends its log, as packets of data, and may want to sleep. */
+static int event(const struct qca_bluetooth_wire *wire, uint8_t *code, uint8_t *data, size_t room, size_t *length, uint8_t *stray)
+{
+    struct qca_bluetooth_stream stream = {0};
     uint8_t head[3];
     int error;
-    for (unsigned i = 0; i < 3; i++) {
+    for (unsigned i = 0; i < 3;) {
         if ((error = wire->receive(wire->context, &head[i], PATIENCE))) {
             return error;
         }
-        if (i == 0 && head[0] != EVENT) {
+        if (i) {
+            i++;
+            continue;
+        }
+        const int what = qca_bluetooth_next(&stream, head[0]);
+        if (what == QCA_BLUETOOTH_WAKE) {
+            static const uint8_t awake = QCA_BLUETOOTH_AWAKE;
+            if ((error = wire->send(wire->context, &awake, 1))) {
+                return error;
+            }
+        } else if (what < 0) {
+            *stray = head[0];
             return EPROTO;
+        } else if (!what && head[0] == EVENT) {
+            i = 1;
+        } else if (!what) {
+            while (stream.kind) {
+                if ((error = wire->receive(wire->context, &head[0], PATIENCE))) {
+                    return error;
+                }
+                (void)qca_bluetooth_next(&stream, head[0]);
+            }
         }
     }
     *code = head[1];
@@ -53,6 +100,7 @@ static int send(const struct qca_bluetooth_wire *wire, uint16_t command, const u
 }
 
 /* A command and its answer, which begins with the status. */
+static uint8_t stray;
 static int ask(const struct qca_bluetooth_wire *wire, uint16_t command, const uint8_t *data, uint8_t length, uint8_t *answer, size_t room,
                size_t *got)
 {
@@ -60,7 +108,7 @@ static int ask(const struct qca_bluetooth_wire *wire, uint16_t command, const ui
     for (unsigned events = 0; !error && events < 16; events++) {
         uint8_t code, reply[64];
         size_t size;
-        if ((error = event(wire, &code, reply, sizeof(reply), &size))) {
+        if ((error = event(wire, &code, reply, sizeof(reply), &size, &stray))) {
             break;
         }
         if (code != COMMAND_COMPLETE || size < 4 || half(reply + 1) != command) {
@@ -106,8 +154,8 @@ static int check(const uint8_t *file, size_t size, uint8_t type, size_t least)
     return !file || size < 4 + least || file[0] != type || (word(file) >> 8) != size - 4 ? EINVAL : 0;
 }
 
-/* What the configuration says about the wire: this speed after a reset as well, and no sleep. The chip can sleep while nothing is said, but
- * then both sides have to wake each other with bytes between the packets, which Apple's stack does not know. */
+/* What the configuration says about the wire: this speed after a reset as well, and in-band sleep, as Linux sets it. Apple's stack does not
+ * know the bytes for it; BluetoothHost.c keeps them away from it. */
 static int configure(uint8_t *file, size_t size)
 {
     int found = 0;
@@ -118,19 +166,19 @@ static int configure(uint8_t *file, size_t size)
         const uint32_t tag = half(file + at), length = half(file + at + 2);
         uint8_t *data = file + at + 12;
         if (tag == 17 && length >= 3) {                                         /* EDL_TAG_ID_HCI */
-            data[0] &= 0x7f;
+            data[0] |= 0x80;
             data[1] = SPEED_3200000;
             found = 1;
         } else if (tag == 27 && length) {                                       /* EDL_TAG_ID_DEEP_SLEEP */
-            data[0] &= 0xfe;
+            data[0] |= 0x01;
         }
         at += 12 + length;
     }
     return found ? 0 : EINVAL;
 }
 
-int qca_bluetooth_setup(const struct qca_bluetooth_wire *wire, const uint8_t *patch, size_t patch_size, uint8_t *configuration,
-                        size_t configuration_size, const uint8_t *address, struct qca_bluetooth_version *version, const char **step)
+static int prepare(const struct qca_bluetooth_wire *wire, const uint8_t *patch, size_t patch_size, uint8_t *configuration,
+                   size_t configuration_size, const uint8_t *address, struct qca_bluetooth_version *version, const char **step)
 {
     const uint8_t speed = SPEED_3200000, ask_version = VERSION, quiet[2] = {0x14, 0};
     uint8_t answer[15];
@@ -185,6 +233,15 @@ int qca_bluetooth_setup(const struct qca_bluetooth_wire *wire, const uint8_t *pa
     }
     *step = "the address";
     return address ? ask(wire, SET_ADDRESS, address, 6, NULL, 0, NULL) : 0;
+}
+
+int qca_bluetooth_setup(const struct qca_bluetooth_wire *wire, const uint8_t *patch, size_t patch_size, uint8_t *configuration,
+                        size_t configuration_size, const uint8_t *address, struct qca_bluetooth_version *version, const char **step)
+{
+    stray = 0;
+    const int error = prepare(wire, patch, patch_size, configuration, configuration_size, address, version, step);
+    version->stray = stray;
+    return error;
 }
 
 int qca_bluetooth_address(const char *text, size_t length, uint8_t address[6])

@@ -770,6 +770,7 @@ qwx_core_stop
 qwx_create_ext_reg_rules_from_wmi
 qwx_create_reg_rules_from_wmi
 qwx_deauth
+qwx_debug
 qwx_del_sta_key
 qwx_del_task
 qwx_del_task_all

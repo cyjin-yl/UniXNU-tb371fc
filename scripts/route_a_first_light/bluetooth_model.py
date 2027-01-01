@@ -150,6 +150,10 @@ class Controller:
             elif kind == 2:
                 _, size = struct.unpack("<HH", self.read(4))
                 self.read(size)
+            elif kind == 0xfd:                      # in-band sleep: the host asks if the chip listens
+                self.stream.sendall(b"\xfc")
+            elif kind in (0xfc, 0xfe):              # it does itself; it sleeps
+                pass
             else:
                 print(f"bluetooth: byte {kind:#x} where a packet begins", flush=True)
 

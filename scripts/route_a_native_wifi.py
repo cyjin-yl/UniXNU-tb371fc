@@ -75,6 +75,8 @@ def command(compiler, source, output, sys_directory, generated):
     return [str(compiler), "--no-default-config", "--target=arm64-apple-ios27.0", "-mcpu=generic", "-ffreestanding", *FLAGS,
             "-D_KERNEL", "-D__OpenBSD__", *("-I" + str(path) for path in (
                 generated, ROOT / PACKAGE, ROOT / PACKAGE / "include", sys_directory, sys_directory / "lib/libkern")),
+            # The messages, chosen at boot with tb371fc-wifi-debug=. Not in if_qwx_pci.c: there it is a dump of the firmware's memory into /root.
+            *(["-DQWX_DEBUG"] if str(source).endswith("/dev/ic/qwx.c") else []),
             "-include", "tb_prefix.h", "-c", str(source), "-o", str(output)]
 
 
