@@ -893,7 +893,14 @@ static void (*later)(struct device *);
 void config_mountroot(struct device *self, void (*function)(struct device *)) {later = function;}
 
 extern uint32_t qwx_debug;
-void tbw_debug(uint32_t which) {qwx_debug = which;}
+/* Bit 31: net80211 tells of every network why it does not take it, and of its states. That has the networks' addresses. */
+void tbw_debug(uint32_t which)
+{
+	qwx_debug = which & 0x7fffffff;
+	if (!card) return;
+	if (which >> 31) card->if_flags |= IFF_DEBUG;
+	else card->if_flags &= ~IFF_DEBUG;
+}
 
 int tbw_start(void)
 {
@@ -984,6 +991,7 @@ int tbw_join(const char *name, const char *password)
 {
 	struct ieee80211_nwid id = {.i_len = strnlen(name, IEEE80211_NWID_LEN + 1)};
 	struct ieee80211_wpapsk key = {0};
+	struct ieee80211_wpaparams wpa = {0};
 	struct ifreq request = {.ifr_data = (caddr_t)&id};
 	int error;
 	if (!card) return ENXIO;
@@ -996,7 +1004,12 @@ int tbw_join(const char *name, const char *password)
 		key.i_enabled = 1;
 		wpa_key(password, id.i_nwid, id.i_len, key.i_psk);
 	}
-	error = card->if_ioctl(card, SIOCS80211WPAPSK, (caddr_t)&key);
+	/* A key alone is not enough: without this the card looks for a network without encryption, as ifconfig(8) knows. */
+	wpa.i_enabled = length != 0;
+	wpa.i_protos = IEEE80211_WPA_PROTO_WPA2;
+	wpa.i_akms = IEEE80211_WPA_AKM_PSK | IEEE80211_WPA_AKM_SHA256_PSK;
+	error = card->if_ioctl(card, SIOCS80211WPAPARMS, (caddr_t)&wpa);
+	if (!error) error = card->if_ioctl(card, SIOCS80211WPAPSK, (caddr_t)&key);
 	explicit_bzero(&key, sizeof(key));
 	return error ? error : tbw_up(1);
 }

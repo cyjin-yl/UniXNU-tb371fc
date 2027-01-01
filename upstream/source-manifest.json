@@ -3755,8 +3755,8 @@
     },
     {
       "path": "scripts/route_a_first_light/dwc3_console.h",
-      "bytes": 40615,
-      "sha256": "1fe91c85514920e86561bde00f446a3cafcef53d76657d2c46bcbed22e635002"
+      "bytes": 42541,
+      "sha256": "0b7239604dff0ab148629762a3c8cfad07818896a57b7ad75b32ab4a7f7d2a65"
     },
     {
       "path": "scripts/route_a_first_light/first_light_check.py",
@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "5510aa9d4fd96bd3e78e3b77a24b21ac1179fa5224db7bfa8f16325487668cb9",
-      "bytes": 3363,
+      "sha256": "182b6e5936b4f0b45258a715f6bf476ea38413f3c71039fc15bfa6f3d6f1ade4",
+      "bytes": 4028,
       "component": "route-a-macos"
     },
     {
@@ -7656,8 +7656,8 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "f3606c65eff4cc9617dacdbf590539d686721730c099c79c7310ff32a1f5c224",
-      "bytes": 21535,
+      "sha256": "cba4567494c5b4d06a4f0159f292ddb1c743854a608bff06df0cd69e0b253980",
+      "bytes": 22065,
       "component": "route-a-macos"
     },
     {
@@ -7674,8 +7674,8 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "9fc926171dc3cf77cfa3242f83a00bb3d53263e7febece19898f7e4843605d76",
-      "bytes": 34916,
+      "sha256": "c2a222ffc404302b37065a56420b0d43448cfb4f76e2c0487d459a3b5384589e",
+      "bytes": 35534,
       "component": "route-a-macos"
     },
     {

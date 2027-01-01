@@ -497,6 +497,21 @@ static int join SYSCTL_HANDLER_ARGS
     return error;
 }
 SYSCTL_PROC(_debug, OID_AUTO, tb371fc_wifi, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, NULL, 0, status, "A", "Wi-Fi state");
+/* The bits of tbw_debug(), also while it runs */
+static int debug_bits SYSCTL_HANDLER_ARGS
+{
+#pragma unused(arg1, arg2, oidp)
+    static uint32_t bits;
+    int changed = 0;
+    const int error = sysctl_io_number(req, bits, sizeof(bits), &bits, &changed);
+    if (!error && changed) {
+        tbw_lock();
+        tbw_debug(bits);
+        tbw_unlock();
+    }
+    return error;
+}
+SYSCTL_PROC(_debug, OID_AUTO, tb371fc_wifi_debug, CTLTYPE_INT | CTLFLAG_RW | CTLFLAG_LOCKED, NULL, 0, debug_bits, "IU", "what the Wi-Fi driver tells");
 SYSCTL_PROC(_debug, OID_AUTO, tb371fc_wifi_join, CTLTYPE_STRING | CTLFLAG_WR | CTLFLAG_LOCKED, NULL, 0, join, "A", "Wi-Fi network and password");
 
 static void run(__unused void *unused)

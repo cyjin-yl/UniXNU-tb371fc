@@ -149,6 +149,9 @@ static struct {
 	uint32_t smmu_slot;
 	uint32_t smmu_cb;
 	uint32_t smmu_old_sctlr;
+	bool halted;                    /* it stopped by itself before the reset */
+	uint32_t step;                  /* how far dwc3_console_init() came: 9 is done */
+	uint32_t found[6];              /* before anything was changed: power switch, core and UTMI clock, VBUS override, DCTL, DSTS */
 	uint32_t tx_packets;
 	uint8_t rx[1024];               /* what the host typed: the poll fills it, one thread empties it */
 	uint32_t rx_in, rx_out;
@@ -1044,6 +1047,10 @@ dwc3_port_on(void)
 	if (!gcc || !wrapper) {
 		return false;
 	}
+	dwc3_con.step = 1;
+	dwc3_con.found[0] = gcc[0x04 / 4];
+	dwc3_con.found[1] = gcc[0x10 / 4];
+	dwc3_con.found[2] = gcc[0x1c / 4];
 	gcc[0x04 / 4] &= ~1u;                                                   /* the power switch: not collapsed */
 	for (unsigned i = 0; i < 1000 && !(gcc[0x04 / 4] & (1u << 31)); i++) {
 		dwc3_delay_us(10);
@@ -1060,6 +1067,7 @@ dwc3_port_on(void)
 	if (gcc[0x10 / 4] & (1u << 31)) {
 		return false;
 	}
+	dwc3_con.found[3] = wrapper[0x810 / 4];
 	wrapper[0x810 / 4] |= (1u << 20) | (1u << 28);                          /* UTMI_OTG_VBUS_VALID, SW_SESSVLD_SEL */
 	wrapper[0x830 / 4] |= 1u << 24;                                         /* LANE0_PWR_PRESENT */
 	(void)wrapper[0x830 / 4];
@@ -1073,6 +1081,7 @@ dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 	if (!dwc3_con.enabled || dwc3_con.ready || !log_va || !dwc3_port_on()) {
 		return false;
 	}
+	dwc3_con.step = 2;
 	dwc3_con.reg = ml_io_map(DWC3_PHYS, DWC3_SIZE);
 	if (!dwc3_con.reg) {
 		return false;
@@ -1084,19 +1093,26 @@ dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 		return false;
 	}
 
-	/* 1. Halt existing controller cleanly before touching SMMU or resetting. */
+	dwc3_con.step = 3;
+	dwc3_con.found[4] = dwc3_r32(DWC3_DCTL);
+	dwc3_con.found[5] = dwc3_r32(DWC3_DSTS);
+
+	/*
+	 * 1. Stop the controller. It halts only when nobody owes it an answer: not while events wait in the last owner's
+	 * buffer, and not while a transfer is open, and a host program that talks to the port (ModemManager) keeps both
+	 * going until the last moment. Take the events, and when it still does not halt reset it all
+	 * the same: the reset below ends everything the device side does.
+	 */
 	dwc3_w32(DWC3_DCTL, dwc3_r32(DWC3_DCTL) & ~(1u << 31));
-	bool halted = false;
-	for (unsigned i = 0; i < 50000; i++) {
-		if (dwc3_r32(DWC3_DSTS) & (1u << 22)) {
-			halted = true;
-			break;
+	for (unsigned i = 0; i < 50000 && !(dwc3_r32(DWC3_DSTS) & (1u << 22)); i++) {
+		uint32_t waiting = dwc3_r32(DWC3_GEVNTCOUNT0) & 0xfffcu;
+		if (waiting) {
+			dwc3_w32(DWC3_GEVNTCOUNT0, waiting);
 		}
 		dwc3_delay_us(1);
 	}
-	if (!halted) {
-		return false;
-	}
+	dwc3_con.halted = (dwc3_r32(DWC3_DSTS) & (1u << 22)) != 0;
+	dwc3_con.step = 4;
 	/* Clear pending event count and soft-reset device core. */
 	dwc3_w32(DWC3_DCTL, (1u << 30));
 	bool reset_done = false;
@@ -1110,6 +1126,7 @@ dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 	if (!reset_done) {
 		return false;
 	}
+	dwc3_con.step = 5;
 	/* Brief disconnect pulse (~40 ms) so host xHCI detects clean re-enumeration. */
 	dwc3_delay_us(40000);
 
@@ -1159,8 +1176,24 @@ dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 
 	/* 9. Run controller (pull up D+ for High-Speed enumeration). */
 	dwc3_w32(DWC3_DCTL, dwc3_r32(DWC3_DCTL) | (1u << 31));
+	dwc3_con.step = 9;
 	dwc3_con.ready = true;
 	return true;
+}
+
+/* The console's state in words, without a console: kern.tb_usb of package/Tb371fcInput/InputTestSysctl.c. */
+extern int snprintf(char *text, size_t size, const char *format, ...);
+int boot_progress_usb_state(char *text, size_t size);
+int
+boot_progress_usb_state(char *text, size_t size)
+{
+	const uint32_t *f = dwc3_con.found;
+	if (dwc3_con.step < 3) {
+		return snprintf(text, size, "step %u found power %08x core %08x utmi %08x", dwc3_con.step, f[0], f[1], f[2]);
+	}
+	return snprintf(text, size, "step %u halted %d configured %d found power %08x core %08x utmi %08x vbus %08x dctl %08x dsts %08x; "
+	    "now dctl %08x dsts %08x gctl %08x phy %08x gsts %08x", dwc3_con.step, dwc3_con.halted, dwc3_con.configured, f[0], f[1], f[2], f[3], f[4], f[5],
+	    dwc3_r32(DWC3_DCTL), dwc3_r32(DWC3_DSTS), dwc3_r32(DWC3_GCTL), dwc3_r32(DWC3_GUSB2PHYCFG0), dwc3_r32(DWC3_GSTS));
 }
 
 #endif /* TB371FC_DWC3_CONSOLE_H */
