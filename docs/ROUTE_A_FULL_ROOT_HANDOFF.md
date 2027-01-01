@@ -11,7 +11,7 @@
 
 ## 下一步（按顺序）
 
-1. **`v77`：集合加 `lifs`、`autofs`、`hfs.kext`，根卷用 `out5`（含 DriverKit）。**
+1. **`v77`（已打包，等上卡）：集合加 `lifs`、`autofs`、`hfs.kext`，根卷用 `out5`（含 DriverKit）。**
    - 集合：云端容器里 `dchain.sh` 的根列表已加这三个，成功时 `dchain.out` 为 `DCOL-OK`；送到工作站 `kern/kc.macho`。
    - 打包：先把 `kern/k1.json` 改名存档（不然拒绝覆盖），再把 `k4.sh` 里的 `out4` 换成 `out5` 存为 `k5.sh`，
      `XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-v77`。根卷和内核必须一起换。
@@ -30,7 +30,7 @@
    - 之后：同一个根卷打两个内核，一个带 `dk=0x1001`（先确认画面），一个不带（启动驱动扩展）。确认可用后，把 `s5.sh` 的步骤写进
      `make_full_root.py`（它的 `NOT_CONVERTED` 和 `cryptex_links()` 现在还跳过 DriverKit）。
 3. 设置助理出来后截图（只在用户建账户之前）；之后当作用户自己的会话，不再截图。
-4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`apsd`、`init_featureflags`。`mobileactivationd` 起不来（`posix_spawn` 被拒绝，可能是没有转换的 41 个程序之一，未核对），可能影响设置助理；不伪造激活。`apsd` 仍因 `ProductType` 为空退出，换型号名没有解决。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
+4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`apsd`、`init_featureflags`。`mobileactivationd` 起不来（`posix_spawn` 返回 Operation not permitted；它不在没有转换的 41 个程序里，原因未查），可能影响设置助理；不伪造激活。`apsd` 仍因 `ProductType` 为空退出，换型号名没有解决。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
    仍然如此，原因未查。无代码 kext `autofs` 的签名被拒绝。41 个程序 Sosetta 不转换。Safari（App cryptex）未装。
 5. 外设与性能：[ROUTE_A_MACOS_PERIPHERALS_PLAN.md](ROUTE_A_MACOS_PERIPHERALS_PLAN.md)。下载的程序：第一次 JIT、第二次用上次的 AOT，还没有做。
 
