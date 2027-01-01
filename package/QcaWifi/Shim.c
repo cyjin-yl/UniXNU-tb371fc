@@ -893,12 +893,10 @@ static void (*later)(struct device *);
 void config_mountroot(struct device *self, void (*function)(struct device *)) {later = function;}
 
 extern uint32_t qwx_debug;
-int tbw_trust_reorder;
 /* Bit 31: net80211 tells of every network why it does not take it, and of its states. That has the networks' addresses. */
 void tbw_debug(uint32_t which)
 {
-	qwx_debug = which & 0x3fffffff;
-	tbw_trust_reorder = which >> 30 & 1;
+	qwx_debug = which & 0x7fffffff;
 	if (!card) return;
 	if (which >> 31) card->if_flags |= IFF_DEBUG;
 	else card->if_flags &= ~IFF_DEBUG;

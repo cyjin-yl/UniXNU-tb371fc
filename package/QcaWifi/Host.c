@@ -14,6 +14,7 @@
 #include <libkern/crypto/rand.h>
 #include <libkern/libkern.h>
 #include <machine/machine_routines.h>
+#include <net/bpf.h>
 #include <net/ethernet.h>
 #include <net/if.h>
 #include <net/if_dl.h>
@@ -390,6 +391,7 @@ static errno_t output(ifnet_t interface, mbuf_t packet)
         error = mbuf_copydata(packet, 0, size, frame);
         if (!error) {
             remember(frame, (uint32_t)size, true);
+            bpf_tap_out(interface, DLT_EN10MB, packet, NULL, 0);
             tbw_lock();
             error = tbw_send(frame, (uint32_t)size);
             tbw_unlock();
@@ -466,6 +468,7 @@ void tbw_receive(const uint8_t *frame, uint32_t size)
     mbuf_pkthdr_setlen(packet, size);
     mbuf_pkthdr_setrcvif(packet, card.interface);
     mbuf_pkthdr_setheader(packet, mbuf_data(packet));
+    bpf_tap_in(card.interface, DLT_EN10MB, packet, NULL, 0);
     mbuf_adj(packet, ETHER_HDR_LEN);
     ifnet_input(card.interface, packet, &count);
 }
@@ -489,6 +492,9 @@ static int attach(const uint8_t *address)
         ifnet_set_addrlen(interface, ETHER_ADDR_LEN);
         ifnet_set_flags(interface, IFF_BROADCAST | IFF_MULTICAST | IFF_SIMPLEX | IFF_RUNNING, 0xffff);
         error = ifnet_attach(interface, &name);
+    }
+    if (!error) {
+        bpfattach(interface, DLT_EN10MB, ETHER_HDR_LEN);        /* DHCP sends and receives through this */
     }
     if (error) {
         printf("WiFi: no interface, error %d\n", error);
