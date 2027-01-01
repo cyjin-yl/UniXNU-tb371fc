@@ -39,6 +39,7 @@ PAD = r"""
 #include "Tb371fcTouchpad.h"
 #include <stdio.h>
 static Tb371fcTouchpad p;
+static Tb371fcTouchpadFrame raw;
 static uint64_t now = 1000;
 static int busy, behind;
 static void put(const Tb371fcTouchpadReport *r) {printf("%u:%d,%d:%d,%d:%u ", r->buttons, r->dx, r->dy, r->wheel, r->pan, r->swipe);}
@@ -55,6 +56,7 @@ static void at(unsigned button, unsigned n, int x, int y)
     }
     if (!tb371fc_touchpad_decode(wire, sizeof(wire), &f)) {puts("refused"); return;}
     f.scan = (uint16_t)(now * 10 - behind);
+    raw = f;
     if (!tb371fc_touchpad_fresh(&p, &f, now)) {printf("old "); return;}
     busy = tb371fc_touchpad_step(&p, &f, now, &r);
     if (busy & 1) put(&r);
@@ -92,7 +94,8 @@ int main(void)
     now += 60; at(0, 1, 300, 500); at(0, 1, 320, 500); at(0, 0, 0, 0); quiet();                /* lifted without a word */
     at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 2400, 1500); at(0, 1, 640, 500); at(0, 1, 660, 500);
     at(0, 0, 0, 0); quiet();                                                                   /* one frame from nowhere */
-    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1100, 500); at(0, 1, 800, 500); at(0, 1, 820, 500);
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1100, 500);
+    tb371fc_touchpad_step(&p, &raw, now, &(Tb371fcTouchpadReport){0}); at(0, 1, 800, 500); at(0, 1, 820, 500);
     at(0, 0, 0, 0); quiet();                                                                   /* and one that is not so far off */
     at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1700, 500); at(0, 1, 1720, 500); at(0, 1, 1740, 500);
     at(0, 0, 0, 0); quiet();                                                                   /* the finger is really there */

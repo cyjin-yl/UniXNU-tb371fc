@@ -127,7 +127,8 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
             int32_t x, y, far;
             const unsigned id = frame->contacts[i].id & 15;
             uint32_t silence = passedSilence;
-            if (!silence || frame->contacts[i].id != p->last.contacts[j].id) continue;
+            if (frame->contacts[i].id != p->last.contacts[j].id) continue;
+            if (!silence) {keep.contacts[i] = p->last.contacts[j]; continue;}      /* a tick between reports brings no new place */
             if (p->doubt[id].set) {
                 /* Two frames in a row say the same: the finger is there. Go on from here, without the way to it. */
                 const int32_t again = tb371fc_touchpad_abs((int32_t)frame->contacts[i].x - p->doubt[id].x) +
