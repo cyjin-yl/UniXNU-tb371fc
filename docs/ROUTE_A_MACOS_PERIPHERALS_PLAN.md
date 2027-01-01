@@ -63,6 +63,26 @@ The first start with all drivers that QEMU had (image v35, card at 50 MHz). Read
 | Backlight | Both controllers answer, level 259 |
 | Touch | The controller answers and counts touches |
 
+Second start the same evening (image v37):
+
+| Part | Seen |
+|---|---|
+| Wi-Fi | Starts as `en1` and lists networks of both bands (`sysctl debug.tb371fc_wifi`). Not joined to one yet |
+| Sound | `afplay` runs in real time without an error from the DSP. Nobody has confirmed yet that it is heard |
+| Sensors | The cover's position is read |
+| Keyboard cover | The user types in TextEdit. Its Windows key and Esc are the consumer controls 0x390 and AC Back; Linux needs a hwdb entry for them |
+| Bluetooth | The chip stops answering after its setup |
+| Interrupt limit | XNU's built-in 625 us came back after the start and ended the first desktop after ten minutes. The device tree now gives `interrupt-masked-b` too |
+| Restart | `launchctl reboot halt`: 30 s, then "Halt/Restart Timed Out", and the tablet stood still until the power key was held. `PE_halt_restart` was empty; it is now PSCI SYSTEM_RESET / SYSTEM_OFF. Not seen on the tablet yet |
+
+## Touch and touchpad
+
+Built and tested on the host; neither seen on the tablet yet.
+
+- **Touch.** macOS 27 has direct touch in WindowServer: `WSModernSidecarEventProcessor` takes the events of a HID service with usage page 0x0d, usage 4 (or 1) and passes them to BackBoard's direct touch processor. "TB371FC multi-touch screen" is such a service with ten fingers. `tb371fc-touch-direct=1`, or `sysctl kern.tb_input="d 1"` while running, uses it; otherwise the fingers stay the pointer.
+- **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces.
+- **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
+
 ## Memory shared with other processors
 
 Two starts on the tablet on 2027-01-01 ended at 34 s with "Unaligned kernel data abort", the first in `strlcpy` into the shared memory at `0x80900000`, the second in `memcpy` of the firmware's headers. Both times the memory was mapped as Device memory, where an unaligned access faults:

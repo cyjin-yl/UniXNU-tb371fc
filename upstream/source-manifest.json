@@ -2363,8 +2363,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Eight processors run launchd and its services in QEMU. Not run on the physical tablet.",
-      "bytes": 6053,
-      "sha256": "518ce0b4ec85c14534ca3114b841ffba73d67d28a6e1985291c5b7d963951c9e"
+      "bytes": 7131,
+      "sha256": "34c45bb98f4ffb9c9cfd1db2d25532c912a462c182e4c39655f3d422b34466bc"
     },
     {
       "path": "package/Tb371fcCpu/SharedInterrupts.cpp",
@@ -3814,8 +3814,8 @@
       "component": "route-a-macos",
       "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 7198,
-      "sha256": "184c82a62801882fa4209a73e90f59ca498acf4b6b8ffdf30b8416856296d0a6"
+      "bytes": 7652,
+      "sha256": "c7c4393feebccda8573f6bb99ad7364bac04fbaf9b50fea9add1e02bc86bc6ef"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.ld",
@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "fdb1db3bdcad536873a55a5736bc1e6fea08697a9a35ba32f1f4672f5da4c6fd",
-      "bytes": 1263,
+      "sha256": "065a99958e3057238b0451d255b03ef62bcd9fb1439c55c1b7b51035130df7ab",
+      "bytes": 1338,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "a47dab818a22ac13dc8cfa5a8182405268cbdf2d47db10b98812cbfaafe5894a",
-      "bytes": 25232,
+      "sha256": "dcb277030563ca4f36dc4df8d5fbe74074720cc04aa7a118a2ef26fb7a67a36f",
+      "bytes": 33217,
       "component": "route-a-macos"
     },
     {
@@ -7283,9 +7283,15 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/Tb371fcInput/Tb371fcTouchpad.h",
+      "sha256": "f4045a89d00107fb8c4434f12b5670f1d847d298ab0c191652fe0628368d67a4",
+      "bytes": 7417,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "2670527ac0e9974fb86b0c31e9bbb840a38b05acd1a30200898eceb8e5dc5e51",
-      "bytes": 19880,
+      "sha256": "65a35868c3491261ff568a806194e0b2a317ab72938579a0ec869d2fd48c5278",
+      "bytes": 19922,
       "component": "route-a-macos"
     },
     {
@@ -7673,5 +7679,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 956
+  "file_count": 957
 }

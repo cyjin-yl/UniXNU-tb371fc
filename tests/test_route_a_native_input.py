@@ -35,6 +35,60 @@ int main(void)
 }
 """
 
+PAD = r"""
+#include "Tb371fcTouchpad.h"
+#include <stdio.h>
+static Tb371fcTouchpad p;
+static uint64_t now = 1000;
+static int busy;
+static void put(const Tb371fcTouchpadReport *r) {printf("%u:%d,%d:%d,%d:%u ", r->buttons, r->dx, r->dy, r->wheel, r->pan, r->swipe);}
+/* n fingers, 300 units apart, from x, y; the report as the cover sends it */
+static void at(unsigned button, unsigned n, int x, int y)
+{
+    uint8_t wire[29] = {3, (uint8_t)(button | n << 4)};
+    Tb371fcTouchpadFrame f;
+    Tb371fcTouchpadReport r;
+    for (unsigned i = 0; i < n; ++i) {
+        const int fx = x + 300 * (int)i;
+        const uint8_t c[5] = {(uint8_t)(3 | i << 4), (uint8_t)fx, (uint8_t)(fx >> 8), (uint8_t)y, (uint8_t)(y >> 8)};
+        for (unsigned j = 0; j < 5; ++j) wire[4 + 5 * i + j] = c[j];
+    }
+    if (!tb371fc_touchpad_decode(wire, sizeof(wire), &f)) {puts("refused"); return;}
+    busy = tb371fc_touchpad_step(&p, &f, now, &r);
+    if (busy & 1) put(&r);
+    now += 8;
+}
+static void quiet(void)
+{
+    int pan = 0, wheel = 0, steps = 0;
+    Tb371fcTouchpadReport r;
+    for (; busy & 2; ++steps, now += 8) {
+        const int result = tb371fc_touchpad_step(&p, &p.last, now, &r);
+        busy = result;
+        if (!(result & 1)) continue;
+        if (r.wheel || r.pan) {pan += r.pan; wheel += r.wheel;} else put(&r);
+    }
+    if (steps > 10) printf("| %d %d %d", wheel, pan, steps);
+    puts("");
+    now += 500;
+}
+int main(void)
+{
+    at(0, 1, 500, 500); at(0, 1, 505, 500); at(0, 0, 0, 0); quiet();                           /* tap */
+    at(0, 2, 500, 500); at(0, 2, 503, 500); at(0, 0, 0, 0); quiet();                           /* two-finger tap */
+    at(0, 1, 500, 500); at(0, 1, 540, 500); at(0, 1, 560, 510); at(0, 0, 0, 0); quiet();       /* move */
+    at(0, 2, 500, 500); at(0, 2, 500, 540); at(0, 2, 500, 560); for (int i = 0; i < 30; ++i) at(0, 2, 500, 560);
+    at(0, 1, 500, 560); at(0, 1, 560, 560); at(0, 0, 0, 0); quiet();                           /* scroll that stops, one finger stays */
+    for (int i = 0; i < 12; ++i) at(0, 2, 500, 500 + 40 * i);
+    puts(""); at(0, 0, 0, 0); quiet();                                                         /* a quick stroke runs out */
+    at(1, 1, 500, 500); at(1, 2, 500, 500); at(1, 2, 540, 500); at(1, 2, 560, 500); at(0, 2, 560, 500); at(0, 0, 0, 0); quiet();  /* drag */
+    at(0, 2, 500, 500); at(1, 2, 500, 500); at(0, 2, 500, 500); at(0, 0, 0, 0); quiet();       /* right button */
+    for (int i = 0; i < 12; ++i) at(0, 3, 900 - 60 * i, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* three fingers to the left */
+    return 0;
+}
+"""
+
 
 class Pointer(unittest.TestCase):
     def test_gestures(self):
@@ -54,6 +108,27 @@ class Pointer(unittest.TestCase):
         self.assertEqual(scroll.split(), ["0,0,0,5000,5000", "0,-4,0,5000,5000"])
         self.assertEqual(second.split(), ["0,0,0,7000,7000", "2,0,0,7000,7000", "0,0,0,7000,7000"])
         self.assertEqual(idle, "0")
+
+    def test_touchpad(self):
+        compiler = shutil.which("clang") or shutil.which("cc")
+        with tempfile.TemporaryDirectory() as folder:
+            source, program = pathlib.Path(folder, "t.c"), pathlib.Path(folder, "t")
+            source.write_text(PAD)
+            subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", f"-I{ROOT}/package/Tb371fcInput", str(source), "-o",
+                            str(program)], check=True)
+            lines = subprocess.run([str(program)], check=True, capture_output=True, text=True).stdout.splitlines()
+        tap, second, move, scroll, stroke, run_out, drag, right, swipe = lines
+        self.assertEqual(tap.split(), ["1:0,0:0,0:0", "0:0,0:0,0:0"])
+        self.assertEqual(second.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
+        self.assertEqual(move.split(), ["0:20,10:0,0:0"])
+        # no run-out after the fingers stood still, and the one left over does not move the pointer
+        self.assertEqual(scroll.split(), ["0:0,0:-20,0:0"])
+        self.assertEqual(set(stroke.split()), {"0:0,0:-40,0:0"})
+        wheel, pan, steps = (int(v) for v in run_out.split("|")[1].split())
+        self.assertTrue(-2500 < wheel < -800 and not pan and steps < 300, run_out)
+        self.assertEqual(drag.split(), ["1:0,0:0,0:0", "1:20,0:0,0:0", "0:0,0:0,0:0"])
+        self.assertEqual(right.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
+        self.assertEqual(swipe.split(), ["0:0,0:0,0:3"])
 
 
 if __name__ == "__main__":

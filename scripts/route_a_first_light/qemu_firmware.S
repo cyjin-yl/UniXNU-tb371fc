@@ -8,7 +8,8 @@
 // strict monitor. It traps the accesses a hypervisor may refuse: the EL1
 // physical timer, ACTLR_EL1, set/way cache maintenance and implementation
 // defined registers. Each trap is recorded and skipped, never hidden. SMC
-// answers PSCI_VERSION and CPU_ON; all calls are recorded. To the loader of
+// answers PSCI_VERSION and CPU_ON, and SYSTEM_RESET and SYSTEM_OFF with a
+// bite of the watchdog; all calls are recorded. To the loader of
 // signed images (PAS) it says yes for the two DSPs, without looking at the
 // image and without a DSP: the kernel then writes the firmware to its place
 // and waits for a DSP that never speaks.
@@ -173,6 +174,11 @@ smc:
   movk w2, #3
   cmp w0, w2
   b.eq cpu_on
+  movz w2, #0x8400, lsl #16
+  movk w2, #8
+  sub w2, w0, w2
+  cmp w2, #1                    // SYSTEM_OFF, SYSTEM_RESET
+  b.ls reset
   movz w2, #0x4200, lsl #16
   movk w2, #0x200
   sub w2, w0, w2
@@ -223,6 +229,16 @@ cpu_on:                         // saved x1 (target), x2 (entry), x3 (context)
   sev
   mov x0, xzr
   b 8b
+reset:                          // the watchdog bites at once; the board has no other way down here
+  movz x1, #0x17c1, lsl #16
+  str wzr, [x1, #8]
+  mov w2, #1
+  str w2, [x1, #4]
+  str w2, [x1, #0x10]
+  str w2, [x1, #0x14]
+  str w2, [x1, #8]
+4:  wfi
+  b 4b
 unexpected:
   msr tpidr_el3, x0
   adr x0, stack

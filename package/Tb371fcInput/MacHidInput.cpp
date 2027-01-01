@@ -19,6 +19,7 @@
 #include <sys/errno.h>
 
 #include "Tb371fcPointer.h"
+#include "Tb371fcTouchpad.h"
 #include "../Tb371fcButtons/Tb371fcButtonsCore.h"
 #include "Tb371fcEngine.h"
 extern "C" {
@@ -30,7 +31,7 @@ void tb371fc_buttons_start(void);
 bool tb371fc_backlight_key(void);
 bool tb371fc_backlight_is_dark(void);
 extern volatile uint32_t native_touch_seq, native_touch_count;
-extern volatile int native_touch_xs[], native_touch_ys[];
+extern volatile int native_touch_xs[], native_touch_ys[], native_touch_ids[];
 int tb371fc_input_test(const char *line);
 char tb371fc_input_test_line[64];      // the same for a debugger that writes it into memory
 }
@@ -44,6 +45,27 @@ constexpr uint8_t kPointerDescriptor[] = {
     0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x03, 0x81, 0x02, 0x75, 0x05, 0x95, 0x01, 0x81, 0x03,
     0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, 0x00, 0x26, 0xff, 0x7f, 0x75, 0x10, 0x95, 0x02, 0x81, 0x02,
     0x09, 0x38, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0x05, 0x0c, 0x0a, 0x38, 0x02, 0x81, 0x06, 0xc0, 0xc0,
+};
+
+// The fingers on the panel: ten times {tip, in range, a finger and no palm, untouch}, its number, X, Y. Untouch makes the event driver send the
+// fingers as one event with a child each, as WindowServer's direct touch wants them. The number is the place in the report.
+#define TB_FINGER 0x05, 0x0d, 0x09, 0x22, 0xa1, 0x02, 0x09, 0x42, 0x09, 0x32, 0x09, 0x47, 0x09, 0x34, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, \
+    0x04, 0x81, 0x02, 0x09, 0x51, 0x25, 0x0f, 0x75, 0x04, 0x95, 0x01, 0x81, 0x02, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x26, 0xff, 0x7f, \
+    0x75, 0x10, 0x95, 0x02, 0x81, 0x02, 0xc0
+constexpr uint8_t kTouchDescriptor[] = {
+    0x05, 0x0d, 0x09, 0x04, 0xa1, 0x01, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER, TB_FINGER,
+    TB_FINGER, 0xc0,
+};
+constexpr unsigned kFingers = TB371FC_TOUCH_CONTACTS, kFingerBytes = 5;
+
+// The cover's touchpad. Report 1: buttons 1-2, X, Y, wheel, AC pan, all relative; report 2: a keyboard for the strokes of three fingers.
+constexpr uint8_t kTouchpadDescriptor[] = {
+    0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x85, 0x01, 0x09, 0x01, 0xa1, 0x00,
+    0x05, 0x09, 0x19, 0x01, 0x29, 0x02, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x02, 0x81, 0x02, 0x75, 0x06, 0x95, 0x01, 0x81, 0x03,
+    0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x09, 0x38, 0x16, 0x01, 0x80, 0x26, 0xff, 0x7f, 0x75, 0x10, 0x95, 0x03, 0x81, 0x06,
+    0x05, 0x0c, 0x0a, 0x38, 0x02, 0x95, 0x01, 0x81, 0x06, 0xc0, 0xc0,
+    0x05, 0x01, 0x09, 0x06, 0xa1, 0x01, 0x85, 0x02, 0x05, 0x07, 0x19, 0xe0, 0x29, 0xe7, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+    0x19, 0x00, 0x29, 0xe7, 0x26, 0xe7, 0x00, 0x75, 0x08, 0x95, 0x01, 0x81, 0x00, 0xc0,
 };
 
 // A pen on the screen: tip, two barrel buttons, in range; X, Y; pressure; tilt in degrees.
@@ -170,8 +192,13 @@ constexpr Identity kPointer = {kPointerDescriptor, sizeof(kPointerDescriptor), "
 constexpr Identity kTestKeyboard = {kTestKeyboardDescriptor, sizeof(kTestKeyboardDescriptor), "SPI", "TB371FC test keyboard", 0x17ef, 1, 1,
                                     nullptr};
 constexpr Identity kButtons = {kButtonsDescriptor, sizeof(kButtonsDescriptor), "SPMI", "TB371FC side keys", 0x17ef, 2, 1, nullptr};
+constexpr uint32_t kTouchpadProduct = 4;
+constexpr Identity kTouchpad = {kTouchpadDescriptor, sizeof(kTouchpadDescriptor), "I2C", "TB371FC keyboard cover touchpad", 0x17ef,
+                                kTouchpadProduct, 1, nullptr};
+constexpr Identity kTouch = {kTouchDescriptor, sizeof(kTouchDescriptor), "SPI", "TB371FC multi-touch screen", 0x17ef, 5, 1, nullptr};
 constexpr Identity kPen = {kPenDescriptor, sizeof(kPenDescriptor), "SPI", "TB371FC pen", 0x17ef, 3, 1, nullptr};
-Tb371fcHidDevice *pointerDevice, *penDevice, *testKeyboard, *buttonsDevice;
+Tb371fcHidDevice *pointerDevice, *touchDevice, *touchpadDevice, *penDevice, *testKeyboard, *buttonsDevice;
+volatile bool directTouch;          // fingers go to the system as fingers, and not as the pointer
 volatile uint32_t touchFrames;
 volatile bool penNear;              // the hand that writes also touches the glass: no fingers while the pen is there
 
@@ -204,20 +231,43 @@ void touched(void *) {
     thread_wakeup(const_cast<uint32_t *>(&touchFrames));
 }
 // The fingers of one consistent frame, 0..TB371FC_POINTER_MAX.
-unsigned fingers(int32_t *xs, int32_t *ys) {
+unsigned fingers(int32_t *xs, int32_t *ys, int32_t *ids, unsigned limit) {
     for (unsigned attempt = 0; attempt < 100; ++attempt) {
         const uint32_t before = __atomic_load_n(&native_touch_seq, __ATOMIC_ACQUIRE);
         if (before & 1) {IODelay(1); continue;}
         unsigned count = native_touch_count;
-        if (count > 2) count = 2;
+        if (count > limit) count = limit;
         for (unsigned i = 0; i < count; ++i) {
             xs[i] = native_touch_xs[i] * TB371FC_POINTER_MAX / int(TB371FC_HID_INPUT_X_MAX - 1);
             ys[i] = native_touch_ys[i] * TB371FC_POINTER_MAX / int(TB371FC_HID_INPUT_Y_MAX - 1);
+            ids[i] = native_touch_ids[i];
         }
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
         if (native_touch_seq == before) return count;
     }
     return 0;
+}
+// One frame as a report of the touch screen. A finger that went up keeps its last position.
+void touchScreen(unsigned count, const int32_t *xs, const int32_t *ys, const int32_t *ids) {
+    static uint8_t last[kFingers * kFingerBytes];       // only the pointer thread comes here
+    static bool begun;
+    uint8_t wire[sizeof(last)];
+    memcpy(wire, last, sizeof(wire));
+    for (unsigned slot = 0; slot < kFingers; ++slot) wire[slot * kFingerBytes] = uint8_t(slot << 4 | 8 | 4);
+    for (unsigned i = 0; i < count; ++i) {
+        const unsigned slot = unsigned(ids[i] - 1);     // the controller counts from 1
+        if (slot >= kFingers) continue;
+        uint8_t *finger = wire + slot * kFingerBytes;
+        finger[0] = uint8_t(slot << 4 | 4 | 2 | 1);
+        finger[1] = uint8_t(xs[i]); finger[2] = uint8_t(xs[i] >> 8);
+        finger[3] = uint8_t(ys[i]); finger[4] = uint8_t(ys[i] >> 8);
+    }
+    if (begun ? !memcmp(wire, last, sizeof(wire)) : !count) return;
+    begun = true;
+    memcpy(last, wire, sizeof(last));
+    const IOReturn sent = touchDevice->send(wire, sizeof(wire));
+    static unsigned failed;
+    if (sent != kIOReturnSuccess && ++failed <= 4) IOLog("TB INPUT: touch report %x\n", sent);
 }
 void pointer(void *, wait_result_t) {
     static Tb371fcPointer state;
@@ -230,9 +280,12 @@ void pointer(void *, wait_result_t) {
         if (frames != seen) clear_wait(current_thread(), THREAD_AWAKENED);
         thread_block(THREAD_CONTINUE_NULL);
         seen = __atomic_load_n(&touchFrames, __ATOMIC_ACQUIRE);
-        int32_t xs[2] = {}, ys[2] = {};
+        int32_t xs[kFingers] = {}, ys[kFingers] = {}, ids[kFingers] = {};
         Tb371fcPointerReport report;
-        const int result = tb371fc_pointer_step(&state, penNear || tb371fc_backlight_is_dark() ? 0 : fingers(xs, ys), xs, ys, milliseconds(), &report);
+        const unsigned count = penNear || tb371fc_backlight_is_dark() ? 0 : fingers(xs, ys, ids, kFingers);
+        const bool direct = directTouch && touchDevice;
+        if (touchDevice) touchScreen(direct ? count : 0, xs, ys, ids);
+        const int result = tb371fc_pointer_step(&state, direct ? 0 : count > 2 ? 2 : count, xs, ys, milliseconds(), &report);
         busy = result & 2;
         if (!(result & 1)) continue;
         const uint8_t wire[] = {report.buttons, uint8_t(report.x), uint8_t(report.x >> 8), uint8_t(report.y), uint8_t(report.y >> 8),
@@ -274,6 +327,45 @@ struct Keyboard {
     IOLock *lock = nullptr;
 };
 Keyboard *keyboardState;
+
+// The cover has two keys of a PC as consumer controls that mean nothing to a host: 0x390 is the Windows key and AC Back is Esc. Name them in the
+// report descriptor as the keys they are (usages with their page): left GUI, which is Command here, and Escape. Linux does it with a hwdb entry.
+size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
+    static constexpr uint8_t kKeys[][2][5] = {{{0x0a, 0x90, 0x03}, {0x0b, 0xe3, 0x00, 0x07, 0x00}}, {{0x0a, 0x24, 0x02}, {0x0b, 0x29, 0x00, 0x07, 0x00}}};
+    for (size_t at = 0; at < length;) {
+        for (const auto &key : kKeys)
+            if (at + 3 <= length && length + 2 <= room && !memcmp(descriptor + at, key[0], 3)) {
+                memmove(descriptor + at + 5, descriptor + at + 3, length - at - 3);
+                memcpy(descriptor + at, key[1], 5);
+                length += 2;
+                break;
+            }
+        const unsigned size = descriptor[at] & 3;
+        at += 1 + (size == 3 ? 4 : size);
+    }
+    return length;
+}
+
+// A report of the touchpad, or none: time goes on, while a click is held or a scroll runs out. Returns whether it has to be called again soon.
+bool touchpad(const uint8_t *report, size_t length) {
+    static Tb371fcTouchpad state;       // only the keyboard thread comes here
+    static Tb371fcTouchpadFrame frame;
+    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &frame))) return false;
+    Tb371fcTouchpadReport out;
+    const int result = tb371fc_touchpad_step(&state, &frame, milliseconds(), &out);
+    if (result & 1) {
+        const uint8_t wire[] = {1, out.buttons, uint8_t(out.dx), uint8_t(out.dx >> 8), uint8_t(out.dy), uint8_t(out.dy >> 8), uint8_t(out.wheel),
+                                uint8_t(out.wheel >> 8), uint8_t(out.pan), uint8_t(out.pan >> 8)};
+        touchpadDevice->send(wire, sizeof(wire));
+    }
+    if ((result & 1) && out.swipe) {    // Control and an arrow: Mission Control, the windows of this program, the next and the previous space
+        static constexpr uint8_t kArrows[] = {0, 0x52, 0x51, 0x4f, 0x50};
+        const uint8_t down[] = {2, 1, kArrows[out.swipe]}, up[] = {2, 0, 0};
+        touchpadDevice->send(down, sizeof(down));
+        touchpadDevice->send(up, sizeof(up));
+    }
+    return result & 2;
+}
 
 int keyboardOutput(const uint8_t *report, size_t length) {
     Keyboard &k = *keyboardState;
@@ -333,18 +425,22 @@ void keyboard(void *, wait_result_t) {
     if (!status && k->descriptor.max_input_len > sizeof(k->wire)) status = TB371FC_I2C_ERR_RANGE;
     IOLog("TB INPUT: keyboard cover %d, report descriptor %lu bytes, input %u\n", status, k->reportLength, k->descriptor.max_input_len);
     if (status) return;
+    k->reportLength = nameKeys(k->reportDescriptor, k->reportLength, sizeof(k->reportDescriptor));
     k->identity = {k->reportDescriptor, k->reportLength, "I2C", "TB371FC keyboard cover", k->descriptor.vendor_id, k->descriptor.product_id,
                    k->descriptor.version_id, keyboardOutput};
     Tb371fcHidDevice *device = Tb371fcHidDevice::publish(&k->identity);
     IOLog("TB INPUT: keyboard %s\n", device ? "published" : "not published");
     if (!device) return;
+    touchpadDevice = Tb371fcHidDevice::publish(&kTouchpad);
     unsigned errors = 0;
+    bool busy = false;
     static tb371fc_pin attention;
     const bool interrupt = tb371fc_pin_attach(&attention, reinterpret_cast<volatile uint32_t *>(k->line.base), TB371FC_PIN_LEVEL_LOW);
     if (!interrupt) IOLog("TB INPUT: keyboard without interrupt, polling\n");
     for (;;) {
-        if (interrupt) tb371fc_pin_wait(&attention, 1000);
+        if (interrupt) tb371fc_pin_wait(&attention, busy ? TB371FC_TOUCHPAD_TICK_MS : 1000);
         else IOSleep(4);
+        bool padReport = false;
         // The line is low as long as the cover has a report. Never log a report: it is what the user types.
         for (unsigned burst = 0; burst < 16 && !(k->line.read(4) & 1); ++burst) {
             size_t length = 0;
@@ -357,8 +453,13 @@ void keyboard(void *, wait_result_t) {
                 break;
             }
             errors = 0;
-            if (length > 2) device->send(k->wire + 2, length - 2);
+            if (length <= 2) continue;
+            if (k->wire[2] == TB371FC_TOUCHPAD_REPORT && touchpadDevice) {
+                busy = touchpad(k->wire + 2, length - 2);
+                padReport = true;
+            } else device->send(k->wire + 2, length - 2);
         }
+        if (busy && !padReport) busy = touchpad(nullptr, 0);
     }
 }
 
@@ -387,7 +488,20 @@ constexpr char kEventDriverPersonality[] =
     "<dict><key>DeviceUsagePage</key><integer>1</integer><key>DeviceUsage</key><integer>6</integer></dict>"   // keyboard
     "<dict><key>DeviceUsagePage</key><integer>12</integer><key>DeviceUsage</key><integer>1</integer></dict>"  // consumer control
     "<dict><key>DeviceUsagePage</key><integer>13</integer><key>DeviceUsage</key><integer>2</integer></dict>"  // pen
-    "</array></dict></array>";
+    "<dict><key>DeviceUsagePage</key><integer>13</integer><key>DeviceUsage</key><integer>4</integer></dict>"  // touch screen
+    "</array></dict><dict>"
+    // The touchpad again, with the acceleration curves of a trackpad and its 797 dots per inch (16.16).
+    "<key>CFBundleIdentifier</key><string>com.apple.iokit.IOHIDFamily</string>"
+    "<key>IOClass</key><string>IOHIDEventDriver</string>"
+    "<key>IOProviderClass</key><string>IOHIDInterface</string>"
+    "<key>IOProbeScore</key><integer>2000</integer>"
+    "<key>HIDDefaultBehavior</key><string></string>"
+    "<key>VendorID</key><integer>6127</integer><key>ProductID</key><integer>4</integer>"
+    "<key>HIDPointerAccelerationType</key><string>HIDTrackpadAcceleration</string>"
+    "<key>HIDScrollAccelerationType</key><string>HIDTrackpadScrollAcceleration</string>"
+    "<key>HIDPointerResolution</key><integer>52232192</integer>"
+    "<key>HIDScrollResolution</key><integer>52232192</integer>"
+    "</dict></array>";
 bool matchEventDriver() {
     OSObject *parsed = OSUnserializeXML(kEventDriverPersonality);
     OSArray *personalities = OSDynamicCast(OSArray, parsed);
@@ -416,6 +530,9 @@ void publish(void *, wait_result_t) {
         IOLog("TB INPUT: pointer %s\n", pointerDevice ? "published" : "not published");
         if (!pointerDevice) return;
         if (enabled("tb371fc-touch") && (penDevice = Tb371fcHidDevice::publish(&kPen))) native_pen_set_sink(written, nullptr);
+        touchDevice = Tb371fcHidDevice::publish(&kTouch);
+        directTouch = touchDevice && enabled("tb371fc-touch-direct");
+        IOLog("TB INPUT: multi-touch %s, %s\n", touchDevice ? "published" : "not published", directTouch ? "in use" : "fingers are the pointer");
         native_touch_set_sink(touched, nullptr);
         start(pointer);
         if (enabled("tb371fc-input-test")) start(testLines);
@@ -439,6 +556,11 @@ int tb371fc_input_test(const char *line) {
             frame.contacts[i].y = uint16_t(x[i] * 10);
         }
         tb371fc_touch_publish(&frame);
+        return 0;
+    }
+    if (line[0] == 'd') {
+        if (!touchDevice || sscanf(line + 1, "%u", &count) != 1 || count > 1) return EINVAL;
+        directTouch = count;
         return 0;
     }
     if (line[0] != 'k' || sscanf(line + 1, "%u %u", &modifiers, &usage) != 2 || modifiers > 255 || usage > 255 || !testKeyboard) return EINVAL;
