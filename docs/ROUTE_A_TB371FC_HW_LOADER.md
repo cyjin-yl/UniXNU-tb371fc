@@ -684,7 +684,8 @@ What differs from a Mac:
 
 - The boot tasks in `BOOT_TASKS_LEFT_OUT` are not there. launchd restarts the machine when one of them fails, and they are for the Secure
   Enclave, exclaves and EndpointSecurity.
-- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. 3467 of its files are lost,
+- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. What only the cryptex has gets a link on
+  the system volume, because dyld does not look into the cryptex here (see [the first starts](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)). 3467 of its files are lost,
   programs among them, and Safari (a cryptex of its own) is missing. The list, the causes and what is open:
   [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
 - DriverKit's shared cache is missing for the same reason, so no driver extension starts.

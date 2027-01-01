@@ -29,6 +29,19 @@ class Lost(unittest.TestCase):
         root["/C/usr/bin/tool"] = 99    # converted
         self.assertEqual(full.lost(source, root, {"/C/usr/bin/tool"}, "/C"), ["/C/usr/bin/second name", "/C/usr/bin/words.strings"])
 
+    def test_what_only_the_cryptex_has_gets_a_link(self):
+        listing = "".join(f"{directory.strip('/')}:\n" + "".join(f"{kind}0755   0   0            2 01/01/2027 19:57 {name}\n" for kind, name in entries) + "\n"
+                          for directory, entries in {
+                              "/usr/lib": [("04", "swift"), ("10", "dyld")],
+                              "/System/Library": [("12", "W.framework -> ../Cryptexes/OS/System/Library/W.framework")],
+                              "/System": [("04", "Library")], "/usr": [("04", "lib")], "": [("04", "usr"), ("04", "System")],
+                              full.CRYPTEX: [("04", "usr"), ("04", "System")], full.CRYPTEX + "/usr": [("04", "lib")],
+                              full.CRYPTEX + "/usr/lib": [("10", "libA.dylib"), ("10", "dyld"), ("12", "libB.dylib -> libA.dylib"), ("04", "new")],
+                              full.CRYPTEX + "/usr/lib/new": [("10", "inside")],
+                              full.CRYPTEX + "/System": [("04", "Library")], full.CRYPTEX + "/System/Library": [("04", "W.framework")]}.items())
+        self.assertEqual(full.cryptex_links(listing), {
+            f"/usr/lib/{name}": f"../../System/Cryptexes/OS/usr/lib/{name}" for name in ("libA.dylib", "libB.dylib", "new")})
+
 
 if __name__ == "__main__":
     unittest.main()

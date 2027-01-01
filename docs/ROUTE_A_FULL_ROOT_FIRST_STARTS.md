@@ -21,6 +21,11 @@ causes are open. No Setup Assistant yet.
 | the tablet restarts about 50 s after the kernel's start, without a panic | **Our mistake:** the image had no `first-light-run=`. Without it nothing feeds the watchdog | `first-light-run=3600` for a test, `first-light-run=forever` for a system that is used (new; the first run with it was up for four minutes when this was written). A kernel that stands still is reset in all cases |
 | the console is silent and takes no input, as if the system had stopped | The USB console had stalled, several times and after much output. The system went on running. Why it stalls is open | Switch the host's USB port off and on: `echo 1` and then `echo 0` to `…/9-2-port2/disable` under `/sys/bus/usb/devices`. Do this **before** calling it a hang |
 | typed commands reach the tablet's shell with letters missing, or with `AT` in front | Two readers on one line: a `head` left from a broken transfer on the tablet, and ModemManager on the PC, which sends `AT` to every new serial port | `killall head` on the tablet; begin each command with Ctrl-U and a new line |
+| `loginwindow` ends at once: `Library not loaded: /usr/lib/libLaunchServicesSupport.dylib … not in dyld cache`. **It went on after the lost file was back in the cryptex** | The library lives in the OS cryptex. dyld looks there only if `libignition` hands it the cryptex. At `ignition_level=0` every stage that could do so is skipped ("ignition level insufficient"), and the higher levels want a Preboot volume and grafts, which this root has not. `ignition_force_dylib_root=cryptex` alone changes nothing: tried | Links from the system volume into the cryptex, as Apple's own root has them for WebKit and others. 38 were missing. `make_full_root.py` makes them now (`cryptex_links`) |
+| `watchdogd` ends at once with SIGTRAP, again and again | It finds no watchdog service in the kernel and stops on purpose (read from its code: `connect_to_kext() unexpectedly failed`). Harmless here | open: a service on the SoC's watchdog |
+| `init_featureflags` aborts at the start of the system | Cause open. Started by hand in the running system it ended with 0 | `panic_on_crash_disabled=1`, as above |
+| a file sent over the USB console arrives broken right after the tablet came up | ModemManager's `AT` went into the middle of it | Compare the SHA-256 on the tablet before the file is used, and send it again |
+| every file of the cryptex belonged to user 1000 | Unpacked as a normal user and copied back with those owners | `chown -R 0:0` on the cryptex. `make_full_root.py` had it right (`-O 0:0`); the repair by hand had not |
 | the boot menu does not start an image named in `bootmenu.once` | Not looked into. The name of an entry (`macos`) works | Change `bootimg` in `entries/macos.conf` and write `macos` to `bootmenu.once` |
 
 ## What to do differently
@@ -31,3 +36,7 @@ causes are open. No Setup Assistant yet.
    a fault of the SD card.
 3. **Change the kernel without taking the card out.** In the menu's diagnostic shell, send the 38 MB image over the USB console (2 s), compare its
    SHA-256 there, point the entry to it and restart.
+4. **Write only what changed.** The repaired root is 24 GiB, and 183 MiB of it differed. Compare old and new image in 64 KiB blocks, send the blocks
+   over the USB console, write them in place (`dd conv=notrunc`, so the file keeps its place on the card), then drop the cache, read the same blocks
+   back and compare their SHA-256. 40 s in all, and the card stays in the tablet.
+5. **When a library is "not loaded", ask two questions:** is the file there, and does dyld look there? The first repair answered only the first, and cost a start.

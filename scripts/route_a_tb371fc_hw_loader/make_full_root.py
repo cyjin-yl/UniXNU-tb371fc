@@ -152,6 +152,31 @@ def lost(source, root, changed, prefix=""):
     return sorted(prefix + name for name, size in source.items() if prefix + name not in changed and root.get(prefix + name) != size)
 
 
+def cryptex_links(text):
+    """{path: link target} for what the cryptex has and the system volume beside it has not, in an `ls -R /` of the finished root. dyld
+    asks libignition for the cryptex, which finds it only with a Preboot volume and grafts. Apple's own root already links the frameworks
+    of the cryptex this way; the loose libraries of /usr/lib are left to dyld (loginwindow needs libLaunchServicesSupport)."""
+    kinds, children, directory = {}, {}, ""
+    for line in text.splitlines():
+        item = re.fullmatch(r"(\d\d)\d{4} +\d+ +\d+ +\d+ \S+ \S+ (.*)", line)
+        if item:
+            path = f"{directory}/{item[2].split(' -> ')[0] if item[1] == '12' else item[2]}"
+            kinds[path] = item[1]
+            children.setdefault(directory, []).append(path)
+        elif line.rstrip().endswith(":"):
+            directory = ("/" + line.rstrip()[:-1].strip("/")).rstrip("/")
+    links, todo = {}, [CRYPTEX]
+    while todo:
+        for path in children.get(todo.pop(), []):
+            name = path[len(CRYPTEX):]
+            if name not in kinds:
+                links[name] = "../" * (name.count("/") - 1) + "System/Cryptexes/OS" + name
+            elif kinds[path] == kinds[name] == "04":
+                todo.append(path)
+    # a cache for DriverKit in Apple's page size and pointer form would only make its programs fail later
+    return {name: target for name, target in sorted(links.items()) if name != "/System/DriverKit" + small.SHARED_CACHE}
+
+
 def volume_files(args, image):
     return files(subprocess.run([args.apfs_tool, image, "ls", "-R", "/"], capture_output=True, check=True).stdout.decode(errors="surrogateescape"))
 
@@ -291,6 +316,8 @@ def image(args):
         run("mkdir", "-p", CRYPTEX)
         run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
         run("symlink", CRYPTEX + small.SHARED_CACHE, small.SHARED_CACHE)   # dyld looks there first
+        for name, target in cryptex_links(run("ls", "-R", "/").decode(errors="surrogateescape")).items():
+            run("symlink", name, target)
         print("cryptex written", flush=True)
     missing = [name for name in BOOT_TASKS_LEFT_OUT if there(args, name)]     # one of them is a link
     for name in missing:
