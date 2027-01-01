@@ -2,12 +2,13 @@
 // The panel's backlight for macOS, boot-arg tb371fc-backlight=N: two KTZ8866, on SE5 and SE11.
 //   N = 1       leave the level that the starting system set
 //   N = 2..100  start with N percent
-// macOS's BrightnessControl looks for a service with the property backlight-control, takes the range from IODisplayParameters and sets
-// "brightness-nits", a 16.16 fixed point number. The panel is not calibrated: the nits are nominal, linear in the chip's 11 bits.
+// macOS sends the brightness with a frame, in nits (MobileFramebuffer.cpp). A service with the property backlight-control and the range in
+// IODisplayParameters is there as well, for programs that set "brightness-nits", a 16.16 fixed point number. The panel is not calibrated: the nits are nominal, linear in the chip's 11 bits.
 // Only the two brightness registers are written. The enable register keeps the string configuration of the starting system.
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOUserClient.h>
 #include <kern/startup.h>
+#include <kern/thread_call.h>
 #include <pexpert/pexpert.h>
 #include <sys/errno.h>
 
@@ -54,6 +55,8 @@ class Tb371fcBacklight final : public IOService {
     OSDeclareFinalStructors(Tb371fcBacklight)
 
     IOLock *lock;
+    thread_call_t setter;       // the engines are slow; a frame does not wait for them
+    uint32_t wanted;            // thousandths of a nit, from the last frame that said so
     uint32_t chosen;            // what macOS asked for last, also while the light is off
 
     int write(uint32_t level) {
@@ -91,8 +94,12 @@ class Tb371fcBacklight final : public IOService {
 public:
     bool startWith(IOService *platform, uint32_t level) {
         lock = IOLockAlloc();
+        setter = thread_call_allocate([](thread_call_param_t self, thread_call_param_t) {
+            auto *light = static_cast<Tb371fcBacklight *>(self);
+            light->change(uint32_t(uint64_t(__atomic_load_n(&light->wanted, __ATOMIC_ACQUIRE)) * kMost / (kNits * 1000)));
+        }, this);
         chosen = level;
-        if (!lock || !attach(platform)) return false;
+        if (!lock || !setter || !attach(platform)) return false;
         setProperty("backlight-control", kOSBooleanTrue);
         publish(level);
         registerService();
@@ -108,6 +115,11 @@ public:
         }
         IOLockUnlock(lock);
         return status ? kIOReturnIOError : kIOReturnSuccess;
+    }
+    void frame(uint32_t thousandths) {
+        const uint32_t most = kNits * 1000;
+        if (thousandths > most) thousandths = most;
+        if (__atomic_exchange_n(&wanted, thousandths, __ATOMIC_ACQ_REL) != thousandths) thread_call_enter(setter);
     }
     // The key means the opposite of what the user sees. Returns whether the light has to come from macOS, which switched its display off.
     bool key() {
@@ -187,6 +199,9 @@ extern "C" bool tb371fc_backlight_key(void) {
 }
 extern "C" void tb371fc_backlight_display(bool on) {
     if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->turn(kDisplay, !on);
+}
+extern "C" void tb371fc_backlight_nits(uint32_t thousandths) {
+    if (Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE)) service->frame(thousandths);
 }
 extern "C" int tb371fc_backlight_cover(bool closed) {
     Tb371fcBacklight *service = __atomic_load_n(&shown, __ATOMIC_ACQUIRE);

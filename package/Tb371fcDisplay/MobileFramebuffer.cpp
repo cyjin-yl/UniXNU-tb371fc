@@ -22,6 +22,7 @@
 #include "../../drivers/Adreno650/NativeAdrenoScanout.h"
 
 extern "C" __attribute__((weak)) void tb371fc_backlight_display(bool) {}   // Backlight.cpp has the real one
+extern "C" __attribute__((weak)) void tb371fc_backlight_nits(uint32_t) {}     // and of this
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
 extern "C" __attribute__((weak)) uint64_t native_gpu_work_count() {return 0;}   // GpuProbe.cpp has the real one
 // NativeAdrenoPublish.cpp has the real one
@@ -40,6 +41,14 @@ enum Field : unsigned {
     kWidth = 0x21b0, kHeight = 0x21b4, kPowerTarget = 0x21d0, kPowerState = 0x21d4, kDefaultFormat = 0x2200,
     kMainDisplay = 0x2282, kConnected = 0x2284,
 };
+// Fields of the swap as the program sends it (IOMFBSwapRec, packed): whether it sets the brightness, and the nits as a double.
+enum SwapField : unsigned { kSetsBrightness = 0x3b4, kBrightness = 0x3be };
+// A double in thousandths without the floating point unit, which the kernel leaves alone. Zero for what is no positive number.
+uint32_t thousandths(uint64_t number) {
+    const int exponent = int(number >> 52) - 1023;          // a set sign makes it too large
+    if (exponent < -10 || exponent > 20) return 0;
+    return uint32_t((((number & ((1ull << 52) - 1)) | 1ull << 52) * 1000) >> (52 - exponent));
+}
 // Links of a queued IOMFBSwapIORequest (a BSD tail queue).
 enum RequestField : unsigned { kSwapID = 0x474, kEnabledLayers = 0x478, kRequestSurfaces = 0xd08, kNext = 0xfc8, kPrevious = 0xfd0 };
 
@@ -416,6 +425,13 @@ public:
             if (status) surface_done(surface);
         }
         if (status) surface_unlock(surface, 1);
+        return status;
+    }
+    // On Apple silicon the brightness comes with the swap and the display coprocessor sets the light; the family's own class passes over it.
+    int swap_submit(void *swap, IOUserClient *client, unsigned *result) override {
+        const uint32_t nits = swap && load<uint8_t>(swap, kSetsBrightness) ? thousandths(load<uint64_t>(swap, kBrightness)) : 0;
+        const int status = legacy_swap_submit(this, swap, client, result);
+        if (nits && !status) tb371fc_backlight_nits(nits);
         return status;
     }
     int swap_layer_map(void *request, unsigned layer) override {

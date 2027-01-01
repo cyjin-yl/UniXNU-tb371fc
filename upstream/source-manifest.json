@@ -2415,8 +2415,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 29815,
-      "sha256": "2e27987998b41af871e94e1b48ab9ea39dd97fb0b893e8b6ca2a74ff2853a00e"
+      "bytes": 31038,
+      "sha256": "30c0fa9dd717df6198bd1b0961d120897eda771eb240b48871af7d757466210e"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
@@ -4053,8 +4053,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 20690,
-      "sha256": "91adc275f604b6d63be34c22e905047a43738f137b5162d11d18ebd32b9931f7"
+      "bytes": 22018,
+      "sha256": "fe3e8791c37bca530834bb6c084597b920e90134846810591ffed53ed90a221e"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -4373,8 +4373,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 18330,
-      "sha256": "a3ef366f4ff7dbe4608085417f86553df28e26cdcacc486cc96586924d883071"
+      "bytes": 18581,
+      "sha256": "c733f3ee357ada262fde88d1d5a7f429da3117df99a7ed7a1434bb0d1381af79"
     },
     {
       "path": "scripts/route_a_native_metal/Info.plist",
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/Backlight.cpp",
-      "sha256": "6e90a1e9e86790f9ab759e5b4979b65830f44bc1aa277ee6cc5b0a887f3b2927",
-      "bytes": 9578,
+      "sha256": "6121ad64eb7bc5026338ed211d2cd412c7c90a82eb3d1999389d13d8a4d892c2",
+      "bytes": 10586,
       "component": "route-a-macos"
     },
     {
