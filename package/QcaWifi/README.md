@@ -3,7 +3,9 @@
 The tablet's Wi-Fi card is a Qualcomm QCA6390 on PCIe root complex 0. Boot-arg `tb371fc-wifi=1` starts it.
 
 We do not write a new driver. OpenBSD has `qwx(4)`, a port of Linux's ath11k that knows this chip, and a whole 802.11 stack with WPA2 and
-WPA3 in the kernel, all under BSD-style licences. Both are compiled **unchanged**, against OpenBSD's own headers.
+WPA3 in the kernel, all under BSD-style licences. Both are compiled
+from an unchanged checkout, against OpenBSD's own headers; the two places that differ for this card are `CHANGES` in
+`route_a_native_wifi.py`.
 
 | File | What it is |
 |---|---|

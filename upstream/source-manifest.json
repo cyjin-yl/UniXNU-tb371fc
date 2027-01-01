@@ -4077,8 +4077,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 24822,
-      "sha256": "35ee99f5f72e891334e7fc3d5f6416ad181ec1998d0856961a26bc94c5342c97"
+      "bytes": 25709,
+      "sha256": "751c0303dd40f54efbb12d7ee446267f393a6f0878d7e5d7554dcd234a90f6cb"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7290,14 +7290,14 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "65a35868c3491261ff568a806194e0b2a317ab72938579a0ec869d2fd48c5278",
-      "bytes": 19922,
+      "sha256": "923d4ad22829c2a2eee60ac205b57996ff5df5c9fc024bd8f1c74cc56d2fa563",
+      "bytes": 19988,
       "component": "route-a-macos"
     },
     {
       "path": "scripts/route_a_native_wifi.py",
-      "sha256": "5bfae254bf001e8daa3650324d6727345de6be6b55bfefe4de9fd1bcf0fdc6c8",
-      "bytes": 4752,
+      "sha256": "35be0b7dcc324b9bf5922ee62eee86bebe995f69aadf86148d7beeba383334b6",
+      "bytes": 6346,
       "component": "route-a-macos"
     },
     {
@@ -7668,8 +7668,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "82aa49b15da780000c4d72571a0831e029f93167086d68c7720afd867dec5ce8",
-      "bytes": 2532,
+      "sha256": "a0e8456ad2e89432397582c776bc3ba90372b9fe81340cc9161dc4181e6f7135",
+      "bytes": 2629,
       "component": "route-a-macos"
     },
     {
