@@ -20,6 +20,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import signal
 import socket
 import struct
 import subprocess
@@ -40,8 +41,43 @@ CLASSES = {0x07: "FP/SIMD", 0x15: "SVC", 0x16: "HVC", 0x17: "SMC", 0x18: "system
            0x24: "data abort"}
 
 
+# What the tablet has besides PCIe and the GPU, in the state in which Android's boot loader leaves it.
+BOARD = ("sdcc2-reference", "kbd-hid-reference", "adc5-reference", "geni-spi-reference", "nt36532-reference", "mm8013-reference",
+         "ktz8866-reference", "pmic-io-reference", "volume-up-handoff-reference")
+GAUGE = "06=0bb8;08=0f0a;0a=0000;0c=2134;0e=1540;14=fe84;2a=0040;2c=0040;30=114e;3c=0062;72=fe84"
+
+
+def board(args, out):
+    """Machine options and arguments for a whole desktop: each part is a model in QEMU, nothing of the host is passed through."""
+    on = lambda *names: sum((["-global", name + "=on"] for name in names), [])
+    machine = "".join(f",{name}=on" for name in BOARD)
+    extra = ["-drive", f"if=none,id=card,file={args.card},format=raw,snapshot=on", "-device", "sd-card,drive=card,bus=sd-bus",
+             "-global", "mm8013-reference.raw-samples=" + GAUGE,
+             "-global", "qcom-pm8150-usb.charge-current=60", "-global", "qcom-pm8150-usb.float-voltage=80",
+             *on("qcom-cpufreq-hw-epss.enabled-reference", "qcom-devfreq-fw.enabled-reference", "qcom-gdsc.enabled-reference",
+                 "qcom-adreno-a650.event-ts-reference", "qcom-adreno-a650.ib-submit-reference",
+                 *(f"qcom-adreno-a650.extended-3d-g{step}" for step in range(1, 7)))]
+    if args.shared_memory:  # as the boot loader leaves it for the DSPs, and the always-on processor; there is no DSP
+        machine += ",smem-profile=reference-empty,aop-profile=reference-qdss-vote"
+        extra += on("qcom-tcsr-mutex.boot-unlocked-reference", "qcom-aop-qmp-reference.image-load-state-reference")
+    if args.wifi:
+        machine += ",qca6390=on"
+    if args.sockets:  # monitor; the computer on the USB cable (console, network through slirp); the Bluetooth chip's UART
+        at = args.sockets.resolve()
+        extra += ["-chardev", f"socket,id=mon0,path={at}/mon.sock,server=on,wait=off", "-mon", "chardev=mon0,mode=readline",
+                  *on("qcom-pm8150-usb.test-pins"), "-netdev", "user,id=net0",
+                  "-chardev", f"socket,id=acm,path={at}/acm.sock,server=on,wait=off,logfile={out}/acm.log",
+                  "-device", "qcom-sm8250-usb-computer,chardev=acm,netdev=net0",
+                  "-serial", f"unix:{at}/bt.sock,server=on,wait=off", *on("qcom-sm8250-geni-hs.enabled-reference")]
+    if args.usb_stick:  # a hub with keyboard, mouse and stick on the second USB controller
+        extra += ["-drive", f"if=none,id=stick,file={args.usb_stick},format=raw,snapshot=on", "-device", "usb-hub,id=h0,bus=usb-bus.1,port=1",
+                  "-device", "usb-kbd,id=k0,bus=usb-bus.1,port=1.1", "-device", "usb-mouse,id=m0,bus=usb-bus.1,port=1.2",
+                  "-device", "usb-storage,id=s0,bus=usb-bus.1,port=1.3,drive=stick"]
+    return machine, extra
+
+
 class Monitor:
-    def __init__(self, path, process):
+    def __init__(self, path, process, errors):
         self.socket = socket.socket(socket.AF_UNIX)
         for _ in range(200):
             try:
@@ -49,7 +85,7 @@ class Monitor:
                 break
             except OSError:
                 if process.poll() is not None:
-                    raise SystemExit("QEMU did not start: " + process.stderr.read())
+                    raise SystemExit("QEMU did not start: " + Path(errors).read_text())
                 time.sleep(0.05)
         self.stream, self.events = self.socket.makefile("rwb", buffering=0), []
         self.read()
@@ -117,7 +153,16 @@ def main():
                                                                    "command-line word in memory, not the image file")
     parser.add_argument("--corrupt", action="store_true", help="flip one payload byte in memory; the loader must refuse")
     parser.add_argument("--cross", default="aarch64-linux-gnu-")
+    desktop = parser.add_argument_group("the whole board, for a root with macOS's desktop; needs --pcie-gpu")
+    desktop.add_argument("--card", type=Path, help="raw image of the microSD card; the guest's writes are dropped")
+    desktop.add_argument("--shared-memory", action="store_true", help="the DSPs' shared memory, for tb371fc-dsp=1, 2 or 3")
+    desktop.add_argument("--wifi", action="store_true", help="the QCA6390 card on PCIe")
+    desktop.add_argument("--sockets", type=Path, help="existing directory for mon.sock, acm.sock (USB console) and bt.sock")
+    desktop.add_argument("--usb-stick", type=Path, help="raw image; also a keyboard and a mouse, for tb371fc-usb-host=2")
+    desktop.add_argument("--threads", action="store_true", help="one host thread per processor; time is then the host's")
     args = parser.parse_args()
+    if args.card and not args.pcie_gpu or not args.card and (args.shared_memory or args.wifi or args.sockets or args.usb_stick):
+        parser.error("--card needs --pcie-gpu, and the other parts of the board need --card")
     facts = recovery_image.check(boot := args.recovery_image.read_bytes())
     image = bytearray(recovery_image.gzip.decompress(boot[4096:4096 + facts["kernel_gzip_bytes"]]))
     slot = pack.STUB_SLOT
@@ -133,6 +178,7 @@ def main():
         image[slot + 4096 + 0x100000] ^= 1
     args.output.mkdir(parents=True)
     out = args.output.resolve()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so that the directory below goes too
     with tempfile.TemporaryDirectory() as work:
         run = lambda *argv: subprocess.run(argv, check=True)
         run(args.cross + "as", "-o", f"{work}/fw.o", str(HERE / "qemu_firmware.S"))
@@ -151,16 +197,21 @@ def main():
             # enabling its per-access diagnostic stream in the guest-error log.
             extra = ["-global", "qcom-sm8250-gpucc.enabled-reference=on",
                      "-global", "qcom-gpu-cx-gdsc.boot-collapsed-reference=on"]
-        argv = [args.qemu, "-icount", panel.INSTRUCTION_CLOCK, *extra, "-M", machine, "-smp", "8", "-m", str(RAM_MIB),
-                "-accel", "tcg", "-display", "none", "-nic", "none", "-serial", "none", "-monitor", "none",
+        if args.card:
+            more, parts = board(args, out)
+            machine, extra = machine + more, extra + parts
+        clock = ["-accel", "tcg,thread=multi"] if args.threads else ["-icount", panel.INSTRUCTION_CLOCK, "-accel", "tcg"]
+        argv = [args.qemu, *clock, *extra, "-M", machine, "-smp", "8", "-m", str(RAM_MIB),
+                "-display", "none", *([] if args.sockets else ["-nic", "none", "-serial", "none"]), "-monitor", "none",
                 "-bios", str(out / "firmware.elf"),
                 "-device", f"loader,file={kernel},addr={args.load_address:#x},force-raw=on",
                 "-action", "watchdog=pause" if args.pause_at_watchdog else "watchdog=reset,reboot=reset",
                 "-d", "guest_errors,unimp", "-D", str(out / "guest-errors.log"),
                 "-qmp", f"unix:{work}/qmp,server=on,wait=off"]
-        process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        errors = open(out / "qemu-stderr.txt", "w+")  # a pipe nobody reads would stop QEMU when it is full
+        process = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=errors, text=True)
         try:
-            qmp, started, bitten = Monitor(Path(work) / "qmp", process), time.monotonic(), False
+            qmp, started, bitten = Monitor(Path(work) / "qmp", process, errors.name), time.monotonic(), False
             save = lambda name, base, size: qmp.call("pmemsave", val=base, size=size, filename=str(out / name))
             pending = sorted(args.snapshot)
             while not bitten and (elapsed := time.monotonic() - started) < args.seconds:
