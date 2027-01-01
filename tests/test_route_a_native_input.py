@@ -39,8 +39,9 @@ PAD = r"""
 #include "Tb371fcTouchpad.h"
 #include <stdio.h>
 static Tb371fcTouchpad p;
+static Tb371fcTouchpadFrame raw;
 static uint64_t now = 1000;
-static int busy;
+static int busy, behind;
 static void put(const Tb371fcTouchpadReport *r) {printf("%u:%d,%d:%d,%d:%u ", r->buttons, r->dx, r->dy, r->wheel, r->pan, r->swipe);}
 /* n fingers, 300 units apart, from x, y; the report as the cover sends it */
 static void at(unsigned button, unsigned n, int x, int y)
@@ -54,6 +55,9 @@ static void at(unsigned button, unsigned n, int x, int y)
         for (unsigned j = 0; j < 5; ++j) wire[4 + 5 * i + j] = c[j];
     }
     if (!tb371fc_touchpad_decode(wire, sizeof(wire), &f)) {puts("refused"); return;}
+    f.scan = (uint16_t)(now * 10 - behind);
+    raw = f;
+    if (!tb371fc_touchpad_fresh(&p, &f, now)) {printf("old "); return;}
     busy = tb371fc_touchpad_step(&p, &f, now, &r);
     if (busy & 1) put(&r);
     now += 8;
@@ -85,6 +89,16 @@ int main(void)
     at(0, 2, 500, 500); at(1, 2, 500, 500); at(0, 2, 500, 500); at(0, 0, 0, 0); quiet();       /* right button */
     for (int i = 0; i < 12; ++i) at(0, 3, 900 - 60 * i, 500);
     at(0, 0, 0, 0); quiet();                                                                   /* three fingers to the left */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500);
+    behind = 200; at(0, 1, 500, 500); behind = 0;                                              /* an old report again */
+    now += 60; at(0, 1, 300, 500); at(0, 1, 320, 500); at(0, 0, 0, 0); quiet();                /* lifted without a word */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 2400, 1500); at(0, 1, 640, 500); at(0, 1, 660, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* one frame from nowhere */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1100, 500);
+    tb371fc_touchpad_step(&p, &raw, now, &(Tb371fcTouchpadReport){0}); at(0, 1, 800, 500); at(0, 1, 820, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* and one that is not so far off */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1700, 500); at(0, 1, 1720, 500); at(0, 1, 1740, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* the finger is really there */
     return 0;
 }
 """
@@ -117,7 +131,7 @@ class Pointer(unittest.TestCase):
             subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", f"-I{ROOT}/package/Tb371fcInput", str(source), "-o",
                             str(program)], check=True)
             lines = subprocess.run([str(program)], check=True, capture_output=True, text=True).stdout.splitlines()
-        tap, second, move, scroll, stroke, run_out, drag, right, swipe = lines
+        tap, second, move, scroll, stroke, run_out, drag, right, swipe, back, jump, near, there = lines
         self.assertEqual(tap.split(), ["1:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(second.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(move.split(), ["0:20,10:0,0:0"])
@@ -129,6 +143,10 @@ class Pointer(unittest.TestCase):
         self.assertEqual(drag.split(), ["1:0,0:0,0:0", "1:20,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(right.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(swipe.split(), ["0:0,0:0,0:3"])
+        self.assertEqual(back.split(), ["0:20,0:0,0:0", "old", "0:20,0:0,0:0"])
+        self.assertEqual(jump.split(), ["0:20,0:0,0:0"] * 3)
+        self.assertEqual(near.split(), ["0:20,0:0,0:0", "0:180,0:0,0:0", "0:20,0:0,0:0"])
+        self.assertEqual(there.split(), ["0:20,0:0,0:0"] * 2)
 
 
 if __name__ == "__main__":

@@ -33,6 +33,68 @@ SOURCES = ["dev/ic/qwx.c", "dev/pci/if_qwx_pci.c", "kern/uipc_mbuf.c", "kern/uip
                "i31_decode", "i31_decode_cmp", "i31_encode", "i31_iszero", "i31_muladd_small", "i31_reduce", "i31_sub", "i31_zero"))]
 # config(8) would write these.
 CONFIGURED = {"bpfilter.h": "NBPFILTER", "vlan.h": "NVLAN", "bridge.h": "NBRIDGE", "pf.h": "NPF"}
+# The checkout stays as it is; a copy of the file gets these. ath11k's mac.c: "for QCA6390 bss peer must be created before
+# vdev_start" (hw_params.vdev_start_delay). OpenBSD's table has the flag too, but nothing there reads it: the firmware
+# answers the start with status -1 and sends no frame.
+CHANGES = {"dev/ic/qwx.c": [("""
+	/* Start vdev. */
+	ret = qwx_mac_vdev_start(sc, arvif, pdev->pdev_id);
+""", """
+	if (sc->hw_params.vdev_start_delay) {
+		ret = qwx_mac_station_add(sc, arvif, pdev->pdev_id, ni);
+		if (ret)
+			return ret;
+	}
+
+	/* Start vdev. */
+	ret = qwx_mac_vdev_start(sc, arvif, pdev->pdev_id);
+"""), ("""
+	qwx_recalculate_mgmt_rate(sc, ni, arvif->vdev_id, pdev->pdev_id);
+
+	return qwx_mac_station_add(sc, arvif, pdev->pdev_id, ni);
+""", """
+	qwx_recalculate_mgmt_rate(sc, ni, arvif->vdev_id, pdev->pdev_id);
+
+	if (sc->hw_params.vdev_start_delay)
+		return 0;
+	return qwx_mac_station_add(sc, arvif, pdev->pdev_id, ni);
+"""), ("""
+		link_desc_va = link_desc_banks[desc_bank].vaddr +
+		    (paddr - link_desc_banks[desc_bank].paddr);
+		qwx_hal_rx_msdu_link_info_get(link_desc_va, &num_msdus,
+		    msdu_cookies, &rbm);
+		if (rbm""", """
+		link_desc_va = link_desc_banks[desc_bank].vaddr +
+		    (paddr - link_desc_banks[desc_bank].paddr);
+		qwx_hal_rx_msdu_link_info_get(link_desc_va, &num_msdus,
+		    msdu_cookies, &rbm);
+		DPRINTF("%s: reordering refused mpdu %u, %u msdus, error %lu\\n", sc->sc_dev.dv_xname,
+		    (reo_desc->rx_mpdu_info.info0 >> 8) & 0xfff, num_msdus,
+		    (unsigned long)FIELD_GET(HAL_REO_DEST_RING_INFO0_ERROR_CODE, reo_desc->info0));
+		if (rbm"""), ("""
+	if (drop) {
+		m_freem(msdu->m);
+		msdu->m = NULL;
+		ifp->if_ierrors++;
+		return;
+	}
+
+	qwx_dp_rx_deliver_msdu(sc, msdu);
+	msdu->m = NULL;
+}
+""", """
+	if (drop) {
+		DPRINTF("%s: dropped msdu, source %d, error %d\\n", sc->sc_dev.dv_xname, msdu->err_rel_src, msdu->err_code);
+		m_freem(msdu->m);
+		msdu->m = NULL;
+		ifp->if_ierrors++;
+		return;
+	}
+
+	qwx_dp_rx_deliver_msdu(sc, msdu);
+	msdu->m = NULL;
+}
+""")]}
 # Of the recorded kernel command, what makes the code and not what finds headers.
 FLAGS = ["-nostdlibinc", "-fno-builtin", "-fno-common", "-ftrivial-auto-var-init=zero", "-momit-leaf-frame-pointer", "-fno-strict-aliasing",
          "-mkernel", "-O2", "-g", "-w"]
@@ -71,13 +133,30 @@ def headers(out):
     return out
 
 
+def changed(source, sys_directory, generated):
+    """The file itself, or a copy with our CHANGES."""
+    source = Path(source)
+    changes = source.is_relative_to(sys_directory) and CHANGES.get(source.relative_to(sys_directory).as_posix())
+    if not changes:
+        return source
+    text = source.read_text()
+    for old, new in changes:
+        if text.count(old) != 1:
+            raise ValueError(f"{source}: the place to change is there {text.count(old)} times")
+        text = text.replace(old, new)
+    copy = generated / source.name
+    if not copy.exists():
+        copy.write_text(text)
+    return copy
+
+
 def command(compiler, source, output, sys_directory, generated):
     return [str(compiler), "--no-default-config", "--target=arm64-apple-ios27.0", "-mcpu=generic", "-ffreestanding", *FLAGS,
             "-D_KERNEL", "-D__OpenBSD__", *("-I" + str(path) for path in (
                 generated, ROOT / PACKAGE, ROOT / PACKAGE / "include", sys_directory, sys_directory / "lib/libkern")),
             # The messages, chosen at boot with tb371fc-wifi-debug=. Not in if_qwx_pci.c: there it is a dump of the firmware's memory into /root.
             *(["-DQWX_DEBUG"] if str(source).endswith("/dev/ic/qwx.c") else []),
-            "-include", "tb_prefix.h", "-c", str(source), "-o", str(output)]
+            "-include", "tb_prefix.h", "-c", str(changed(source, sys_directory, generated)), "-o", str(output)]
 
 
 if __name__ == "__main__":

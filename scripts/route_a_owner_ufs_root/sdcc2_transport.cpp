@@ -52,7 +52,7 @@ static void store(uint32_t reg, unsigned width, uint32_t value)
 static void delay(unsigned us) { IODelay(us); }
 // Written out before the step: a bus access that never answers leaves nothing behind.
 extern "C" __attribute__((weak)) void boot_progress_stage(const char *) {}   // boot_progress.c has the real one
-static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0};
+static sdcc2_host sdcc2Host = {load, store, delay, 0, 0, boot_progress_stage, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, 0, 0, 0, 0, 0};
 static uint64_t readBytes, readNs; /* under lock */
 
 // ADMA2. The controller is not coherent, so the area's lines are cleaned and dropped on both sides of a transfer.
@@ -357,5 +357,44 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
     IOLockUnlock(lock);
     if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, %llu reads, %llu sleeps of %llu ms took %llu ms, flags %u, error %d\n",
                       total >> 10, ms, count, sleeps, asked, slept / 1000000, flags, error);
+    return error;
+}
+
+// Only the partition that carries this name for this purpose, and only when it holds an APFS container already: nothing is formatted here.
+extern "C" int RouteASdcc2OpenData(const struct route_a_ufs_slice *root, uint64_t *first, uint64_t *count)
+{
+    if (!lock || !root) return ENODEV;
+    auto *block = static_cast<uint8_t *>(IOMallocData(4096));
+    if (!block) return ENOMEM;
+    int error = sdcc2_data_partition(RouteASdcc2Read, nullptr, root, block, first, count);
+    if (!error) error = RouteASdcc2Read(nullptr, *first * 512, block, 4096);
+    if (!error && memcmp(block + 32, "NXSB", 4)) error = EFTYPE;
+    IOFreeData(block, 4096);
+    IOLockLock(lock);
+    if (!error && !sdcc2Host.dma_area) error = ENOTSUP;
+    if (!error) {
+        sdcc2Host.write_first = *first;
+        sdcc2Host.write_count = *count;
+    }
+    IOLockUnlock(lock);
+    if (error) IOLog("RouteA SDCC2: no data partition: %d\n", error);
+    else IOLog("RouteA SDCC2: data partition at %llu, %llu sectors, writable\n", *first, *count);
+    return error;
+}
+
+static uint64_t writtenBytes, writtenTicks, writeErrors; /* under lock */
+extern "C" int RouteASdcc2Write(uint64_t offset, const void *src, size_t bytes)
+{
+    if (!lock) return ENODEV;
+    IOLockLock(lock);
+    const uint64_t start = mach_absolute_time(), before = writtenBytes;
+    const int error = sdcc2_write(&sdcc2Host, offset, src, bytes);
+    writtenTicks += mach_absolute_time() - start;
+    if (error) writeErrors++; else writtenBytes += bytes;
+    const uint64_t total = writtenBytes, errors = writeErrors;
+    uint64_t ns = 0;
+    absolutetime_to_nanoseconds(writtenTicks, &ns);
+    IOLockUnlock(lock);
+    if (error || (total >> 24) != (before >> 24)) IOLog("RouteA SDCC2: %llu KiB written in %llu ms, %llu errors, last %d\n", total >> 10, ns / 1000000, errors, error);
     return error;
 }

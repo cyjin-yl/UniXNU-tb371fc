@@ -8,11 +8,11 @@ State: 2027-01-01.
 |---|---|---|---|
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. Brightness slider of System Settings sets the KTZ8866 (QEMU, 2027-01-01) | GPU copy of the frame, page flip; brightness on the tablet |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
-| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. Host test only | Try on the tablet |
+| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). It sends it now and logs the pen mode; built, not yet tried. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch. QEMU: a command typed on the test keyboard ran in Terminal | A key on the tablet; touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume; the card at 100 MHz (`sdcc2-uhs=1`, host test only) |
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
-| Wi-Fi | `ath11k` QCA6390 | In work: `package/QcaWifi`, OpenBSD's qwx. QEMU: firmware loads and talks QMI, up to the mode request that the model does not know, and macOS runs on without it | Tablet; later macOS's own Wi-Fi interface |
+| Wi-Fi | `ath11k` QCA6390 | Works on the tablet (2027-01-01): WPA2, DHCP, 7.2 MB/s, remote tools without a cable. macOS sees an Ethernet card: no Wi-Fi menu, no list | macOS's own Wi-Fi interface; joining again after a start |
 | Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark (QEMU, 2026-12-31). macOS's display sleep switches the light off; the key or a touch wakes the display, and the lock screen can be unlocked (QEMU, 2026-12-31). No sleep of the machine: nothing could wake it | PSCI suspend with the key as wake source |
 | Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Written: `package/QcaBluetooth` loads the chip's firmware and gives macOS's own `bluetoothd` the serial line as `/dev/cu.BLTH`. QEMU (2026-12-31): `bluetoothd` starts the chip and its whole stack against `bluetooth_model.py`, and stays | The tablet; the chip's sleep; pairing a real keyboard, headphones |
@@ -83,7 +83,23 @@ Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the
 
 - **Touch.** macOS 27 has direct touch in WindowServer: `WSModernSidecarEventProcessor` takes the events of a HID service with usage page 0x0d, usage 4 (or 1) and passes them to BackBoard's direct touch processor. "TB371FC multi-touch screen" is such a service with ten fingers. `tb371fc-touch-direct=1`, or `sysctl kern.tb_input="d 1"` while running, uses it; otherwise the fingers stay the pointer. The service must name its display (`displayUUID`; a built-in display has the fixed `37D8832A-2D66-02CA-B9F7-8F30A301B230`), or the log says "No display UUID for sender" and nothing is hit. In QEMU taps press the right keys of Calculator, a tap on the wallpaper shows the desktop, and a held finger opens the context menu.
 - **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces. In QEMU, `kern.tb_input="p ..."` moves the pointer; the other gestures have run in the host test only.
+  On the tablet the pointer sprang back during a stroke. `sysctl kern.tb_touchpad` showed one reason: single frames with a contact up to 2941 units
+  from the last (the pad is 2998 wide) within 34 ms, and a clock that the cover never fills in (790 of 793 frames repeat it). A frame that no finger
+  can have made, faster than 50 units a millisecond, now moves nothing and is counted as `jumps`. Checked by the unit test, not yet on the tablet.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
+
+### Big and little processors
+
+The kernel (`VMAPPLE` configuration) has one processor set and no notion of fast and slow processors. `choose_processor()` takes the lowest
+idle number, which is a Cortex-A55. Apple's performance controller steers it with two masks in the processor set (`perfcontrol_cpu_preferred_bitmask`,
+`perfcontrol_cpu_migration_bitmask`); nothing sets them here, and the kernel's setter is empty in this configuration. `ml_prefer_cpus()`
+(`patches/route-a-first-light-evidence-12377.patch`) sets them: the Cortex-A77 (4-7) first, and a thread that last ran on a Cortex-A55 moves when a
+Cortex-A77 is idle. A thread that never sleeps stays where it is. `sysctl kern.tb_big_cpus` shows and changes the mask; 0 gives the old order, to
+compare. The QEMU board of these tests starts processors 0-3 only, so there the mask is 0.
+
+On the tablet (2027-01-01, `xnu-desktop-v40`): a loop of 300000 additions in bash takes 1.1-1.3 s with the mask `0xf0` and 4.8-5.2 s with `0x0f`, so until
+now a thread could be four times slower by where it woke up. In the same run the GPU is at 670 MHz instead of 305 MHz (the earlier images
+named the lowest level), and a frame's copy to the panel takes about 4 ms (earlier 14 ms).
 
 ## Memory shared with other processors
 

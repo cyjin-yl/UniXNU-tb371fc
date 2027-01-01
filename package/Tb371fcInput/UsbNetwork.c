@@ -127,8 +127,9 @@ static void take(const uint8_t *frame, uint32_t size)
 {
     struct ifnet_stat_increment_param count = {.packets_in = 1, .bytes_in = size};
     mbuf_t packet = NULL;
+    unsigned int pieces = 1;        /* of two, mbuf_copyback would leave the first empty */
 
-    if (mbuf_allocpacket(MBUF_WAITOK, size, NULL, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_WAITOK)) {
+    if (mbuf_allocpacket(MBUF_WAITOK, size, &pieces, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_WAITOK)) {
         if (packet) {
             mbuf_freem(packet);
         }

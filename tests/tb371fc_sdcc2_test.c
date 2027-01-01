@@ -231,8 +231,73 @@ static void verify_pattern(const uint8_t *buf, uint32_t start_lba, uint32_t bloc
     }
 }
 
+/* Writes: a card of 1 MiB in memory behind the ADMA2 descriptor. */
+static struct {
+    uint32_t arg, status, busy, mode;
+    unsigned commands[64], spoil;
+    uint8_t card[2048 * 512], area[SDCC2_DMA_BYTES];
+} wr;
+
+static uint32_t write_load(uint32_t a, unsigned width)
+{
+    (void)width;
+    if (a == 0x08804024U) return 0x00010000U | (wr.busy ? (wr.busy--, 0U) : 0x00100000U);
+    if (a == 0x08804030U) return wr.status;
+    if (a == 0x08804010U) return 0x900U;
+    return 0;
+}
+
+static void write_store(uint32_t a, unsigned width, uint32_t v)
+{
+    if (a == 0x08804008U) wr.arg = v;
+    if (a == 0x08804004U) wr.mode = v;
+    if (a == 0x08804030U) wr.status &= width == 2 ? ~(v & 0xffffU) : ~v;
+    if (a != 0x0880400cU) return;
+    const unsigned index = v >> 24, blocks = wr.mode >> 16;
+    wr.commands[index]++;
+    wr.status |= 1;
+    if (index == 12) wr.busy = 600;
+    if (index != 25) return;
+    assert((v & 0xffffU) == 0x23U && (wr.mode & 0xfffU) == 512U && blocks && wr.arg + blocks <= 2048U);
+    const uint8_t *d = wr.area + SDCC2_MAX_MULTI_BLOCKS * 512U;
+    assert(d[0] == 0x23 && (uint32_t)(d[2] | d[3] << 8) == (blocks * 512U & 0xffffU));
+    if (wr.spoil) {wr.spoil--; wr.status |= 0x00208000U; return;} /* the data's checksum */
+    memcpy(wr.card + wr.arg * 512U, wr.area, blocks * 512U);
+    wr.status |= 2;
+}
+
+static void write_sync(struct sdcc2_host *h, size_t offset, size_t bytes, int to_device) {(void)h; (void)offset; (void)bytes; (void)to_device;}
+
+static int run_write_suite(void)
+{
+    static uint8_t data[300 * 512], zero[512];
+    for (size_t i = 0; i < sizeof(data); ++i) data[i] = (uint8_t)(i * 7 + i / 512 + 1);
+    struct sdcc2_host h = {.load = write_load, .store = write_store, .delay_us = mock_delay, .sectors = 2048, .dma_area = wr.area, .dma_sync = write_sync};
+    /* Without a window, and for each sector around it: refused before anything reaches the card. */
+    assert(sdcc2_write(&h, 1000 * 512, data, 512) == EPERM);
+    h.write_first = 1000; h.write_count = 300;
+    assert(sdcc2_write(&h, 999 * 512, data, 1024) == EPERM && sdcc2_write(&h, 1299 * 512, data, 1024) == EPERM);
+    assert(sdcc2_write(&h, 1300 * 512, data, 512) == EPERM && sdcc2_write(&h, 0, data, 512) == EPERM);
+    assert(sdcc2_write(&h, 1000 * 512 + 1, data, 512) == EINVAL && sdcc2_write(&h, 1000 * 512, data, 0) == EINVAL);
+    assert(!wr.commands[25]);
+    assert(!sdcc2_write(&h, 1000 * 512, data, sizeof(data)));
+    assert(!memcmp(wr.card + 1000 * 512, data, sizeof(data)) && !memcmp(wr.card + 999 * 512, zero, 512) && !memcmp(wr.card + 1300 * 512, zero, 512));
+    assert(wr.commands[25] == 3 && wr.commands[12] == 3 && wr.commands[13] == 3);
+    /* A chunk that fails is written again; one that always fails is an error, and never a success. */
+    memset(wr.card, 0, sizeof(wr.card));
+    wr.spoil = 2;
+    assert(!sdcc2_write(&h, 1100 * 512, data, 1024) && !memcmp(wr.card + 1100 * 512, data, 1024));
+    wr.spoil = 9;
+    assert(sdcc2_write(&h, 1100 * 512, data, 512));
+    /* A window that does not fit the card is none. */
+    h.write_count = 2000;
+    assert(sdcc2_write(&h, 1100 * 512, data, 512) == EPERM);
+    return 0;
+}
+
 static int run_mock_suite(void)
 {
+    run_write_suite();
     /* 1. Multi-chunk (> 128 blocks) + trailing single block on a 256 GiB SDXC card at LBA > 0x00800000 (> 4 GiB). */
     const uint64_t card_256gib_sectors = (256ULL << 30) / 512ULL; /* 536,870,912 sectors */
     const uint32_t high_lba = 0x10000080U; /* 128 GiB + 64 KiB (>> 4 GiB, > 0x00800000) */

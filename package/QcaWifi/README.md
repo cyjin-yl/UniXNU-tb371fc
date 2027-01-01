@@ -3,7 +3,9 @@
 The tablet's Wi-Fi card is a Qualcomm QCA6390 on PCIe root complex 0. Boot-arg `tb371fc-wifi=1` starts it.
 
 We do not write a new driver. OpenBSD has `qwx(4)`, a port of Linux's ath11k that knows this chip, and a whole 802.11 stack with WPA2 and
-WPA3 in the kernel, all under BSD-style licences. Both are compiled **unchanged**, against OpenBSD's own headers.
+WPA3 in the kernel, all under BSD-style licences. Both are compiled
+from an unchanged checkout, against OpenBSD's own headers; the two places that differ for this card are `CHANGES` in
+`route_a_native_wifi.py`.
 
 | File | What it is |
 |---|---|
@@ -39,5 +41,17 @@ macOS's own Wi-Fi menu needs Apple's private interface to the driver and does no
 
 ## State
 
-QEMU: the link comes up and the card says who it is; what the driver does next has not been seen yet. Nothing has run on the tablet. OpenBSD has
-the QCA6390 in the driver but not in its list of cards ("notyet"): expect faults in code that nobody has run with this card.
+On the tablet, 2027-01-01 (image v61): the card joins a WPA2 network given through `debug.tb371fc_wifi_join`, macOS gets its address by DHCP, and a
+download of 16.5 MB took 2.3 s (7.2 MB/s). mcp-relay ran over it, without a cable. macOS's own Wi-Fi interface (the menu, the list in System
+Settings, `airportd`) does not see the card: it is an Ethernet interface for the system. QEMU's model of the card ends at the firmware's mode request.
+
+What was wrong on the way, for whoever ports another network driver:
+
+- **Packets that vanish.** `mbuf_allocpacket()` without a limit may split a packet of about 300 to 600 bytes over two buffers, and `mbuf_copyback()`
+  then leaves the first one empty. The stack drops such a packet without a count anywhere. DHCP offers and the last segment of a transfer have that
+  size, so downloads stood still just before their end. Ask for one piece: `pieces = 1`. The USB network card had the same fault.
+- **DHCP needs two more things:** `bpfattach()` with the taps in both directions, and at least one medium in `SIOCGIFMEDIA`.
+- **The peer must exist before the virtual device starts.** This firmware refuses OpenBSD's order.
+
+`debug.tb371fc_wifi` lists what the card hears, with the names of other people's networks: do not put its output into a report. Its first two
+lines (state and counters) are safe, and `debug.tb371fc_wifi_packets` shows the last TCP headers without addresses.

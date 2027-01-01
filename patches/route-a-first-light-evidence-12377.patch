@@ -30,7 +30,36 @@
  	arm_static_if_init(args);
 --- a/osfmk/arm64/machine_routines.c
 +++ b/osfmk/arm64/machine_routines.c
-@@ -3020,8 +3020,15 @@
+@@ -827,7 +827,28 @@
+ ml_cpu_init_completed(void)
+ {
+ 	sched_cpu_init_completed();
+ }
++
++/*
++ * The little processors of this board share the one processor set with the big ones, and the scheduler picks the lowest idle
++ * number: a little one. Name the processors it should try first; a thread that last ran on another one moves when one of these
++ * is idle. Returns the processors named before.
++ */
++extern uint64_t ml_prefer_cpus(uint64_t preferred);
++uint64_t
++ml_prefer_cpus(uint64_t preferred)
++{
++	processor_set_t pset = sched_boot_pset;
++	spl_t s = splsched();
++	pset_lock(pset);
++	const uint64_t before = pset->perfcontrol_cpu_preferred_bitmask;
++	preferred &= pset->cpu_bitmask;
++	pset->perfcontrol_cpu_preferred_bitmask = preferred;
++	pset->perfcontrol_cpu_migration_bitmask = preferred ? pset->cpu_bitmask & ~preferred : 0;
++	pset_unlock(pset);
++	splx(s);
++	return before;
++}
+ 
+ /*
+  * This tracks which cpus are between ml_cpu_down and ml_cpu_up
+@@ -3020,8 +3041,15 @@
  	uint64_t cntvctl = CNTV_CTL_EL0_ENABLE; /* One wants to use 32 bits, but "mrs" prefers it this way */
  
  	__builtin_arm_wsr64(KERNEL_CNTV_CTL_EL0, cntvctl);

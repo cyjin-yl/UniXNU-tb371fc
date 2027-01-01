@@ -211,6 +211,7 @@ def compile_wifi(journal, out, record, directory, compiler_sha256, environment):
         journal.protect(path)
     for name in (wifi.PACKAGE + "/Shim.c", *wifi.SOURCES):
         source = crypto.ROOT / name if name.startswith("package/") else sources / name
+        journal.protect(wifi.changed(source, sources, generated))
         output = out / ("wifi-" + source.stem + ".input.o")
         argv = wifi.command(record["arguments"][0], source, output, sources, generated)
         require(journal.protect(argv[0], tool=True)["sha256"] == compiler_sha256, "Wi-Fi compiler identity differs")

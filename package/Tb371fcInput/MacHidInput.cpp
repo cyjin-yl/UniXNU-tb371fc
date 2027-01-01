@@ -33,6 +33,11 @@ bool tb371fc_backlight_is_dark(void);
 extern volatile uint32_t native_touch_seq, native_touch_count;
 extern volatile int native_touch_xs[], native_touch_ys[], native_touch_ids[];
 int tb371fc_input_test(const char *line);
+Tb371fcTouchpadCount tb371fc_touchpad_count;    // kern.tb_touchpad
+// kern.tb_touchpad_trace: the last frames as steps, never where the finger is. Each: the slots' status bytes, ms since the frame before, the step of
+// the first contact, the step that was reported.
+int16_t tb371fc_touchpad_trace[128][10];
+uint32_t tb371fc_touchpad_traced;
 char tb371fc_input_test_line[64];      // the same for a debugger that writes it into memory
 }
 
@@ -328,10 +333,12 @@ struct Keyboard {
 };
 Keyboard *keyboardState;
 
-// The cover has two keys of a PC as consumer controls that mean nothing to a host: 0x390 is the Windows key and AC Back is Esc. Name them in the
-// report descriptor as the keys they are (usages with their page): left GUI, which is Command here, and Escape. Linux does it with a hwdb entry.
+// The cover has keys of a PC as consumer controls that mean nothing to a host: 0x390 is the Windows key, AC Back is Esc, and 0x398 and 0x399
+// are Page Up and Page Down by the user's choice on Linux. Name them in the report descriptor as the keys they are (usages with their page);
+// left GUI is Command here. Linux does it with a hwdb entry.
 size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
-    static constexpr uint8_t kKeys[][2][5] = {{{0x0a, 0x90, 0x03}, {0x0b, 0xe3, 0x00, 0x07, 0x00}}, {{0x0a, 0x24, 0x02}, {0x0b, 0x29, 0x00, 0x07, 0x00}}};
+    static constexpr uint8_t kKeys[][2][5] = {{{0x0a, 0x90, 0x03}, {0x0b, 0xe3, 0x00, 0x07, 0x00}}, {{0x0a, 0x24, 0x02}, {0x0b, 0x29, 0x00, 0x07, 0x00}},
+        {{0x0a, 0x98, 0x03}, {0x0b, 0x4b, 0x00, 0x07, 0x00}}, {{0x0a, 0x99, 0x03}, {0x0b, 0x4e, 0x00, 0x07, 0x00}}};
     for (size_t at = 0; at < length;) {
         for (const auto &key : kKeys)
             if (at + 3 <= length && length + 2 <= room && !memcmp(descriptor + at, key[0], 3)) {
@@ -350,9 +357,25 @@ size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
 bool touchpad(const uint8_t *report, size_t length) {
     static Tb371fcTouchpad state;       // only the keyboard thread comes here
     static Tb371fcTouchpadFrame frame;
-    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &frame))) return false;
+    Tb371fcTouchpadFrame next = frame;
+    int16_t *trace = nullptr;
+    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &next))) return false;
+    if (report) {
+        const uint64_t now = milliseconds();
+        const bool fresh = tb371fc_touchpad_fresh(&state, &next, now);
+        tb371fc_touchpad_count = state.count;
+        if (!fresh) return state.click || state.running;
+        trace = tb371fc_touchpad_trace[tb371fc_touchpad_traced++ & 127];
+        for (unsigned slot = 0; slot < TB371FC_TOUCHPAD_CONTACTS; ++slot) trace[slot] = report[4 + 5 * slot];
+        trace[5] = int16_t(state.silence > 9999 ? 9999 : state.silence);
+        const bool both = next.count && frame.count;
+        trace[6] = both ? int16_t(next.contacts[0].x - frame.contacts[0].x) : int16_t(0);
+        trace[7] = both ? int16_t(next.contacts[0].y - frame.contacts[0].y) : int16_t(0);
+        frame = next;
+    }
     Tb371fcTouchpadReport out;
     const int result = tb371fc_touchpad_step(&state, &frame, milliseconds(), &out);
+    if (trace) {trace[8] = result & 1 ? out.dx : int16_t(0); trace[9] = result & 1 ? out.dy : int16_t(0);}
     if (result & 1) {
         const uint8_t wire[] = {1, out.buttons, uint8_t(out.dx), uint8_t(out.dx >> 8), uint8_t(out.dy), uint8_t(out.dy >> 8), uint8_t(out.wheel),
                                 uint8_t(out.wheel >> 8), uint8_t(out.pan), uint8_t(out.pan >> 8)};
@@ -566,6 +589,20 @@ int tb371fc_input_test(const char *line) {
             frame.contacts[i].y = uint16_t(x[i] * 10);
         }
         tb371fc_touch_publish(&frame);
+        return 0;
+    }
+    if (line[0] == 'w') {
+        unsigned buttons = 0, pressure = 0;
+        int tiltX = 0, tiltY = 0;
+        if (!penDevice || sscanf(line + 1, "%u %u %u %u %d %d", &buttons, &pressure, &x[0], &y[0], &tiltX, &tiltY) != 6 || buttons > 7 ||
+            pressure > 4095 || x[0] >= TB371FC_POINTER_WIDTH || y[0] >= TB371FC_POINTER_HEIGHT || tiltX < -60 || tiltX > 60 || tiltY < -60 || tiltY > 60)
+            return EINVAL;
+        Tb371fcStylusState pen = {};
+        pen.present = buttons >> 2 & 1; pen.btn1 = buttons & 1; pen.btn2 = buttons >> 1 & 1;
+        pen.native_x = uint16_t((TB371FC_POINTER_HEIGHT - 1 - y[0]) * 20); pen.native_y = uint16_t(x[0] * 20);
+        pen.pressure = uint16_t(pressure); pen.distance = pressure ? 0 : 1;
+        pen.tilt_y = int8_t(tiltX); pen.tilt_x = int8_t(-tiltY);
+        written(nullptr, &pen);
         return 0;
     }
     if (line[0] == 'p') {
