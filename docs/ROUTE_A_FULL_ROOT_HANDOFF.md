@@ -4,20 +4,17 @@
 
 ## 现在到哪了
 
-- **真机上看到的**（根卷 `out4`、内核 `v76`）：`WindowServer` 正常画图（82 帧、159 次 GPU 提交），用户看到鼠标能动；`loginwindow` 启动了设置助理的第一页
-  "语言选择"，**但窗口没有出现**。等待链：Language Chooser → `storagekitd` → `fskitd` → 内核缺 `com.apple.filesystems.lifs`。
+- **真机上看到的**（根卷 `out5`、内核 `v77`）：**Apple 设置助理的第一页"语言选择"出来了**（用户亲眼确认）。Wi-Fi 自动连上，`WindowServer` 正常画图。
+  后面的页面还没有试过。动画慢：大纹理分配失败，线程在等显存（`tb371fc-gpu-pool=256`）。
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
 
 ## 下一步（按顺序）
 
-1. **`v77`（已打包，等上卡）：集合加 `lifs`、`autofs`、`hfs.kext`，根卷用 `out5`（含 DriverKit）。**
-   - 集合：云端容器里 `dchain.sh` 的根列表已加这三个，成功时 `dchain.out` 为 `DCOL-OK`；送到工作站 `kern/kc.macho`。
-   - 打包：先把 `kern/k1.json` 改名存档（不然拒绝覆盖），再把 `k4.sh` 里的 `out4` 换成 `out5` 存为 `k5.sh`，
-     `XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-v77`。根卷和内核必须一起换。
-   - 上卡：先重启平板，用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-v77 <full-root>/delta45`（最多等 12 小时，自动完成）。
-     卡上现在是 `out4`，所以用 `delta45/`（`out4`→`out5`）；`d45.out` 出现 `D45` 才算好。`delta5/` 相对 `out3`，不要用。
-   - 看结果：`fskitd` 不再反复退出，语言选择窗口出现。
+1. **显存池**：`Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface`，先查分配为什么失败，再决定是否只是加大 `tb371fc-gpu-pool`。
+   **换内核的步骤**：`kern/k1.json` 改名存档（不然拒绝覆盖）；`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-vNN`；
+   重启平板，用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-vNN <空目录或差异目录>` 自动完成（只换内核用 `kput.sh`）。
+   卡上现在是 `out5`，以后的根卷差异都要相对 `out5` 做。**用户建了账户以后，数据分区不许重写。**
 2. **DriverKit（驱动扩展）。** 已答应用户修好后去掉 `dk=0x1001`。专用共享缓存在 cryptex 的
    `/System/DriverKit/System/Library/dyld/`，66 个库，25 MB，已取到 `dkc/`；脚本 `dk.sh`，日志 `dk.out`。
    - 66 个库里只有 `libcorecrypto` 被拒绝，因为它的 FIPS 封印：Apple 只给主库重新封印，所以它和已知的两个变体同类；而且这个缓存小，

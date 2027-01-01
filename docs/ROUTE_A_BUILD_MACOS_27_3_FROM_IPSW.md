@@ -103,10 +103,10 @@ python3 scripts/route_a_owner_ram_root/hash_table.py --private $OWNER_KEY --imag
      `IOUserResources` 一直是 busy，而 `configd` 要等 IOKit 安静下来才给网卡起名 `en0`、`en1`。
 
   四层齐了以后，真机上（2027-01-01）：网卡有了名字，`IOTimeSyncClockManager` 和 `IOTimeSyncgPTPManager` 出现，`clocksyncd` 在运行，
-  `WindowServer` 完成初始化并向显示驱动提交了一次画面。**屏幕上还没有确认看到图形界面。**
+  `WindowServer` 完成初始化并向显示驱动提交了一次画面。之后再加 `com.apple.filesystems.lifs`（`fskitd` 要它，`storagekitd` 又等 `fskitd`），设置助理的第一页就在真机上出现了。
 
 **自己的 Metal 插件要有 `restricted` 标记**：没有它，`WindowServer` 等 30 秒后以 "No suitable Metal devices present" 退出，反复重启。
-`make_full_root.py` 现在会设这个标记；带标记的根卷**还没有在真机上启动过**。
+`make_full_root.py` 现在会设这个标记，真机上已确认有效。
 
 ```sh
 python3 $T/pack.py --kernel kernelcache.macos.plain.macho --seed-file seed.bin --ram-size 0x120000000 --owner-manifest $W/out/root.vroot \

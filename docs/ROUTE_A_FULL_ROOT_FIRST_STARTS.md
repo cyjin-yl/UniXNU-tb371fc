@@ -7,14 +7,15 @@ Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HA
 
 ## How far it gets
 
-Root and Data mount, the services start, and there is a root shell on the USB console. Wi-Fi joins without help. With the root that has the
-`restricted` flag on our Metal bundle and kernel `v76` (2027-01-01) **`WindowServer` draws: 82 frames in the first minutes, 159 GPU submissions, and
-the owner saw the pointer move on the screen.** `loginwindow` finds no account and starts Apple's Language Chooser, the first page of the Setup Assistant.
-**Its window does not appear:** it waits for `storagekitd`, that for `fskitd`, and that ends every 10 s because the kernel has no LiveFS
-(`com.apple.filesystems.lifs`). The kext is being added to the collection; not run yet.
+**Apple's Setup Assistant appears on the tablet (2027-01-01, kernel `v77`, root `out5`).** The owner saw its first page, the Language Chooser. Before it:
+root and Data mount, the services start, Wi-Fi joins without help, `WindowServer` draws with NativeMetal (263 frames in two minutes). `fskitd` runs, now
+that LiveFS is in the collection. The pages after the first have not been tried yet.
 
-The model `TB371FC1,1` is in effect (`hw.model`), but `apsd` still ended with signal 6 in that run. Its reason has not been read again.
-`watchdogd` and `IOMFB_bics_daemon` still crash, `mobileactivationd` does not start (78).
+The Language Chooser's animation is slow: "Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface", and `nextDrawable` returns nil. Its threads
+wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is enough has not been tried.
+
+`watchdogd`, `IOMFB_bics_daemon` and `apsd` (no `ProductType`, also with the model `TB371FC1,1`) still crash, `mobileactivationd` does not start
+(`posix_spawn`: Operation not permitted). DriverKit's converted cache and programs are in this root but driver extensions are switched off (`dk=0x1001`).
 
 ## The pitfalls, in the order met
 
@@ -39,7 +40,7 @@ The model `TB371FC1,1` is in effect (`hw.model`), but `apsd` still ended with si
 | `WindowServer`: "No suitable Metal devices present after 30 seconds", then abort. `metal_check` can open the kernel service and gets no device | Our bundle in `/System/Library/Extensions` lacked the `restricted` flag, which the small root sets. Metal loads a bundle only from a place the Sandbox protects. **Confirmed on the tablet:** with the flag the same kernel service is used and frames are drawn | `protected_own()` in `make_full_root.py` |
 | `apsd` ends with "object cannot be nil (key: ProductType)" | The device tree's `model` was no name of the form `NAMEn,n`, so MobileGestalt has no ProductType. **Not confirmed:** with a readable model `apsd` still ends with signal 6 | `TB371FC1,1` in `route_a_tb371fc_boot.py`, a name of our own |
 | the signed root is larger than the file on the card | `hash_table.py` puts its table behind the volume. A root copied from a signed one already has one | `truncate -s 24G` before signing again |
-| Language Chooser runs, the screen shows the pointer and no window | Its main thread waits for StorageKit, `storagekitd` for FSKit, and `fskitd` ends with "sending mach port to kernel: -536870911": no `com.apple.filesystems.lifs` in the kernel | `com.apple.filesystems.lifs` as a root of the collection (also `autofs` and `hfs.kext`). Not run yet |
+| Language Chooser runs, the screen shows the pointer and no window | Its main thread waits for StorageKit, `storagekitd` for FSKit, and `fskitd` ends with "sending mach port to kernel: -536870911": no `com.apple.filesystems.lifs` in the kernel | `com.apple.filesystems.lifs` as a root of the collection (also `autofs` and `hfs.kext`). **Confirmed:** the window appears |
 | `/dev/ttyACM0` on the PC is a plain file, and the tablet's console is silent | Our script wrote with `tee` while the tablet was away, so `tee` made the file, and the kernel could not make the device | Check `-c /dev/ttyACM0` before writing. Repair: delete the file, `mknod -m 660 /dev/ttyACM0 c 166 0` |
 
 ## What to do differently
