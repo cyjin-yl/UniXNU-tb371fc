@@ -34,6 +34,10 @@ extern volatile uint32_t native_touch_seq, native_touch_count;
 extern volatile int native_touch_xs[], native_touch_ys[], native_touch_ids[];
 int tb371fc_input_test(const char *line);
 Tb371fcTouchpadCount tb371fc_touchpad_count;    // kern.tb_touchpad
+// kern.tb_touchpad_trace: the last frames as steps, never where the finger is. Each: the slots' status bytes, ms since the frame before, the step of
+// the first contact, the step that was reported.
+int16_t tb371fc_touchpad_trace[128][10];
+uint32_t tb371fc_touchpad_traced;
 char tb371fc_input_test_line[64];      // the same for a debugger that writes it into memory
 }
 
@@ -354,16 +358,24 @@ bool touchpad(const uint8_t *report, size_t length) {
     static Tb371fcTouchpad state;       // only the keyboard thread comes here
     static Tb371fcTouchpadFrame frame;
     Tb371fcTouchpadFrame next = frame;
+    int16_t *trace = nullptr;
     if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &next))) return false;
     if (report) {
         const uint64_t now = milliseconds();
         const bool fresh = tb371fc_touchpad_fresh(&state, &next, now);
         tb371fc_touchpad_count = state.count;
         if (!fresh) return state.click || state.running;
+        trace = tb371fc_touchpad_trace[tb371fc_touchpad_traced++ & 127];
+        for (unsigned slot = 0; slot < TB371FC_TOUCHPAD_CONTACTS; ++slot) trace[slot] = report[4 + 5 * slot];
+        trace[5] = int16_t(state.silence > 9999 ? 9999 : state.silence);
+        const bool both = next.count && frame.count;
+        trace[6] = both ? int16_t(next.contacts[0].x - frame.contacts[0].x) : int16_t(0);
+        trace[7] = both ? int16_t(next.contacts[0].y - frame.contacts[0].y) : int16_t(0);
         frame = next;
     }
     Tb371fcTouchpadReport out;
     const int result = tb371fc_touchpad_step(&state, &frame, milliseconds(), &out);
+    if (trace) {trace[8] = result & 1 ? out.dx : int16_t(0); trace[9] = result & 1 ? out.dy : int16_t(0);}
     if (result & 1) {
         const uint8_t wire[] = {1, out.buttons, uint8_t(out.dx), uint8_t(out.dx >> 8), uint8_t(out.dy), uint8_t(out.dy >> 8), uint8_t(out.wheel),
                                 uint8_t(out.wheel >> 8), uint8_t(out.pan), uint8_t(out.pan >> 8)};

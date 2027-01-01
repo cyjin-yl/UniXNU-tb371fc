@@ -24,6 +24,24 @@ static int touchpad_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1
 }
 SYSCTL_PROC(_kern, OID_AUTO, tb_touchpad, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, 0, 0, touchpad_sysctl, "A", "touchpad reports in numbers");
 
+extern int16_t tb371fc_touchpad_trace[128][10];
+extern uint32_t tb371fc_touchpad_traced;
+/* kern.tb_touchpad_trace: a line a frame, oldest first: status of the five slots, ms, the first contact's step, the reported step. */
+static int trace_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
+{
+    const uint32_t end = tb371fc_touchpad_traced;
+    int error = 0;
+    for (uint32_t i = end < 128 ? 0 : end - 128; !error && i < end; ++i) {
+        char text[96];
+        const int16_t *t = tb371fc_touchpad_trace[i & 127];
+        const int length = snprintf(text, sizeof(text), "%02x %02x %02x %02x %02x %4d ms  %5d %5d  %5d %5d\n", t[0], t[1], t[2], t[3], t[4], t[5],
+                                    t[6], t[7], t[8], t[9]);
+        error = SYSCTL_OUT(req, text, (size_t)length);
+    }
+    return error ? error : SYSCTL_OUT(req, "", 1);
+}
+SYSCTL_PROC(_kern, OID_AUTO, tb_touchpad_trace, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, 0, 0, trace_sysctl, "A", "the touchpad's last frames as steps");
+
 static int input_test_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
 {
     uint32_t enabled = 0;

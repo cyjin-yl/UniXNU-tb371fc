@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "b5b96aa9edfa2bb69db7649ce3953a4b8393bceaaceada78f152ce51d4c9c8dd",
-      "bytes": 2306,
+      "sha256": "5510aa9d4fd96bd3e78e3b77a24b21ac1179fa5224db7bfa8f16325487668cb9",
+      "bytes": 3363,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "414839de41e07c63e7cd2acb27bc0d198154d22e76da8ab925da57b5b249a1f0",
-      "bytes": 35337,
+      "sha256": "3a01eb45574381c058c5e3eb144866b58128eeaa3764cd1122409c276f0652a3",
+      "bytes": 36238,
       "component": "route-a-macos"
     },
     {
