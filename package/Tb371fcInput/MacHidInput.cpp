@@ -33,6 +33,7 @@ bool tb371fc_backlight_is_dark(void);
 extern volatile uint32_t native_touch_seq, native_touch_count;
 extern volatile int native_touch_xs[], native_touch_ys[], native_touch_ids[];
 int tb371fc_input_test(const char *line);
+Tb371fcTouchpadCount tb371fc_touchpad_count;    // kern.tb_touchpad
 char tb371fc_input_test_line[64];      // the same for a debugger that writes it into memory
 }
 
@@ -352,7 +353,15 @@ size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
 bool touchpad(const uint8_t *report, size_t length) {
     static Tb371fcTouchpad state;       // only the keyboard thread comes here
     static Tb371fcTouchpadFrame frame;
-    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &frame))) return false;
+    Tb371fcTouchpadFrame next = frame;
+    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &next))) return false;
+    if (report) {
+        const uint64_t now = milliseconds();
+        const bool fresh = tb371fc_touchpad_fresh(&state, &next, now);
+        tb371fc_touchpad_count = state.count;
+        if (!fresh) return state.click || state.running;
+        frame = next;
+    }
     Tb371fcTouchpadReport out;
     const int result = tb371fc_touchpad_step(&state, &frame, milliseconds(), &out);
     if (result & 1) {

@@ -20,12 +20,21 @@
 #define TB371FC_TOUCHPAD_CLICK_MS 30       /* a tap holds its button this long */
 #define TB371FC_TOUCHPAD_REST_MS 120       /* the finger left over from a scroll does not move the pointer so long */
 #define TB371FC_TOUCHPAD_SWIPE 350
+#define TB371FC_TOUCHPAD_SILENCE_MS 40     /* a finger that was silent so long and is then JUMP away was lifted in between */
+#define TB371FC_TOUCHPAD_JUMP 120
 
 typedef struct {uint8_t id; uint16_t x, y;} Tb371fcTouchpadContact;
 typedef struct {
     uint8_t button, count;
+    uint16_t scan;                         /* the pad's clock, 100 us */
     Tb371fcTouchpadContact contacts[TB371FC_TOUCHPAD_CONTACTS];
 } Tb371fcTouchpadFrame;
+/* What came from the pad, without any position: to find out why a pointer jumps. */
+typedef struct {
+    uint32_t frames, repeated, late;       /* with the clock of the frame before, or an earlier one (dropped) */
+    uint32_t fingers, gaps, returns;       /* first fingers; fingers that came back elsewhere after a silence; turns on the spot in full motion */
+    uint32_t longest, farthest;            /* ms between two frames of one finger; units between them */
+} Tb371fcTouchpadCount;
 typedef struct {
     uint8_t buttons;                       /* bit 0 left, bit 1 right */
     uint8_t swipe;                         /* once a stroke of three fingers: 1 up, 2 down, 3 left, 4 right */
@@ -38,7 +47,11 @@ typedef struct {
     int32_t sumX, sumY;
     int32_t speedX, speedY;                /* of a scroll, 1/256 unit a millisecond; what runs out after it */
     int32_t partX, partY;
-    uint8_t running;
+    int32_t wayX, wayY;
+    uint64_t heard;
+    uint32_t silence;                      /* before the frame that is being handled */
+    uint8_t running, known;
+    Tb371fcTouchpadCount count;
 } Tb371fcTouchpad;
 
 /* Report 3: buttons and contact count, scan time, then five times {tip, confidence, id}, x, y. Returns 0 for anything else. */
@@ -48,6 +61,7 @@ static inline int tb371fc_touchpad_decode(const uint8_t *report, size_t length, 
     if (length < 4u + 5u * TB371FC_TOUCHPAD_CONTACTS || report[0] != TB371FC_TOUCHPAD_REPORT) return 0;
     frame->button = (report[1] & 3) != 0;
     frame->count = 0;
+    frame->scan = (uint16_t)(report[2] | report[3] << 8);
     for (i = 0; i < TB371FC_TOUCHPAD_CONTACTS; ++i) {
         const uint8_t *c = report + 4 + 5 * i;
         if ((c[0] & 3) != 3) continue;     /* up, or a palm */
@@ -55,6 +69,21 @@ static inline int tb371fc_touchpad_decode(const uint8_t *report, size_t length, 
         frame->contacts[frame->count].x = (uint16_t)(c[1] | c[2] << 8);
         frame->contacts[frame->count++].y = (uint16_t)(c[3] | c[4] << 8);
     }
+    return 1;
+}
+/* Whether a frame that came from the pad is newer than the one before. A second read of a report moves nothing back. */
+static inline int tb371fc_touchpad_fresh(Tb371fcTouchpad *p, const Tb371fcTouchpadFrame *frame, uint64_t now)
+{
+    const uint16_t ahead = (uint16_t)(frame->scan - p->last.scan);
+    ++p->count.frames;
+    const uint64_t quiet = now - p->heard;
+    if (p->known && quiet < 1000) {
+        if (!ahead) ++p->count.repeated;                       /* counted only: it says the same, or the pad has no clock */
+        if (ahead >= 0x8000) {++p->count.late; p->known = 0; return 0;}        /* never two in a row: the pad may start its clock again */
+    }
+    p->known = 1;
+    p->silence = (uint32_t)(quiet > 100000 ? 100000 : quiet);
+    p->heard = now;
     return 1;
 }
 static inline int32_t tb371fc_touchpad_abs(int32_t v) {return v < 0 ? -v : v;}
@@ -72,12 +101,15 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
     Tb371fcTouchpadReport next = {0};
     int32_t dx = 0, dy = 0, farthest = -1, passed = (int32_t)(now - p->then);
     unsigned i, j, same = 0;
+    const uint32_t silence = p->silence;
+    p->silence = 0;
     next.buttons = p->buttons;
     if (passed < 1) passed = 1;
     if (passed > 100) passed = 100;
     p->then = now;
     if (p->click && (now >= p->release || count)) {next.buttons = 0; p->click = 0;}
     if (count && !before) {                                    /* the first finger */
+        ++p->count.fingers;
         p->down = now; p->most = p->moved = p->swiped = p->running = p->pressed = 0;
         p->sumX = p->sumY = p->speedX = p->speedY = p->partX = p->partY = 0;
     }
@@ -89,6 +121,9 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
             x = (int32_t)frame->contacts[i].x - p->last.contacts[j].x;
             y = (int32_t)frame->contacts[i].y - p->last.contacts[j].y;
             far = tb371fc_touchpad_abs(x) + tb371fc_touchpad_abs(y);
+            if (silence > p->count.longest) p->count.longest = silence;
+            if ((uint32_t)far > p->count.farthest) p->count.farthest = (uint32_t)far;
+            if (silence > TB371FC_TOUCHPAD_SILENCE_MS && far > TB371FC_TOUCHPAD_JUMP) {++p->count.gaps; continue;}
             if (frame->button) {                               /* one finger holds the button, the other one draws */
                 if (far > farthest) {farthest = far; dx = x; dy = y;}
             } else {dx += x; dy += y;}
@@ -96,6 +131,10 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
         }
     if (same && !frame->button) {dx /= (int32_t)same; dy /= (int32_t)same;}
     p->sumX += dx; p->sumY += dy;
+    if (same == 1 && count == 1) {
+        if (dx * p->wayX + dy * p->wayY < -900) ++p->count.returns;
+        p->wayX = dx; p->wayY = dy;
+    }
 
     if (frame->button != p->latched) {
         p->latched = frame->button;

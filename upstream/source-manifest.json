@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "62c3dc201bfb8bfc83f65c87d083a9ad86228ef653678b076f77265ddb2f0bee",
-      "bytes": 1419,
+      "sha256": "f8c2d79dbc5a0e17ed182a0b3579feb6506ac45c835b4febe437268bb06c10cb",
+      "bytes": 2259,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "eaac871293937887aa049946661cafcf019b9deb4ed7f30e1e86b786843b7495",
-      "bytes": 34966,
+      "sha256": "414839de41e07c63e7cd2acb27bc0d198154d22e76da8ab925da57b5b249a1f0",
+      "bytes": 35337,
       "component": "route-a-macos"
     },
     {
@@ -7284,8 +7284,8 @@
     },
     {
       "path": "package/Tb371fcInput/Tb371fcTouchpad.h",
-      "sha256": "f4045a89d00107fb8c4434f12b5670f1d847d298ab0c191652fe0628368d67a4",
-      "bytes": 7417,
+      "sha256": "ee691f0253f7f86faa33c9a3e5028d0f1aac5bbb3a2ebcff14d71b01cb9c18eb",
+      "bytes": 9665,
       "component": "route-a-macos"
     },
     {

@@ -94,6 +94,10 @@ idle number, which is a Cortex-A55. Apple's performance controller steers it wit
 Cortex-A77 is idle. A thread that never sleeps stays where it is. `sysctl kern.tb_big_cpus` shows and changes the mask; 0 gives the old order, to
 compare. The QEMU board of these tests starts processors 0-3 only, so there the mask is 0.
 
+On the tablet (2027-01-01, `xnu-desktop-v40`): a loop of 300000 additions in bash takes 1.1-1.3 s with the mask `0xf0` and 4.8-5.2 s with `0x0f`, so until
+now a thread could be four times slower by where it woke up. In the same run the GPU is at 670 MHz instead of 305 MHz (the earlier images
+named the lowest level), and a frame's copy to the panel takes about 4 ms (earlier 14 ms).
+
 ## Memory shared with other processors
 
 Two starts on the tablet on 2027-01-01 ended at 34 s with "Unaligned kernel data abort", the first in `strlcpy` into the shared memory at `0x80900000`, the second in `memcpy` of the firmware's headers. Both times the memory was mapped as Device memory, where an unaligned access faults:
