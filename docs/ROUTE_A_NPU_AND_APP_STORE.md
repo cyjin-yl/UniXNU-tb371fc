@@ -1,6 +1,6 @@
 # NPU and App Store on macOS 27.3: what is possible
 
-Record of two read-only studies from 2026-12-22. Nothing here was run on macOS or on the tablet.
+The original studies date to 2026-12-22. The Linux evidence below was updated on 2027-01-02. It does not establish macOS support.
 "Inferred" marks our own reasoning. Statements about Apple's private parts come from third parties.
 
 ## Conclusions
@@ -21,16 +21,27 @@ Record of two read-only studies from 2026-12-22. Nothing here was run on macOS o
 | MPSGraph, MPS | a Metal device [4] | Only by being a good Metal device. Acceptance of a non-Apple GPU is not known |
 | Accelerate, BNNS | CPU | No hook found |
 
-State of the NPU itself (Linux, `docs/npu.md` in tb371fc-mainline): the firmware starts and answers, and buffers
-work. **No network has run.** The firmware takes only compiled networks, the format is not public, and there is no
-open compiler.
+### Backdrop blur evidence
+
+The [open Linux compiler](https://github.com/cyjin-yl/tb371fc-mainline/tree/c68cae74fd32f0a6f53437d1bb6a2f4ccadda5df/npu/compiler)
+now records successful runs of other networks on the tablet. Its `glass_gles.py` probe packs eight
+64×64 RGBA8 tiles with neighbouring border pixels, runs two depthwise layers and applies a tint while
+reading the tiled result. Mesa llvmpipe and the integer software backend matched an independent reference
+for every byte at all three boundaries. Running that graph on the physical accelerators remains unverified.
+
+The Linux probe uses blocking transfers. A macOS implementation needs an NPU service,
+shared buffer ownership and completion events with Metal. Before dispatching a real effect,
+check the pixel format, alpha and colour space, kernel and rounding against the intended output.
+Keep other effects on their existing path. Compare the entire transfer, compute and presentation time
+against the same scene on the GPU alone. The [display measurements](ROUTE_A_MACOS_METAL_BUNDLE.md)
+keep scan timing separate from the rate of visible changes.
 
 ### Planned
 
 1. Check the CPU path first. Apple's math libraries contain AMX and SVE/SME code ([Sosetta](SOSETTA.md)), which
    this CPU does not have. If that code runs, every ML framework breaks.
 2. Metal compute, then MPS, MPSGraph and Core ML on the GPU.
-3. A LiteRT delegate on Linux, once a compiled network exists.
+3. A LiteRT delegate on Linux using the open compiler.
 4. The same delegate on macOS, over a separate IOKit service with its own user client. It shares IOSurface
    memory and events with Metal, and it does not appear in the list of Metal devices.
 5. A `MLCustomLayer` wrapper for our own models.

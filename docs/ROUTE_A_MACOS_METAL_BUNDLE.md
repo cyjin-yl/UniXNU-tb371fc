@@ -354,6 +354,17 @@ The work loop begins at 60 Hz. Two consecutive frame-counter windows of 0.5 to 2
 
 During a continuous animation, compare consecutive `TB FB: window` lines. Divide the unsigned 32-bit counter difference by the elapsed seconds to check the interface rate. The swap count includes unchanged frames and late copies. The over-budget count compares time inside `present()` to the active timer interval (6.94 ms at 144 Hz). These counters cannot prove distinct displayed frames, compositor render time or tear-free output. Use actual presentation timestamps and an external scanout trace to verify the end-to-end result. The work loop still uses a timer, and a client that paces itself independently may continue to render at 60 Hz.
 
+Run `python3 scripts/route_a_display_timing.py serial.log` on a continuous capture from one boot.
+Keep the raw log private. The JSON includes the final timer setting, observed DPU rate and time
+inside `present()` for each window. A missing or reset counter can leave the rate unknown.
+For a matching external trace, add `--scanout scans.csv` with header `timestamp_ns,frame_id`,
+one sample per physical scan and a stable ID for each displayed image. Record a moving test
+pattern with a visible sequence number. A buffer address or a submitted swap ID cannot identify
+an image on screen. The tool reports repeated scans, changes per second, completed intervals
+between changes and the final hold separately. Missing scan samples or mismatched capture intervals
+invalidate the comparison. Without this trace the external result stays null.
+
+
 ## Touch and the keyboard cover
 
 `package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
