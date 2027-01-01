@@ -94,14 +94,6 @@ CHANGES = {"dev/ic/qwx.c": [("""
 	qwx_dp_rx_deliver_msdu(sc, msdu);
 	msdu->m = NULL;
 }
-""")],
-    # The card has put the frames in order and has thrown duplicates away; ath11k says so to mac80211 (RX_FLAG_DUP_VALIDATED).
-    "net80211/ieee80211_input.c": [("""
-			if (nrxseq != *orxseq) {
-""", """
-			if (nrxseq != *orxseq && (ifp->if_flags & IFF_DEBUG))
-				printf("%s: a-msdu part, sequence %u after %u, tid %u\\n", ifp->if_xname, nrxseq, *orxseq, tid);
-			if (nrxseq != *orxseq && !(rxi->rxi_flags & IEEE80211_RXI_AMPDU_DONE)) {
 """)]}
 # Of the recorded kernel command, what makes the code and not what finds headers.
 FLAGS = ["-nostdlibinc", "-fno-builtin", "-fno-common", "-ftrivial-auto-var-init=zero", "-momit-leaf-frame-pointer", "-fno-strict-aliasing",

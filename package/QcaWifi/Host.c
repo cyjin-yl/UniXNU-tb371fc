@@ -458,7 +458,9 @@ void tbw_receive(const uint8_t *frame, uint32_t size)
         return;
     }
     remember(frame, size, false);
-    if (mbuf_allocpacket(MBUF_DONTWAIT, size, NULL, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_DONTWAIT)) {
+    /* One piece: of two, mbuf_copyback would leave the first empty, and the IP header is looked for there. */
+    unsigned int pieces = 1;
+    if (mbuf_allocpacket(MBUF_DONTWAIT, size, &pieces, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_DONTWAIT)) {
         if (packet) {
             mbuf_freem(packet);
         }

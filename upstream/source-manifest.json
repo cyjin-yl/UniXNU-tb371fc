@@ -7296,8 +7296,8 @@
     },
     {
       "path": "scripts/route_a_native_wifi.py",
-      "sha256": "5a6377db07f89bf0972e9cf4e61ecedf5a1fa409f37d6e8130544ec0f8d6e43a",
-      "bytes": 7851,
+      "sha256": "0729638f91494fe0f6373ef283389ee3d126ff1a42f2b4232eaef847b6a45292",
+      "bytes": 7406,
       "component": "route-a-macos"
     },
     {
@@ -7338,8 +7338,8 @@
     },
     {
       "path": "package/Tb371fcInput/UsbNetwork.c",
-      "sha256": "967822506bd65e640e3aaabb05f5fc0c69de77d0bff172a0b4e81e9a20bced58",
-      "bytes": 6911,
+      "sha256": "1972622ade9ce178747275261bdcc677646f4481a148f4d36ecd0dc97e8eebfd",
+      "bytes": 7006,
       "component": "route-a-macos"
     },
     {
@@ -7656,8 +7656,8 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "a7fe084529261b7d6a39551044be5593750aa209c6a8cbc1695fbd905e08bea5",
-      "bytes": 24744,
+      "sha256": "88842fd25bf08ec13682c602d2e3870f9c78ca54197a78c29defbb096fecb549",
+      "bytes": 24887,
       "component": "route-a-macos"
     },
     {
