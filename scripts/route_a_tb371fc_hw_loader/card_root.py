@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Put a macOS root image on a FAT file system as one range of sectors.
+"""Put a macOS root image on the card's exFAT or FAT file system as one run of sectors.
 
-The kernel takes the root as first sector and length on the card. FAT files end
-at 4 GiB, so a larger image becomes several files NAME, NAME.2, NAME.3 ... that
-lie one behind the other. Needs root (FIBMAP). Linux only.
+The kernel takes the root as first sector and length on the card, so the file
+must have no gaps. Needs root (FIBMAP). Linux only. FAT files end at 4 GiB.
 """
 import argparse
 import fcntl
@@ -12,13 +11,7 @@ import os
 import struct
 import sys
 
-PIECE = (4 << 30) - (4 << 20)  # below FAT's limit and a multiple of every cluster
 FIBMAP, FIGETBSZ, BLKFLSBUF = 1, 2, 0x1261
-
-
-def sizes(total, piece=PIECE):
-    """Lengths of the files for an image of TOTAL bytes."""
-    return [min(piece, total - at) for at in range(0, total, piece)]
 
 
 def run(path):
@@ -35,71 +28,53 @@ def run(path):
     return first * block, size
 
 
-def joined(runs):
-    """True when every run exists and starts where the one before it ends."""
-    return all(runs) and all(a[0] + a[1] == b[0] for a, b in zip(runs, runs[1:]))
-
-
-def allocate(names, lengths):
-    """Make the files in one piece; what was tried in vain is removed at the end."""
+def allocate(name, length, run=run):
+    """Make the file without gaps; what was tried in vain is removed at the end."""
     vain = []
     try:
         while True:
-            for name, length in zip(names, lengths):
-                with open(name, "xb") as f:
-                    os.posix_fallocate(f.fileno(), 0, length)
+            with open(name, "xb") as f:
+                os.posix_fallocate(f.fileno(), 0, length)
             os.sync()
-            runs = [run(n) for n in names]
-            if joined(runs):
-                return runs
+            found = run(name)
+            if found:
+                return found
             # Keep the place taken, so that the next try starts behind it.
-            for name in names:
-                vain.append(f"{name}.{len(vain)}.vain")
-                os.rename(name, vain[-1])
+            vain.append(f"{name}.{len(vain)}.vain")
+            os.rename(name, vain[-1])
     except OSError as error:
-        for name in names:
-            if os.path.exists(name):
-                os.unlink(name)
-        raise SystemExit(f"no free range of {sum(lengths)} bytes: {error}")
-    finally:
-        for name in vain:
+        if os.path.exists(name):
             os.unlink(name)
+        raise SystemExit(f"no free run of {length} bytes: {error}")
+    finally:
+        for old in vain:
+            os.unlink(old)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("image", help="the root image")
-    p.add_argument("target", help="first file on the card, for example disks/macos-desktop.img")
-    p.add_argument("--replace", action="store_true", help="remove the files of an older root first")
+    p.add_argument("target", help="file on the card, for example disks/macos-desktop.img")
+    p.add_argument("--replace", action="store_true", help="remove an older root of that name first")
     a = p.parse_args()
     total = os.path.getsize(a.image)
     if not total or total % 4096:
         sys.exit("the image is empty or not a multiple of 4096 bytes")
-    lengths = sizes(total)
-    names = [a.target] + [f"{a.target}.{i}" for i in range(2, len(lengths) + 1)]
-    old = [a.target] + [f"{a.target}.{i}" for i in range(2, 10)]
-    old = [n for n in old if os.path.exists(n)]
-    if old and not a.replace:
-        sys.exit("already there: " + " ".join(old))
-    for n in old:
-        os.unlink(n)
-    os.sync()
-    runs = allocate(names, lengths)
+    if os.path.exists(a.target):
+        if not a.replace:
+            sys.exit(f"already there: {a.target}")
+        os.unlink(a.target)
+        os.sync()
+    first, _ = allocate(a.target, total)
     digest = hashlib.sha256()
-    with open(a.image, "rb") as source:
-        for name, length in zip(names, lengths):
-            with open(name, "r+b") as f:
-                while length:
-                    data = source.read(min(length, 4 << 20))
-                    if not data:
-                        sys.exit("the image became shorter")
-                    f.write(data)
-                    digest.update(data)
-                    length -= len(data)
-                f.flush()
-                os.fsync(f.fileno())
+    with open(a.image, "rb") as source, open(a.target, "r+b") as f:
+        while data := source.read(4 << 20):
+            f.write(data)
+            digest.update(data)
+        f.flush()
+        os.fsync(f.fileno())
     # What counts is the range on the device, as the kernel will read it.
-    dev = os.stat(names[0]).st_dev
+    dev = os.stat(a.target).st_dev
     base = f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}"
     start = int(open(base + "/start").read()) if os.path.exists(base + "/start") else 0
     check = hashlib.sha256()
@@ -108,7 +83,7 @@ def main():
               "/dev/" + os.path.basename(os.path.realpath(base)), "rb") as disk:
         os.sync()
         fcntl.ioctl(disk, BLKFLSBUF)
-        disk.seek(runs[0][0])
+        disk.seek(first)
         left = total
         while left:
             data = disk.read(min(left, 4 << 20))
@@ -118,7 +93,7 @@ def main():
             left -= len(data)
     if check.digest() != digest.digest():
         sys.exit("the sectors on the card do not hold the image")
-    print(f"lba={start + runs[0][0] // 512} sectors={total // 512} files={len(names)} "
+    print(f"lba={start + first // 512} sectors={total // 512} "
           f"sha256={digest.hexdigest()}")
 
 

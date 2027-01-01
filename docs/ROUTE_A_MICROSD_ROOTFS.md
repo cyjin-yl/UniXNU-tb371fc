@@ -127,6 +127,9 @@ boots Fedora. No partition is changed, and XNU only reads.
 
 - `--sd-part-guid` names the exFAT partition, and `--sd-lba-range START:COUNT` (boot argument `sd-root-lba=`) the file,
   in 512-byte sectors of the whole card.
+- `sudo python3 scripts/route_a_tb371fc_hw_loader/card_root.py ROOT.img /mnt/sd/.../macos-desktop.img [--replace]` puts
+  the image there without gaps, reads the sectors back, and prints `lba=`, `sectors=` and the hash. An exFAT file may be
+  larger than 4 GiB, a FAT one not.
 - The kernel checks both GPT copies, that the partition is a basic-data one, and that the whole range is inside it.
   It does not read exFAT. The owner manifest signs every 4 KiB block, so a file that was moved, changed or
   defragmented fails authentication instead of being used.
