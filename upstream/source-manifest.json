@@ -3138,8 +3138,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 72109,
-      "sha256": "a20e09c2cb33b3610a4b75e1b28bfb0ae9be494034d3ff45e0d19f771dde416e",
+      "bytes": 72093,
+      "sha256": "b38d382d5856ab13b81d9586e75d1ca30275aba5ca74fc3acfa9ca38491928ce",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
