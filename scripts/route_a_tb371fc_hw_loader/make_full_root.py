@@ -36,6 +36,12 @@ TEMPLATE = small.DATA_TEMPLATE
 # Kernel code is part of the kernel collection, and DriverKit has a shared cache of its own, which this root does not have.
 NOT_CONVERTED = ("/System/Library/Extensions/", "/System/Library/DriverExtensions/", "/System/DriverKit/", "/System/Library/Kernels/")
 CPU_ARM64 = 0x100000c
+# launchd starts these once at each start, and restarts the machine when one of them fails (sysstatuscheck: when it succeeds). They are for
+# parts that this tablet or its kernel does not have: the Secure Enclave's data protection, exclaves, the EndpointSecurity extension, and the
+# eraser of a Mac that is to be wiped. launchd goes on when the program is not there.
+BOOT_TASKS_LEFT_OUT = ("/usr/libexec/init_data_protection", "/usr/libexec/init_exclavekit", "/usr/libexec/endpointsecurityd",
+                       "/usr/libexec/mobile_obliterator", "/usr/libexec/darwinos-boot-task", "/usr/libexec/sysstatuscheck",
+                       "/usr/libexec/mantashutdownhelper")
 # Where a Mac mounts the second system image of the restore image (WebKit and what goes with it); /System/Cryptexes/OS leads here.
 CRYPTEX = "/System/Volumes/Preboot/Cryptexes/OS"
 
@@ -243,7 +249,10 @@ def image(args):
         run("mkdir", "-p", CRYPTEX)
         run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
         print("cryptex written", flush=True)
-    replaced = {*system, *plain, *scripts}
+    missing = [name for name in BOOT_TASKS_LEFT_OUT if (args.tree / name[1:]).exists()]
+    for name in missing:
+        run("rm", name)
+    replaced = {*system, *plain, *scripts, *missing}
     records = [record for record in records if record["path"] not in replaced]
     archive = args.work / "root.tar"
     with tarfile.open(archive, "w", format=tarfile.PAX_FORMAT) as tar:
@@ -278,7 +287,7 @@ def image(args):
     (args.output / "TrustCache.bin").write_bytes(cache)
     report = {"schema": "route-a-tb371fc-full-root-v1", "apple_files": True, "private": True, "programs": len(records),
               "converted": sum(record["converted"] for record in records), "own_jobs": sorted(ours), "own_files": sorted(system),
-              "own_data": sorted(own_data), "removed_jobs": args.without_job, "trust_cache_entries": len(hashes),
+              "own_data": sorted(own_data), "removed_jobs": args.without_job, "removed_programs": missing, "trust_cache_entries": len(hashes),
               "shared_cache_images": len(shared["images"]), "bytes": raw.stat().st_size, "guest_executed": False}
     (args.output / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=1))
