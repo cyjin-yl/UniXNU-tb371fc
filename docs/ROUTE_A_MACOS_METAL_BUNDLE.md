@@ -513,7 +513,21 @@ Look at the `t` value first when the screen stands still, before looking for a l
 
 **Brightness comes with the frame.** The slider moved, and the log went as far as `Display 1 swap brightness: 321.097`, but `Backlight.cpp` heard nothing. This macOS (`CBDisplayModuleSKL`) gives the brightness to WindowServer, which puts it into the swap: in `IOMFBSwapRec` a byte at 0x3b4 says that it is set, and a double at 0x3be holds the nits. On Apple silicon the display coprocessor takes it from there. `IOMobileFramebufferLegacy::swap_submit` does not read these fields, so `MobileFramebuffer.cpp` does and hands the value to the backlight driver, which writes the chips on a thread of its own. Seen in QEMU with the kernel built from this source: after login the level goes from the 400 nits of the start to macOS's own 150, and dragging the slider ends at 318.7 (`ioreg -r -c Tb371fcBacklight`). Not tried on the tablet; the nits are nominal there.
 
-**A root larger than 4 GiB.** The words of Pinyin (`/System/Library/LinguisticData`, zh-Hans, 120 MB) and Apple Color Emoji (192 MB) did not fit any more: a file on a FAT file system ends at 4 GiB. The kernel only gets a range of sectors, so on the card the root can be two files that lie one behind the other. In QEMU, where the root has no file system around it, a root of 4608 MiB starts and reaches the desktop; laying out two such files on the card is still to be done.
+**A root larger than 4 GiB.** The words of Pinyin (`/System/Library/LinguisticData`, zh-Hans, 120 MB) and Apple Color Emoji (192 MB) made the root grow to 4608 MiB, and the Chinese fonts to 5120 MiB. In QEMU a root of 5120 MiB starts and reaches the desktop. On the card it stays one file: the partition is exFAT, which has no limit at 4 GiB (an earlier text here said FAT). `scripts/route_a_tb371fc_hw_loader/card_root.py` lays it there without gaps.
+
+**Pinyin in TextEdit (QEMU, 2027-01-01).** What was missing, in the order in which it showed:
+
+| Missing | What one sees |
+|---|---|
+| `Assets.car` of `KeyboardLayouts.framework` (and of about 70 other frameworks of the shared cache) | `TextInputMenuAgent` ends with `NSImageCacheException … Cannot lock focus on image Size={0,0}`, again and again; no input menu in the menu bar |
+| RG16UI surfaces with UBWC in the QEMU model of the GPU, as 2D copies and as color targets | The desktop stands still from the first candidate window on: every frame ends in a CP fault (`0x8c17 = 0x1346`, then `0x8822 = 0x346`). Solved in the model; nothing had to change in the driver |
+| `PingFangUI.ttc`, Heiti, Hiragino Sans GB | The candidates are there, each an empty box |
+| `TextInputSwitcher.app` and its job | Control-Space does nothing |
+| `com.apple.fontd.sb` beside `fontd` (`ATS.framework/Resources`), once the font registry is a job | `fontd` ends with 255 (`SERIOUS PROBLEM - Sandbox FAILED`) and is started again without end. Who asks it for a font waits: no menu bar, no icons, no windows. Without the job the programs do without it |
+
+With all of these, typing "nihao" shows 你好, 你好吗, 你号 … under the text, the space bar puts 你好 into the document (in PingFang), and Control-Space changes between ABC and Pinyin.
+
+The input sources of the account are in `com.apple.HIToolbox.plist` of its Preferences: ABC and `com.apple.inputmethod.SCIM.ITABC`. At the first use TextEdit waits for the input method to start; in QEMU this takes longer than its limit of about ten seconds, and the letters of this window then go in as they are. A new window works. In tests a key goes down and up in one command, `sysctl -w kern.tb_input='k 0 17' kern.tb_input='k 0 0'`, one command per line of the console; as two commands the key repeats, and a long line is cut.
 
 A program of one's own runs in the guest without a new root: build it with the SDK and `ld64.lld -adhoc_codesign`, and fetch it with `cat < /dev/tcp/10.0.2.2/PORT > /tmp/x`. Asking IconServices from such a program found the fixed path in a few minutes.
 
