@@ -73,14 +73,16 @@ Second start the same evening (image v37):
 | Keyboard cover | The user types in TextEdit. Its Windows key and Esc are the consumer controls 0x390 and AC Back; Linux needs a hwdb entry for them |
 | Bluetooth | The chip stops answering after its setup |
 | Interrupt limit | XNU's built-in 625 us came back after the start and ended the first desktop after ten minutes. The device tree now gives `interrupt-masked-b` too |
-| Restart | `launchctl reboot halt`: 30 s, then "Halt/Restart Timed Out", and the tablet stood still until the power key was held. `PE_halt_restart` was empty; it is now PSCI SYSTEM_RESET / SYSTEM_OFF. Not seen on the tablet yet |
+| Restart | `launchctl reboot halt`: 30 s, then "Halt/Restart Timed Out", and the tablet stood still until the power key was held. `PE_halt_restart` was empty; it is now PSCI SYSTEM_RESET / SYSTEM_OFF. In QEMU `launchctl reboot` ends cleanly in about 20 s; not seen on the tablet yet. `launchctl reboot halt` now switches the tablet off, so use `launchctl reboot` |
 
 ## Touch and touchpad
 
-Built and tested on the host; neither seen on the tablet yet.
+Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the tablet.
 
-- **Touch.** macOS 27 has direct touch in WindowServer: `WSModernSidecarEventProcessor` takes the events of a HID service with usage page 0x0d, usage 4 (or 1) and passes them to BackBoard's direct touch processor. "TB371FC multi-touch screen" is such a service with ten fingers. `tb371fc-touch-direct=1`, or `sysctl kern.tb_input="d 1"` while running, uses it; otherwise the fingers stay the pointer.
-- **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces.
+![A finger held on the desktop opens the menu, with the wide spacing for fingers](images/tb371fc-macos-direct-touch-qemu-2027-01-01.png)
+
+- **Touch.** macOS 27 has direct touch in WindowServer: `WSModernSidecarEventProcessor` takes the events of a HID service with usage page 0x0d, usage 4 (or 1) and passes them to BackBoard's direct touch processor. "TB371FC multi-touch screen" is such a service with ten fingers. `tb371fc-touch-direct=1`, or `sysctl kern.tb_input="d 1"` while running, uses it; otherwise the fingers stay the pointer. The service must name its display (`displayUUID`; a built-in display has the fixed `37D8832A-2D66-02CA-B9F7-8F30A301B230`), or the log says "No display UUID for sender" and nothing is hit. In QEMU taps press the right keys of Calculator, a tap on the wallpaper shows the desktop, and a held finger opens the context menu.
+- **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces. In QEMU, `kern.tb_input="p ..."` moves the pointer; the other gestures have run in the host test only.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
 
 ## Memory shared with other processors
