@@ -9,7 +9,8 @@ Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HA
 
 **Apple's Setup Assistant appears on the tablet (2027-01-01, kernel `v77`, root `out5`).** The owner saw its first page, the Language Chooser. Before it:
 root and Data mount, the services start, Wi-Fi joins without help, `WindowServer` draws with NativeMetal (263 frames in two minutes). `fskitd` runs, now
-that LiveFS is in the collection. The pages after the first have not been tried yet.
+that LiveFS is in the collection. The owner chose a language by touch; it is stored (`AppleLanguages` = `zh-Hans`). **Then the chooser comes back:**
+`SetupAssistantSpringboard` ends after one second with "Failed to create SetupUserSession", and `loginwindow` begins again. The cause is not known yet.
 
 The Language Chooser's animation is slow: "Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface", and `nextDrawable` returns nil. Its threads
 wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is enough has not been tried.

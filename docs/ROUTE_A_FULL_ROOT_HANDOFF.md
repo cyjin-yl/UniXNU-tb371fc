@@ -5,7 +5,7 @@
 ## 现在到哪了
 
 - **真机上看到的**（根卷 `out5`、内核 `v77`）：**Apple 设置助理的第一页"语言选择"出来了**（用户亲眼确认）。Wi-Fi 自动连上，`WindowServer` 正常画图。
-  后面的页面还没有试过。动画慢：大纹理分配失败，线程在等显存（`tb371fc-gpu-pool=256`）。
+  选择语言有效（`zh-Hans` 已保存），**但之后又回到语言页**：`SetupAssistantSpringboard` 报 `Failed to create SetupUserSession` 后退出，`loginwindow` 重来。原因未查清，这是当前第一要务。动画慢：大纹理分配失败，线程在等显存（`tb371fc-gpu-pool=256`）。
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
 
