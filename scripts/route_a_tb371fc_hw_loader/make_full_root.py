@@ -35,7 +35,9 @@ from route_a_macos_resign_4k import build_trustcache_v1, bundle_trustcaches, res
 TEMPLATE = small.DATA_TEMPLATE
 # Kernel code is part of the kernel collection, and DriverKit has a shared cache of its own, which this root does not have.
 NOT_CONVERTED = ("/System/Library/Extensions/", "/System/Library/DriverExtensions/", "/System/DriverKit/", "/System/Library/Kernels/")
-CPU_ARM64, CPU_X86_64 = 0x100000c, 0x1000007
+CPU_ARM64 = 0x100000c
+# Where a Mac mounts the second system image of the restore image (WebKit and what goes with it); /System/Cryptexes/OS leads here.
+CRYPTEX = "/System/Volumes/Preboot/Cryptexes/OS"
 
 
 def architectures(path):
@@ -65,12 +67,12 @@ def programs(tree):
 
 def convert(job):
     """One program to work/code. What Sosetta does not take and has no pointer authentication gets a signature only."""
-    name, tree, work, sosetta, kernel = job
+    name, file, work, sosetta, kernel = job
     target = work / "code" / name[1:]
     note = target.with_name(target.name + ".route-a.json")
     if note.exists():
         return json.loads(note.read_text())
-    data = (tree / name[1:]).read_bytes()
+    data = file.read_bytes()
     thin = small.thin(data)
     plain = struct.unpack_from("<I", thin, 8)[0] & 0xff != 2
     record = {"path": name, "original_sha256": small.sha(data)}
@@ -97,9 +99,10 @@ def convert(job):
 
 
 def code(args):
-    found = list(programs(args.tree))
-    print(f"{len(found)} programs", flush=True)
-    jobs = [(name, args.tree, args.work, args.sosetta, args.pacga_kernel) for name in found]
+    jobs = [(name, args.tree / name[1:], args.work, args.sosetta, args.pacga_kernel) for name in programs(args.tree)]
+    if args.cryptex:
+        jobs += [(CRYPTEX + name, args.cryptex / name[1:], args.work, args.sosetta, args.pacga_kernel) for name in programs(args.cryptex)]
+    print(f"{len(jobs)} programs", flush=True)
     records = []
     with Pool(args.jobs) as pool:
         for record in pool.imap_unordered(convert, jobs, chunksize=4):
@@ -236,6 +239,12 @@ def image(args):
     run("volume", "role", "none")       # a system volume has a seal and a snapshot to start from; this one has the owner's signature
     run("grow", str(args.mib << 20))
     print("unsealed", flush=True)
+    if args.cryptex:
+        run("mkdir", "-p", CRYPTEX)
+        run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
+        print("cryptex written", flush=True)
+    replaced = {*system, *plain, *scripts}
+    records = [record for record in records if record["path"] not in replaced]
     archive = args.work / "root.tar"
     with tarfile.open(archive, "w", format=tarfile.PAX_FORMAT) as tar:
         def add(name, content, mode):
@@ -280,6 +289,7 @@ def main():
     parser.add_argument("step", choices=("code", "data", "image"))
     path = lambda text: Path(text).resolve()
     parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked by apfs-tool extractall")
+    parser.add_argument("--cryptex", type=path, help="the OS cryptex, unpacked, without its System/Library/dyld")
     parser.add_argument("--image", type=path, help="the system volume as an APFS image")
     parser.add_argument("--apfs-tool", type=path)
     parser.add_argument("--sosetta", type=path)
