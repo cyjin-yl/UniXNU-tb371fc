@@ -37,8 +37,10 @@ static int header(uint8_t *p, uint64_t n, int backup)
     memset(p + 16, 0, 4);
     return !memcmp(p, "EFI PART", 8) && le32(p + 8) == 0x10000 && le32(p + 12) == 92 &&
         !le32(p + 20) && le64(p + 24) == (backup ? n - 1 : 1) &&
-        le64(p + 32) == (backup ? 1 : n - 1) && le64(p + 40) == 34 &&
-        le64(p + 48) == n - 34 && (le64(p + 56) || le64(p + 64)) &&
+        le64(p + 32) == (backup ? 1 : n - 1) &&
+        /* 34 is the least. Partitioning tools often write 2048 (sfdisk). */
+        le64(p + 40) >= 34 && le64(p + 40) <= ALIGN_LBA &&
+        le64(p + 48) >= le64(p + 40) && le64(p + 48) <= n - 34 && (le64(p + 56) || le64(p + 64)) &&
         le64(p + 72) == (backup ? n - 33 : 2) && le32(p + 80) == 128 &&
         le32(p + 84) == 128 && route_a_ufs_crc32(p, 92) == crc;
 }
@@ -68,7 +70,7 @@ int sdcc2_slice_open(route_a_ufs_raw_read_fn read, void *ctx, uint64_t n,
     if (a[510] != 0x55 || a[511] != 0xaa || a[450] != 0xee || le32(a + 454) != 1 ||
         le32(a + 458) != n - 1 || memcmp(a + 462, zero, 48)) return EINVAL;
     if (read(ctx, SECTOR, a, SECTOR) || read(ctx, (n - 1) * SECTOR, b, SECTOR)) return EIO;
-    if (!header(a, n, 0) || !header(b, n, 1) || memcmp(a + 56, b + 56, 16) ||
+    if (!header(a, n, 0) || !header(b, n, 1) || memcmp(a + 40, b + 40, 32) ||
         le32(a + 88) != le32(b + 88)) return EINVAL;
     const uint32_t expected = le32(a + 88);
     uint32_t crc = 0;

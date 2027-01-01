@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 import uuid
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -175,6 +176,15 @@ class MicroSD(unittest.TestCase):
         end = parts[1]["start"]
         self.read("valid", card, f"{first}:{count}")
         self.read("reject", card)
+        # sfdisk writes 2048 as the first usable sector; the card of 2027-01-02 was refused for it. Both copies must say the same.
+        with self.image.open("r+b", buffering=0) as disk:
+            for place, result in ((1, "reject"), (SIZE // 512 - 1, "valid")):
+                header = bytearray(os.pread(disk.fileno(), 92, place * 512))
+                header[40:48] = (2048).to_bytes(8, "little")
+                header[16:20] = bytes(4)
+                header[16:20] = zlib.crc32(header).to_bytes(4, "little")
+                os.pwrite(disk.fileno(), header, place * 512)
+                self.read(result, card, f"{first}:{count}")
         for guid, lba in ((fedora, f"{end}:8192"), (card, f"{end}:8192"), (card, f"{end - 8}:16"),
                           (card, "2040:16"), (card, f"{first + 1}:8192"), (card, f"{first}:8191"),
                           (card, f"{first}:{SIZE}"), (str(uuid.uuid4()), f"{first}:{count}")):
