@@ -32,8 +32,8 @@ extern "C" __attribute__((weak)) void tb371fc_backlight_nits(uint32_t) {}     //
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
 extern "C" __attribute__((weak)) uint64_t native_gpu_work_count() {return 0;}   // GpuProbe.cpp has the real one
 // NativeAdrenoPublish.cpp has the real one
-extern "C" __attribute__((weak)) IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *, IOMemoryDescriptor *, uint64_t, bool,
-    const NativeAdrenoScanoutBlit *) {return kIOReturnUnsupported;}
+extern "C" __attribute__((weak)) IOReturn native_gpu_scanout_batch(IOMemoryDescriptor *, IOMemoryDescriptor *, uint64_t, bool,
+    const NativeAdrenoScanoutBlit *, unsigned) {return kIOReturnUnsupported;}
 
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
@@ -188,14 +188,24 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
 
     // Layer 0 by the GPU's 2D engine. The processor's read of a GPU surface is not cached: a 43 MB half float frame took it a second.
     IOReturn engineCopy(IOMemoryDescriptor *memory, uint64_t size, uint64_t offset, uint32_t stride, uint32_t surfaceWidth,
-                    uint32_t surfaceHeight, uint32_t format, const Tb371fcRect &source, const Tb371fcRect &target, bool written) {
+                    uint32_t surfaceHeight, uint32_t format, const Tb371fcRect &source, const Tb371fcRect &target, bool written,
+                    const Tb371fcRect *hole = nullptr) {
         const bool half = format == 0x52476841 /* RGhA */;
         if (!memory || !panelMemory || (!half && format != 0x42475241 /* BGRA */) || source.width != target.width ||
-            source.height != target.height || target.x > width || target.width > width - target.x || target.y > height ||
+            source.height != target.height || source.x > surfaceWidth || source.width > surfaceWidth - source.x ||
+            source.y > surfaceHeight || source.height > surfaceHeight - source.y ||
+            target.x > width || target.width > width - target.x || target.y > height ||
             target.height > height - target.y || size < offset || uint64_t(stride) * surfaceHeight > size - offset) return kIOReturnUnsupported;
-        const NativeAdrenoScanoutBlit blit = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight, source.x, source.y,
-            target.x, target.y, source.width, source.height, half};
-        return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit);
+        Tb371fcRect parts[NativeAdrenoScanoutMaxBlits] = {target};
+        const unsigned count = hole ? tb371fc_rect_around(&target, hole, parts) : 1;
+        if (!count) return kIOReturnSuccess; // the pointer patch covers the complete layer
+        NativeAdrenoScanoutBlit blits[NativeAdrenoScanoutMaxBlits];
+        for (unsigned i = 0; i < count; ++i) {
+            const auto &p = parts[i];
+            blits[i] = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight,
+                source.x + (p.x - target.x), source.y + (p.y - target.y), p.x, p.y, p.width, p.height, half};
+        }
+        return native_gpu_scanout_batch(panelMemory, memory, offset, written, blits, count);
     }
 
     bool describe(unsigned layer, IOMemoryMap *&map, Tb371fcLayer &out) {
@@ -227,17 +237,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         if (!still) {
             auto *surface = frame.layer[0].surface;
             const auto &source = frame.layer[0].source, &target = frame.layer[0].target;
-            if (source.width != target.width || source.height != target.height) return kIOReturnUnsupported;
-            Tb371fcRect parts[4];
-            const unsigned number = tb371fc_rect_around(&target, &now, parts);
-            bool written = surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed;
-            for (unsigned i = 0; i < number; ++i) {
-                const Tb371fcRect from = {source.x + (parts[i].x - target.x), source.y + (parts[i].y - target.y), parts[i].width, parts[i].height};
-                const IOReturn engine = engineCopy(surface_memory(surface), surface_size(surface), surface_offset(surface), surface_stride(surface),
-                    surface_width(surface), surface_height(surface), surface_format(surface), from, parts[i], written);
-                if (engine != kIOReturnSuccess) return engine;
-                written = false;
-            }
+            const bool written = surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed;
+            const IOReturn engine = engineCopy(surface_memory(surface), surface_size(surface), surface_offset(surface), surface_stride(surface),
+                surface_width(surface), surface_height(surface), surface_format(surface), source, target, written, &now);
+            if (engine != kIOReturnSuccess) return engine;
             ++engineCopies;
         }
         IOMemoryMap *maps[kLayers] = {};

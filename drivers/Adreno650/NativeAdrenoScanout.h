@@ -14,7 +14,7 @@ typedef struct {
     uint32_t source_x,source_y,target_x,target_y,width,height;
     uint32_t half_float;                     /* 1: RGBA16F, clamped to 0..1; 0: BGRA8888 */
 } NativeAdrenoScanoutBlit;
-enum {NativeAdrenoScanoutWords=64};
+enum {NativeAdrenoScanoutWords=64, NativeAdrenoScanoutMaxBlits=4}; /* above, left, right and below the pointer */
 
 static inline size_t NativeAdrenoScanoutPacket(uint32_t *words,size_t at,int registers,uint32_t id,const uint32_t *payload,uint32_t count)
 {
