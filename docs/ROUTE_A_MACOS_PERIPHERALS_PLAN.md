@@ -23,7 +23,8 @@ State: 2027-01-01.
 | Video decoding | `iris` | Missing | VideoToolbox has no public driver interface: software decoding until then |
 | Cameras, autofocus | `camss`, `0010`–`0012` | Missing | CCI, CSIPHY, CSID, VFE, and an image pipeline; CMIO needs a plug-in |
 | Fingerprint | `0063` and libfprint driver | Missing | Matching runs in the vendor's secure program and in our own library; macOS's own Touch ID needs Apple's Secure Enclave, so this can only become an authorization plug-in |
-| USB host, DisplayPort | `dwc3`, `0005` PS5169 | Missing | xHCI on the second port role; no display or hub to test with here |
+| USB host | `dwc3` | Written: `package/Tb371fcUsbHost` gives macOS's own xHCI driver the controllers as PCI functions. QEMU (2027-01-01): hub, keyboard, mouse and a stick attach; ⌘N and a letter from the USB keyboard reach TextEdit; the stick appears as `/dev/disk4`, nothing mounted it | The USB-C port: role from the PM8150B, 5 V to the device, and the console that uses the same port; FAT and exFAT |
+| DisplayPort | `0005` PS5169 | Missing | No display to test with here |
 | NPU | `npu/` | Missing | After the desktop; Core ML has no public backend interface |
 
 Parts that share a base: ADSP, SLPI and CDSP all need the same three things (loading a signed image through PAS, shared memory with GLINK, and QRTR or APR on top). The first two are in `package/QcomDsp`.
@@ -38,10 +39,21 @@ Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared inte
 | Keyboard cover (pin 110, low) | every 4 ms | interrupt | QEMU: attached; no key pressed yet |
 | Touch, pen (`Tb371fcTouchBoard.h`'s pin, rising) | every 2 ms | interrupt | Compiled: the QEMU model has no touch firmware |
 | DSP messages (`GIC_SPI 229`, IPCC) | every 1 to 5 ms | interrupt, and a look every 100 ms | Compiled; QEMU has no DSP |
-| Bluetooth (`GIC_SPI 607`, receiver of the serial engine) | every 1 to 5 ms | interrupt, and a look every 100 ms | QEMU: attached, but none came: the engine's `GENI_IRQ_EN` was off. Corrected, not run yet |
+| Bluetooth (`GIC_SPI 607`, receiver of the serial engine) | every 1 to 5 ms | interrupt, and a look every 100 ms | QEMU (2027-01-01): 68 in 28 minutes with `bluetoothd` running; before `GENI_IRQ_EN` was set none came |
 | Wi-Fi (`GIC_SPI 141`, the root complex's MSI receiver) | every 1 ms | interrupt, else until the next timer | QEMU: 42 up to the firmware's start, where the model ends |
 | GPU (`GIC_SPI 300`) | interrupt through a hook of its own | the same through this layer | QEMU: "IRQ attach 0", 75 up to the desktop |
 | Buttons (`GIC_SPI 481`, PM8150 arbiter through PDC pin 1) | every 10 ms | both edges; then samples of 10 ms until the keys are at rest | QEMU (2026-12-31): volume up and down pressed through the model's `qom-set /machine/spmi/io volume-up-key true`, four events for two presses |
 | Sound and microphone periods (1 ms while they run) | | not converted | |
 
 The run of 2026-12-31 in QEMU with these drivers reached Finder's menu bar after about 700 s and the Dock after about 800 s of guest time, on 1024x768 of the panel. No watchdog bite. The Dock shows question marks for the apps that the root does not contain. Later the same day the whole desktop was there: wallpaper, menu bar with battery, network, control centre and clock, Dock, disk icon. With QEMU's faster TLB flushes (qemu-tb371fc #339) the Dock came after 288 s, the menu bar after 363 s and the wallpaper after 533 s. After the texel, point and derivative fixes in the GPU model (#340) and a pause in `WFE`, the whole desktop is there after 383 s and stays complete, and Calculator opens its window with all keys, the glass sidebar and the blur below the Dock. The counts can be read from `slots` in `SharedInterrupts.cpp` with a debugger. The tablet has not run it yet.
+
+## USB host
+
+Boot-arg `tb371fc-usb-host`: 1 is the USB-C port, 2 the second controller, which is not connected on the tablet and serves the test in QEMU. With `dwc3-console=1` the USB-C port stays the computer's console, and the 1 is ignored.
+
+`UsbPort.c` starts clocks, high-speed PHY and host role with the values of Linux 7.3 (USB 2 speeds only). `HostBridge.cpp` derives a PCI bus from the user's IOPCIFamily, with one function whose memory window is the controller's; everything above is Apple's. What Apple's side needed:
+
+- **Roots of the collection.** Only kexts that are roots keep their IOKit personalities. Without IOUSBHostFamily as one, the controller waits for `AppleUSBHostResources` for ever. The list is `KEXTS` in `scripts/route_a_native_usb.py`.
+- **Three interrupters.** The driver refuses fewer. Only the first one's line is known to reach the GIC, so the others are looked at every millisecond while something is plugged in.
+- **A power tree.** XNU's own `IOPlatformExpert::PMRegisterDevice` hangs every device below the root domain, so a port could not keep its controller on: it was switched off 100 ms after the start. It now looks for the nearest provider that takes part (`patches/route-a-first-light-phase2a-12377.patch`), which changes the tree for all drivers.
+- **Three corrections in QEMU** (qemu-tb371fc #347): the hub flag in the slot context, no false port errors from the hub, more than one interrupter.
