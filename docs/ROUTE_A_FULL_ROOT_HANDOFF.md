@@ -13,7 +13,7 @@
 
 1. **设置助理回到语言页的原因已查清**：`mbsystemadministration` 要把临时用户目录放进内存磁盘映像，`diskimagescontroller` 报
    "Cannot find IO object of class AppleDiskImagesController"（153），内核集合缺 `com.apple.driver.AppleDiskImages2`。`v78` 加上它，并一次补齐纯软件模块
-   （`smbfs`、`cd9660`、`udf`、`webdav`、`SCSITaskUserClient`、`IOUserEthernet`、`Compression`、`AppleEncryptedArchive`；`nfs` 因缺六个 `_MALLOC` 类内核入口的映射被拒绝，未加）。正在构建。
+   （`smbfs`、`cd9660`、`udf`、`webdav`、`SCSITaskUserClient`、`IOUserEthernet`、`Compression`、`AppleEncryptedArchive`；`nfs` 因缺六个 `_MALLOC` 类内核入口的映射被拒绝，未加）。**`v78` 已构建**，配根卷 `out6`（`s6.sh`、`k6.sh`，差异 `delta6/`），等上卡：`bash dkwait.sh xnu-macos-v78 <full-root>/delta6`。
    **显存**：全屏 RGBA16F 纹理分配失败，推测是 256 MiB 的程序窗口满了（未证实）；`v78` 前 8 个高位窗口改为 512 MiB，并有 `sysctl kern.tb_gpu_clients` 可直接看。
    **正确做法（用户要求自适应）**：像 Linux 一样每个程序一张 GPU 页表（`CP_SMMU_TABLE_UPDATE`），各有 16 GiB 地址，就不需要固定窗口。未做。
    **换内核的步骤**：`kern/k1.json` 改名存档（不然拒绝覆盖）；`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-vNN`；
@@ -32,8 +32,9 @@
      `make_full_root.py`（它的 `NOT_CONVERTED` 和 `cryptex_links()` 现在还跳过 DriverKit）。
 3. 设置助理出来后截图（只在用户建账户之前）；之后当作用户自己的会话，不再截图。
 4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`apsd`、`init_featureflags`。`mobileactivationd`、`cryptexd` 是**我们的内核**有意拒绝的（启动参数 `deny-exec` 的默认值，它们要安全芯片和 cryptex 卷），
-   本该由 `exec-stand-in` 的替身接管并立刻断开连接，新根卷漏放了替身，客户端会一直等。替身源码在 `scripts/route_a_absent_service/unixnu_absentd.c`（已编译，未运行），
-   默认路径 `/private/var/ngpu/bin/unixnu-absentd`；以后应由 `make_full_root.py` 放进根卷并用启动参数指过去，可能影响设置助理；不伪造激活。`apsd` 仍因 `ProductType` 为空退出，换型号名没有解决。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
+   本该由 `exec-stand-in` 的替身接管并立刻断开连接，新根卷漏放了替身，客户端会一直等。替身源码在 `scripts/route_a_absent_service/unixnu_absentd.c`。
+   放在数据分区不行：launchd 的系统服务必须在信任清单里，否则被 `Launch Constraint Violation (enforcing)` 杀掉（真机试过）。所以 `out6` 把它放在 `/usr/libexec/unixnu-absentd`
+   并写进信任清单，内核参数 `exec-stand-in=/usr/libexec/unixnu-absentd`（还没有启动过）。自己的文件树里也已有它，`make_full_root.py` 以后会自动带上，可能影响设置助理；不伪造激活。`apsd` 仍因 `ProductType` 为空退出，换型号名没有解决。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
    仍然如此，原因未查。无代码 kext `autofs` 的签名被拒绝。41 个程序 Sosetta 不转换。Safari（App cryptex）未装。
 5. 外设与性能：[ROUTE_A_MACOS_PERIPHERALS_PLAN.md](ROUTE_A_MACOS_PERIPHERALS_PLAN.md)。下载的程序：第一次 JIT、第二次用上次的 AOT，还没有做。
 
