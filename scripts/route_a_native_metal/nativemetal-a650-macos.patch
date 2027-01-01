@@ -3659,7 +3659,7 @@ index c66ac25..331eca5 100644
      }
  
 diff --git a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
-index 830255f..22a3778 100644
+index 830255f..0d74622 100644
 --- a/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
 +++ b/objc/NativeAdrenoMetalV2/NativeAdrenoMetalV2.mm
 @@ -1192,9 +1192,15 @@ static const char *nm_v2_fetch_dev_err(NmV2Device *dev, char *buf, size_t bufLen
@@ -3689,7 +3689,28 @@ index 830255f..22a3778 100644
      // Cap per-process PVT_MEM scratch BO to 256 MiB (8192 B/fiber * 4096 fibers * 6 SPs = 192 MiB
      // required by Cyberpunk 2077's max-spill compute shader at 6656 B/fiber on 14 GiB OPD2404).
      // Cap per-process PVT_MEM scratch BO to 256 MiB on >=10 GiB visible RAM systems (matching
-@@ -15884,6 +15891,25 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
+@@ -10634,6 +10641,20 @@ static BOOL nm_v2_copy_2d_rows_safe(uint8_t *dstBase,
+     }
+ 
+     if (!overlaps) {
++        // The validated spans exclude trailing padding. Collapse rows only when both layouts are
++        // packed, and combine slices only if neither image has gaps or overlapping slices.
++        if (srcPitch == rowBytes && dstPitch == rowBytes) {
++            const bool packed = depth == 1u ||
++                (srcSliceStride == srcSliceExtent && dstSliceStride == dstSliceExtent);
++            const uint64_t bytes = packed ? srcTotalSpan : srcSliceExtent;
++            if (bytes <= SIZE_MAX) {
++                for (size_t z = 0; z < (packed ? 1u : depth); ++z) {
++                    memcpy(dstBase + dstStartOff + z * dstSliceStride,
++                           srcBase + srcStartOff + z * srcSliceStride, (size_t)bytes);
++                }
++                return YES;
++            }
++        }
+         for (size_t z = 0; z < depth; ++z) {
+             const uint64_t szOff = srcStartOff + (uint64_t)z * srcSliceStride;
+             const uint64_t dzOff = dstStartOff + (uint64_t)z * dstSliceStride;
+@@ -15884,6 +15905,25 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
                          ast = NM_AIR_ERR_BACKEND_UNAVAILABLE;
                      }
                  }
@@ -3715,7 +3736,7 @@ index 830255f..22a3778 100644
                  if (ast == NM_AIR_OK && haveKey && cacheDir) {
                      // Persist cold-compiled shaders into writable cacheDir only (never touch read-only seedDir).
                      (void)nm_air_cache_store(cacheDir, &cacheKey, &compiled);
-@@ -16101,6 +16127,10 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
+@@ -16101,6 +16141,10 @@ static BOOL nm_v2_compile_air_function_ex(NMV2DeviceState *st, NMV2Function *fn,
              } else {
                  noteReflectedSlot(b.desc_slot);
              }
@@ -3726,7 +3747,7 @@ index 830255f..22a3778 100644
              if (b.desc_slot == NM_A740_SLOT_BUF_VA_TABLE &&
                  strcmp(b.name, "__nm_buf_va_table") == 0) {
                  fn->_usesBufferVaTable = YES;
-@@ -26094,6 +26124,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -26094,6 +26138,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                          ? nm_v2_pack_ubo_or_stage(_cmdBuf->_device, _cmdBuf, b, _boundOffsets[slot], sz,
                                                    slotPtr(NM_A740_SLOT_BUFFER_BASE + slot), &boundRes, &boundOff)
                          : nm_a740_pack_buffer_descriptor(va, sz, slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
@@ -3736,7 +3757,7 @@ index 830255f..22a3778 100644
                      if (pst != NM_EMIT_OK) {
                          NMV2_LOCK(_cmdBuf) {
                              _cmdBuf->_error = nm_make_error(
-@@ -26159,6 +26192,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -26159,6 +26206,9 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                                                        slotPtr(NM_A740_SLOT_BUFFER_BASE + slot))
                          : nm_a740_pack_buffer_descriptor(tbVa, sz,
                                                           slotPtr(NM_A740_SLOT_BUFFER_BASE + slot));
@@ -3746,7 +3767,7 @@ index 830255f..22a3778 100644
                      if (pst != NM_EMIT_OK) {
                          NMV2_LOCK(_cmdBuf) {
                              _cmdBuf->_error = nm_make_error(
-@@ -28125,6 +28161,10 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
+@@ -28125,6 +28175,10 @@ destinationBytesPerImage:(NSUInteger)destinationBytesPerImage {
                          return NO;
                      }
                      markWritten(NM_A740_SLOT_BUFFER_BASE + slot);
@@ -3757,7 +3778,7 @@ index 830255f..22a3778 100644
                      if (hasChosenRes) {
                          if (chosenBuf && chosenBuf->_physRange.byteExtent != 0ULL) {
                              nm_v2_append_buffer_subrange_access(_scratchPhysAcc, chosenBuf, chosenOff, sz, (slotIsWrite != 0u));
-@@ -30032,6 +30072,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30032,6 +30086,7 @@ static inline Class nm_v2_device_superclass(void) {
  
  - (NSString *)name {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3765,7 +3786,7 @@ index 830255f..22a3778 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID)
          ? @"Qualcomm Adreno 750 (NativeMetal V2)"
          : @"Qualcomm Adreno 740 (NativeMetal V2)";
-@@ -30080,11 +30121,15 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30080,11 +30135,15 @@ static inline Class nm_v2_device_superclass(void) {
  - (uint64_t)featureProfile { return 10002; }
  - (NSString *)productName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3782,7 +3803,7 @@ index 830255f..22a3778 100644
  - (id)newGLDrawable {
      return [[NMV2GLDrawable alloc] initWithDevice:self];
  }
-@@ -30107,6 +30152,7 @@ static inline Class nm_v2_device_superclass(void) {
+@@ -30107,6 +30166,7 @@ static inline Class nm_v2_device_superclass(void) {
  - (void)setQosLevel:(NSUInteger)level { (void)level; }
  - (NSString *)familyName {
      NMV2DeviceState *st = nm_v2_state(self);
@@ -3790,7 +3811,7 @@ index 830255f..22a3778 100644
      return (st && st->_devInfo.chip_id == NM_ADRENO750_CHIP_ID) ? @"Adreno750" : @"Adreno740";
  }
  - (BOOL)supportsFeatureSet:(NSUInteger)featureSet {
-@@ -34770,7 +34816,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -34770,7 +34830,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      uint32_t pvtPerItem = 0u, pvtPerSp = 0u;
      if (fn->_pvtmemSizeBytes > 0u) {
          uint64_t pvtTotalBo = 0ULL;
@@ -3799,7 +3820,7 @@ index 830255f..22a3778 100644
              if (error) *error = nm_make_error(NM_V2_ERR_UNSUPPORTED, @"compute shader pvtmem size exceeds Adreno 740 limit");
              return nil;
          }
-@@ -35587,7 +35633,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35587,7 +35647,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (vsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;
@@ -3808,7 +3829,7 @@ index 830255f..22a3778 100644
              !(vsPvtBO = [st _ensurePvtMemBOForTotalBytes:totalBo perItem:perItem perWave:vsFn->_pvtmemPerWave])) {
              nm_v2_resource_destroy(st->_dev, vsInfo.token_id, vsInfo.token_generation, vsInfo.token_kind, vsInfo.token_flags);
              nm_v2_resource_destroy(st->_dev, fsInfo.token_id, fsInfo.token_generation, fsInfo.token_kind, fsInfo.token_flags);
-@@ -35602,7 +35648,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
+@@ -35602,7 +35662,7 @@ static NMV2Function *nm_v2_make_empty_depth_only_fs(id<MTLDevice> device) {
      if (fsFn->_pvtmemSizeBytes > 0u) {
          uint32_t perItem = 0u, perSp = 0u;
          uint64_t totalBo = 0ULL;
