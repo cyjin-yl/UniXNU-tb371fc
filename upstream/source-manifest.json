@@ -4628,6 +4628,12 @@
       "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
     },
     {
+      "path": "scripts/route_a_absent_service/unixnu_absentd.c",
+      "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
+      "bytes": 1812,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_native_metal/window_check.c",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -7884,5 +7890,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 969
+  "file_count": 970
 }
