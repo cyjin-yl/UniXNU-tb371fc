@@ -40,6 +40,11 @@ Extract `dyld_shared_cache_arm64e` to `/dev/shm/dsc/o`,
 then run `dsc/cut.sh` (`sosetta cache-cut` with `images.txt` and `progs2.txt`, `sosetta cache-translate` via `tr.sh`,
 `sosetta cache-seal` via `seal.sh`, and symbols via `syms.py`).
 
+The full `cut.sh` pipeline uses up to four available workers for translation and sealing.
+Set `SOSETTA_THREADS=1` for a serial comparison or a memory-limited builder. A positive decimal override
+selects a different worker count. The scripts inherit the caller's CPU affinity. Running `tr.sh` or `seal.sh`
+separately still defaults to one worker.
+
 **`cache-cut` writes zeros over everything it leaves out**, in the extracted files. Extract again before a second plan;
 otherwise the translation stops with "unsupported __unwind_info version". The translation keeps a copy of its input, about
 4 GB, beside the lab. "… is not in the image" from the root build means either that a library was cut, or that it is a file
