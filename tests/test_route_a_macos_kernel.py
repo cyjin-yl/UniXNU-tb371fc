@@ -778,7 +778,7 @@ class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
             "sources": [{
                 "name": "sosetta",
                 "repository": "https://github.com/cyjin-yl/sosetta",
-                "commit": "bcd6a6318ab2f7f075c452dd62502244c3c36215",
+                "commit": "84074b5611d9c972623804a88d04877cd2542249",
                 "role": "standalone pure-Rust Sosetta workspace",
             }],
         }, indent=2) + "\n")
@@ -824,7 +824,7 @@ class ExternalSosettaVerifierProvenanceTests(unittest.TestCase):
             self.assertEqual(bound["kind"], "sosetta-cli-binary")
             self.assertEqual(bound["binary"]["path"], str(fake_bin.resolve()))
             self.assertEqual(bound["sources_lock"]["path"], str(lock.resolve()))
-            self.assertEqual(bound["pinned_source"]["commit"], "bcd6a6318ab2f7f075c452dd62502244c3c36215")
+            self.assertEqual(bound["pinned_source"]["commit"], "84074b5611d9c972623804a88d04877cd2542249")
             self.assertIn(str(fake_bin.resolve()), frozen)
             self.assertIn(str(lock.resolve()), frozen)
 
