@@ -23,10 +23,11 @@
 #include <sys/errno.h>
 #include <string.h>
 
-#define ACQUIRE() __atomic_thread_fence(__ATOMIC_SEQ_CST)
+#if defined(__aarch64__)            /* the DSP is outside the processors' inner shareable domain */
+#define ACQUIRE() __asm__ volatile("dmb sy" ::: "memory")
 #define BARRIER() __asm__ volatile("dsb sy" ::: "memory")
-#if !defined(__aarch64__)
-#undef BARRIER
+#else
+#define ACQUIRE() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 #define BARRIER() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 #endif
 

@@ -135,8 +135,10 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                                  else b"route-a-tb371fc-primary-probe\0"),
                 ("compatible", (b"lenovo,tb371fc-first-light" if hardware and not ufs and (first_light or not sd_part_guid) else b"lenovo,tb371fc")
                  + b"\0qcom,sm8250\0")], [
-        node("chosen", [("random-seed", seed), ("dram-base", u64(ram_base)),
-                        ("dram-size", u64(ram_size)),
+        # XNU gives memory outside this range Device attributes, also where a driver asks for write-combined.
+        # The memory shared with the DSPs lies below XNU's own block, and an unaligned store there then faults.
+        node("chosen", [("random-seed", seed), ("dram-base", u64(RAM_BASE)),
+                        ("dram-size", u64(ram_base + ram_size - RAM_BASE)),
                         ("crypto-hash-method", b"sha2-384\0"),
                         ("amfi-only-platform-code", u32(1)),
                         *([("kernel-ctrr-to-be-enabled", u32(0))]

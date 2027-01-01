@@ -54,7 +54,7 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(used, self.layout["adt_bytes"])
         chosen = root["children"]["chosen"]["properties"]
         self.assertEqual(struct.unpack("<QQ", chosen["dram-base"] + chosen["dram-size"]),
-                         (0xC0000000, pack.DEFAULT_RAM_SIZE))
+                         (0x80000000, 0x40000000 + pack.DEFAULT_RAM_SIZE))  # the DSPs' memory is DRAM as well
         # Without it DTrace's sdt_init asserts in ml_unsafe_kernel_text.
         self.assertEqual(chosen["kernel-ctrr-to-be-enabled"], bytes(4))
         self.assertEqual(set(root["children"]["arm-io"]["children"]), {"gic"})
@@ -503,15 +503,23 @@ class UfsRootHardwareLoader(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             name = d + "/root.img"
-            answers = iter([None, None, (4096, 8192)])
-            self.assertEqual(card_root.allocate(name, 8192, lambda _: next(answers)), (4096, 8192))
+            answers, kept, written = iter([(0, 4096), (8192, 512), (16384, 8192)]), [], []
+
+            def look(_):
+                self.assertEqual(len(written), len(kept) + 1)   # the data comes before the look
+                kept.append(sorted(p.stat().st_size for p in Path(d).iterdir()))
+                return next(answers)
+            self.assertEqual(card_root.allocate(name, 8192, written.append, look), (16384, 8192))
+            self.assertEqual(kept, [[8192], [4096, 8192], [512, 4096, 8192]])  # only the short pieces stay taken
             self.assertEqual([p.name for p in Path(d).iterdir()], ["root.img"])
             Path(name).unlink()
 
             def full(_):
                 raise OSError("no space")
             with self.assertRaises(SystemExit):
-                card_root.allocate(name, 8192, full)
+                card_root.allocate(name, 8192, written.append, full)
+            with self.assertRaises(SystemExit):         # no answer is no reason to try for ever
+                card_root.allocate(name, 8192, written.append, lambda _: (0, 0))
             self.assertEqual(list(Path(d).iterdir()), [])
 
 

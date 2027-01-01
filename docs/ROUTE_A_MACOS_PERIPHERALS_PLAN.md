@@ -47,6 +47,17 @@ Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared inte
 
 The run of 2026-12-31 in QEMU with these drivers reached Finder's menu bar after about 700 s and the Dock after about 800 s of guest time, on 1024x768 of the panel. No watchdog bite. The Dock shows question marks for the apps that the root does not contain. Later the same day the whole desktop was there: wallpaper, menu bar with battery, network, control centre and clock, Dock, disk icon. With QEMU's faster TLB flushes (qemu-tb371fc #339) the Dock came after 288 s, the menu bar after 363 s and the wallpaper after 533 s. After the texel, point and derivative fixes in the GPU model (#340) and a pause in `WFE`, the whole desktop is there after 383 s and stays complete, and Calculator opens its window with all keys, the glass sidebar and the blur below the Dock. The counts can be read from `slots` in `SharedInterrupts.cpp` with a debugger. The tablet has not run it yet.
 
+## Memory shared with other processors
+
+Two starts on the tablet on 2027-01-01 ended at 34 s with "Unaligned kernel data abort", the first in `strlcpy` into the shared memory at `0x80900000`, the second in `memcpy` of the firmware's headers. Both times the memory was mapped as Device memory, where an unaligned access faults:
+
+- `kIOMapWriteCombineCache` gives Normal non-cacheable memory only inside `dram-base`/`dram-size` of the device tree's `chosen` node, and Device-GRE outside (`wimg_to_pte` in XNU's `pmap.c`). The tree named only XNU's own block from `0xc0000000`. It now names everything from `0x80000000`, where the shared memory and the DSPs' memory lie. Which memory XNU hands out does not change.
+- `kIOMapInhibitCache` always gives Device memory, also for XNU's own. Buffers that a driver copies to and from take `kIOMapWriteCombineCache`, as Linux's `dma_alloc_coherent` does.
+
+QEMU raises the same fault, but the test guest had run with `tb371fc-dsp=8`, which leaves this code out. With `smem-profile=reference-empty`, `-global qcom-tcsr-mutex.boot-unlocked-reference=on` and `tb371fc-dsp=1` both panics appear in QEMU at the same places.
+
+`scripts/route_a_first_light/qemu_firmware.S` now also says yes to the loader calls for the two DSPs, so that the guest writes the firmware to its place. That showed the next fault before the tablet did: the last segment of the ADSP's image is empty and names a place behind the end of the file, and the loader refused it. There is still no DSP in QEMU; what follows the start is tested on the tablet only.
+
 ## USB host
 
 Boot-arg `tb371fc-usb-host`: 1 is the USB-C port, 2 the second controller, which is not connected on the tablet and serves the test in QEMU. With `dwc3-console=1` the USB-C port stays the computer's console, and the 1 is ignored.
