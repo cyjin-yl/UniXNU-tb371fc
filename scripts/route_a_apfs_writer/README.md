@@ -100,6 +100,10 @@ upstream source. Apply the separate tar-root metadata patch as well if it is not
 already present. This patch does not touch `tar.c`. `manifest.json` records all
 six source preimages and postimages and the inherited tar source hash.
 
+`patches/untar-keep-metadata.patch` is only for `make_full_root.py` (`scripts/route_a_tb371fc_hw_loader`). With
+`APFS_UNTAR_KEEP=1` in the environment, `untar` gives a regular file the owner, mode, flags, times and attributes of the
+regular file it replaces. Without the variable nothing changes.
+
 Build the patched tool using the upstream Makefile in a fresh build directory.
 The exact qualified build receipt is included: it compiled five changed C units
 against the fixed headers and replaced those members in the already qualified

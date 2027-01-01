@@ -41,6 +41,7 @@ constexpr size_t VR_BLOCK_BYTES = 4096;
 enum { VR_OK, VR_BLOCK };
 static uint8_t media[16 * kReadChunk], output[sizeof media];
 static struct View { size_t image_bytes; const uint8_t *hashes; } gVerifiedView{sizeof media, media};
+static const size_t gRootBytes = sizeof media;
 static struct Slice { unsigned valid; } gActiveSlice{1};
 static unsigned route_a_ufs_normal_verified_state, route_a_ufs_normal_verified_status;
 static uint64_t route_a_ufs_normal_io_failures, route_a_ufs_normal_integrity_failures;
@@ -61,7 +62,6 @@ static void IOFree(void *p, size_t n) {
     scratch = nullptr;
 }
 enum { rawUfsRead, RouteASdcc2Read };
-static int vr_xnu_crypto;
 static int route_a_ufs_slice_read(Slice *, int transport, void *, size_t pos, void *dst, size_t n) {
     assert(transport == (gSdRoot ? RouteASdcc2Read : rawUfsRead));
     assert(dst == scratch && n <= capacity && pos + n <= sizeof media);
@@ -69,11 +69,13 @@ static int route_a_ufs_slice_read(Slice *, int transport, void *, size_t pos, vo
     memcpy(dst, media + pos, n);
     return ++reads == failRead ? EIO : 0;
 }
-#define sdcc2_slice_read route_a_ufs_slice_read
-static int vr_verify_block(View *, size_t index, const uint8_t *p, size_t n, int *) {
-    assert(n == VR_BLOCK_BYTES && !memcmp(p, media + index * n, n));
+static int sliceRead(size_t pos, void *dst, size_t n) {
+    return route_a_ufs_slice_read(&gActiveSlice, gSdRoot ? RouteASdcc2Read : rawUfsRead, nullptr, pos, dst, n);
+}
+static int verifyRootBlock(size_t index, const uint8_t *p) {
+    assert(!memcmp(p, media + index * VR_BLOCK_BYTES, VR_BLOCK_BYTES));
     if (++checks == revoke) route_a_ufs_normal_verified_state = 3;
-    return checks == failCheck ? VR_BLOCK : VR_OK;
+    return checks == failCheck ? -1 : 0;
 }
 /* READ */
 struct IOMemoryDescriptor {

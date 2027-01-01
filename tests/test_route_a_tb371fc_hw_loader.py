@@ -346,7 +346,11 @@ class UfsRootHardwareLoader(unittest.TestCase):
         self.assertEqual(fl_tree["properties"]["compatible"], b"lenovo,tb371fc-first-light\0qcom,sm8250\0")
         _, layout = pack.build_payload(self.kernel, SEED, sd_part_guid=guid, sd_lba_range="300008:8192", **options)
         self.assertIn("sd-root-lba=300008:8192", layout["command_line"].split())
-        for extra in (dict(sd_lba_range="300008:8191"), dict(sd_lba_range="300001:8192"), dict(sd_lba_range="x"),
+        # 1024 blocks of a hash table are for a root of up to 1023 * 128 blocks
+        _, layout = pack.build_payload(self.kernel, SEED, sd_part_guid=guid, sd_lba_range="300008:1056768", sd_hash_table=True, **options)
+        self.assertIn("sd-root-lba=300008:1056768", layout["command_line"].split())
+        for extra in (dict(sd_lba_range="300008:8192", sd_hash_table=True), dict(sd_lba_range="300008:2105344", sd_hash_table=True),
+                      dict(sd_lba_range="300008:1056768"), dict(sd_hash_table=True), dict(sd_lba_range="300008:8191"), dict(sd_lba_range="300001:8192"), dict(sd_lba_range="x"),
                       dict(command_line="sd-root-lba=300008:8192"),
                       dict(sd_part_guid=None), dict(boot_uuid=None, sd_part_guid="boot-uuid"),
                       dict(boot_uuid=guid.replace("5C", "6C")), dict(owner_manifest=self.make_vroot(1024)),

@@ -2755,7 +2755,14 @@
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
       "sha256": "4acd8a5697535a6417bfd982cd8915e3482962ed5b205846590d45bbc9679009",
       "bytes": 6647,
-      "component": "touch-v121"
+      "component": "touch-v121",
+      "local_revision": {
+        "derived_from_commit": "4c78ee1aa9d1393a5e87655d0bc50cc707fd405f",
+        "previous_bytes": 6656,
+        "previous_sha256": "a6f29b630218967e8c545c66ff271ccfa30023eb6e9944e4b1a7b258b2569c10",
+        "reason": "With super-resolution the pen has the units of the fingers, not twice as many; a value over the edge counts as the edge.",
+        "validation": "Host decoder test tests/tb371fc_touch_report_test.c; the owner reports the pen's place as right on the tablet."
+      }
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.h",
@@ -3403,8 +3410,8 @@
     {
       "path": "scripts/route_a_apfs_writer/README.md",
       "component": "route-a-apfs-writer",
-      "bytes": 9623,
-      "sha256": "1b1c9668c312acd8a0d8cfa2348870d8321837acfe078725191e591d64bdc11d"
+      "bytes": 9921,
+      "sha256": "30ada89d9e56b9a2862571e11b8e14397c891cdac5d4ef8e1e06d21e6d9d03da"
     },
     {
       "path": "scripts/route_a_apfs_writer/evidence/original-consumer-summary.json",
@@ -4665,6 +4672,12 @@
       "component": "route-a-macos"
     },
     {
+      "path": "scripts/route_a_owner_ufs_root/hash_table.h",
+      "sha256": "79f15e4b9a1938939080dd536a8b7545ad23b3362fa720b362c4abe2e0272f10",
+      "bytes": 2027,
+      "component": "route-a-macos"
+    },
+    {
       "path": "scripts/route_a_owner_ufs_root/data_disk.h",
       "sha256": "bf452885f53a1760d7cd82d81b8f760d367e50b22be9659f4941d6d813f1ec51",
       "bytes": 952,
@@ -4731,8 +4744,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. macOS 27 rootdev=ufs0 normal-boot IOBlockStorageDevice bridge with VerifiedRoot per-4 KiB authentication, GPT partition-slice bounds clamping, and shared tmpfs/IOPlatformUUID post-mount integration.",
       "validation": "Host tests for storage request handling and GPT slices. Not built as a complete XNU kernel or run on the physical tablet for this change.",
-      "bytes": 39607,
-      "sha256": "adb6bf844f00b4d8889bd720e5e757af0adbf89b903d32d6ec7e3ef948098b90",
+      "bytes": 42968,
+      "sha256": "667221aa00da7dec714c717c83bedbeabbfdb542ffe1621f5de91ea1d206b0c6",
       "local_revision": {
         "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
         "previous_bytes": 38479,
@@ -5538,8 +5551,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Physical TB371FC kexec first-light loader for the Route A XNU kernel. Host packer: builds the flat XNU image, boot_args and Apple device tree with the shared QEMU builders for the tablet's 0xc0000000 RAM block and appends them to the stub.",
       "validation": "Host: tests/test_route_a_tb371fc_hw_loader.py. QEMU tb371fc board with real XNU payloads: docs/ROUTE_A_TB371FC_HW_LOADER.md. Not yet run on the physical tablet.",
-      "bytes": 26772,
-      "sha256": "a8afdf4dbc1458589484b91c1dfb76851860e59489badcaaf20f9bf3b67cd823"
+      "bytes": 27617,
+      "sha256": "a4b1a450ceaa4056adde026a1f34d934442ab0a86f210f02a3a0ee6e82ff8e95"
     },
     {
       "path": "scripts/route_a_tb371fc_hw_loader/qemu_check.py",
@@ -7845,5 +7858,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 966
+  "file_count": 967
 }
