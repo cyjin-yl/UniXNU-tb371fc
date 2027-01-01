@@ -190,7 +190,7 @@ class Image:
 
     def read(self, name):
         done = self.run("cat", name)
-        if done.returncode or not done.stdout:
+        if done.returncode:  # An empty file is a file: the sensor registry has one as its mark.
             raise SystemExit(f"cannot read {name} from the image")
         return done.stdout
 
