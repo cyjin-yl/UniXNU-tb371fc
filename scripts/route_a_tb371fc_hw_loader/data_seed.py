@@ -37,9 +37,10 @@ def on_data(path):
     return any(PurePosixPath(path).is_relative_to(link) for link in FIRMLINKS)
 
 
-def data_tar(files, links, plain, template, accounts, homes):
-    """`files` (programs), `links` and `plain` are the root's, by absolute path; `homes`: (user, group, path below /var)."""
-    directories, entries = dict(DIRECTORIES), {}
+def data_tar(files, links, plain, template, accounts, homes, more=()):
+    """`files` (programs), `links` and `plain` are the root's, by absolute path; `homes`: (user, group, path below /var);
+    `more`: other directories, root's own."""
+    directories, entries = {**dict.fromkeys(more, (0o755, 0, 0)), **DIRECTORIES}, {}
     for name, target in links.items():
         if on_data(name[1:]):
             entries[name[1:]] = ("link", target)

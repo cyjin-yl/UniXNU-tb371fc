@@ -133,18 +133,28 @@ def listing(text, top):
             directory = line.rstrip()[:-1].rstrip("/")
 
 
+def there(args, name):
+    return subprocess.run([args.apfs_tool, args.image, "stat", name], capture_output=True, check=False).returncode == 0
+
+
+def firmlinks(args):
+    """Apple's list without what this system volume does not have (/AppleInternal): the kernel stops at the first link that it cannot set.
+    /usr/local stays on the root, because drivers read firmware there before Data is mounted."""
+    pairs = [line.split("\t") for line in (args.tree / "usr/share/firmlinks").read_text().splitlines()]
+    return [(name, path) for name, path in pairs if name != "/usr/local" and there(args, name)]
+
+
 def own_files(args):
     """Our own files: {path: bytes} for the system volume and for Data. A file of Apple's at the same place stays Apple's."""
-    there = lambda name: subprocess.run([args.apfs_tool, args.image, "stat", name], capture_output=True, check=False).returncode == 0
     system, data = {}, {}
     files, records = small.own_tree(args.own_tree)
     for name, content in files.items():
         if name.startswith(TEMPLATE):
             data[name[len(TEMPLATE):]] = content
         elif data_seed.on_data(name[1:]):
-            if not there(TEMPLATE + name[1:]):
+            if not there(args, TEMPLATE + name[1:]):
                 data[name[1:]] = content
-        elif not there(name):
+        elif not there(args, name):
             system[name] = content
     used = {"/" + name for name in data} | set(system)
     return system, data, [record for record in records if record["path"] in used]
@@ -179,8 +189,8 @@ def data(args):
             elif stat.S_ISREG(mode):
                 with ((args.work / "code" if name in code_of else args.tree) / name[1:]).open("rb") as content:
                     add(path, tarfile.REGTYPE, mode, uid, gid, content)
-        directories = {path: owner for path, owner in data_seed.DIRECTORIES.items()}
-        directories.update({path.rstrip("/"): (0o755, 0, 0) for path in args.data_directory})
+        more = [*args.data_directory, *(path for _, path in firmlinks(args))]
+        directories = {**{path.strip("/"): (0o755, 0, 0) for path in more}, **data_seed.DIRECTORIES}
         for path in [*own, *directories]:
             for parent in list(PurePosixPath(path).parents)[:-1]:
                 directories.setdefault(str(parent), (0o755, 0, 0))
@@ -226,10 +236,10 @@ def image(args):
         name, _, source = entry.partition("=")
         plain[name] = Path(source).read_bytes()
     scripts = {name: (HERE / source).read_bytes() for name, source in small.UFS_ROOT_SCRIPTS.items()}
-    seed = data_seed.build(tool, args.work / "seed.raw", 64, data_seed.data_tar({}, {}, {}, TEMPLATE, small.ACCOUNTS, []))
-    links = "".join(line for line in (args.tree / "usr/share/firmlinks").read_text().splitlines(True)
-                    if not line.startswith("/usr/local\t"))     # drivers read firmware there before Data is mounted
-    system["/usr/libexec/route-a/data.seed"], system["/usr/libexec/route-a/firmlinks"] = seed, links.encode()
+    links = firmlinks(args)
+    empty = data_seed.data_tar({}, {}, {}, TEMPLATE, small.ACCOUNTS, [], [path for _, path in links])
+    system["/usr/libexec/route-a/data.seed"] = data_seed.build(tool, args.work / "seed.raw", 64, empty)
+    system["/usr/libexec/route-a/firmlinks"] = "".join(f"{name}\t{path}\n" for name, path in links).encode()
     raw = args.output / "root.raw"
     if raw.exists():
         raise SystemExit(f"{raw} is there already")
