@@ -1029,10 +1029,48 @@ dwc3_console_poll(uintptr_t log_va)
 	__atomic_clear(&dwc3_con.polling, __ATOMIC_RELEASE);
 }
 
+/*
+ * The Linux before this kernel stops the port when the cable is out: dwc3-qcom takes back the "VBUS is there" it gives
+ * the controller instead of a pin, and with runtime power management the clocks go. Turn on what is off (gcc-sm8250.c)
+ * and say again that VBUS is there (dwc3-qcom.c), so that a cable that comes later is seen. Nothing is reset.
+ * False: no power or clock; then the controller's registers must not be read.
+ */
+static bool
+dwc3_port_on(void)
+{
+	volatile uint32_t *gcc = (volatile uint32_t *)ml_io_map(0x0010f000UL, 0x1000);
+	volatile uint32_t *wrapper = (volatile uint32_t *)ml_io_map(0x0a6f8000UL, 0x1000);
+	static const uint16_t branches[] = {0x7c, 0x80, 0x18, 0x1c, 0x10};      /* NoC, aggregate, sleep, mock UTMI, core */
+	if (!gcc || !wrapper) {
+		return false;
+	}
+	gcc[0x04 / 4] &= ~1u;                                                   /* the power switch: not collapsed */
+	for (unsigned i = 0; i < 1000 && !(gcc[0x04 / 4] & (1u << 31)); i++) {
+		dwc3_delay_us(10);
+	}
+	if (!(gcc[0x04 / 4] & (1u << 31))) {
+		return false;
+	}
+	for (unsigned i = 0; i < sizeof(branches) / sizeof(branches[0]); i++) {
+		gcc[branches[i] / 4] |= 1u;
+	}
+	for (unsigned i = 0; i < 1000 && (gcc[0x10 / 4] & (1u << 31)); i++) {
+		dwc3_delay_us(10);
+	}
+	if (gcc[0x10 / 4] & (1u << 31)) {
+		return false;
+	}
+	wrapper[0x810 / 4] |= (1u << 20) | (1u << 28);                          /* UTMI_OTG_VBUS_VALID, SW_SESSVLD_SEL */
+	wrapper[0x830 / 4] |= 1u << 24;                                         /* LANE0_PWR_PRESENT */
+	(void)wrapper[0x830 / 4];
+	__builtin_arm_dsb(DSB_SY);
+	return true;
+}
+
 static bool
 dwc3_console_init(uintptr_t log_va, uint64_t log_pa)
 {
-	if (!dwc3_con.enabled || dwc3_con.ready || !log_va) {
+	if (!dwc3_con.enabled || dwc3_con.ready || !log_va || !dwc3_port_on()) {
 		return false;
 	}
 	dwc3_con.reg = ml_io_map(DWC3_PHYS, DWC3_SIZE);

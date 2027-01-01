@@ -43,6 +43,7 @@ static uint8_t mock_fb[2944u * 1840u * 4u];
 static uint8_t mock_log[0x40000u];
 static uint8_t mock_wdt[0x1000u];
 static uint8_t mock_dwc3[0x100000u];
+static uint8_t mock_usb_gcc[0x1000u];
 static uint8_t mock_smmu[0x100000u];
 static uint8_t mock_gcc[0x100000u];
 static uint8_t mock_spmi_core[0x2000u];
@@ -293,6 +294,8 @@ static uintptr_t mock_ml_io_map(uint64_t phys, uint64_t size) {
     case 0x1f9000000ULL: return (uintptr_t)mock_log;
     case 0x17c10000ULL: return (uintptr_t)mock_wdt;
     case 0x0a600000ULL: return (uintptr_t)mock_dwc3;
+    case 0x0a6f8000ULL: return (uintptr_t)mock_dwc3 + 0xf8000u;
+    case 0x0010f000ULL: return (uintptr_t)mock_usb_gcc;
     case 0x15000000ULL: return (uintptr_t)mock_smmu;
     case 0x00100000ULL: return (uintptr_t)mock_gcc;
     case 0x0c440000ULL: return (uintptr_t)mock_spmi_core;
@@ -423,6 +426,8 @@ static void reset_all(void) {
     memset(mock_log, 0, sizeof(mock_log));
     memset(mock_wdt, 0, sizeof(mock_wdt));
     memset(mock_dwc3, 0, sizeof(mock_dwc3));
+    memset(mock_usb_gcc, 0, sizeof(mock_usb_gcc));
+    *(volatile uint32_t *)(mock_usb_gcc + 4u) = (1u << 31) | 1u; /* powered */
     memset(mock_smmu, 0, sizeof(mock_smmu));
     memset(mock_gcc, 0, sizeof(mock_gcc));
     memset(mock_spmi_core, 0, sizeof(mock_spmi_core));
@@ -608,6 +613,19 @@ static void test_console_mutual_exclusion_and_polling(void) {
     assert(dwc3_con.ready == false);
     assert(mock_usb_cdc_init_calls == 0);
     assert(progress.usb_console == false);
+    /* The port that Linux left without a cable is on again: switch, clocks and "VBUS is there". */
+    assert(*(volatile uint32_t *)(mock_usb_gcc + 0x04u) == (1u << 31));
+    assert(*(volatile uint32_t *)(mock_usb_gcc + 0x10u) == 1u);
+    assert(*(volatile uint32_t *)(mock_dwc3 + 0xf8810u) == ((1u << 20) | (1u << 28)));
+
+    /* No power: the controller is not read. */
+    reset_all();
+    *(volatile uint32_t *)(mock_usb_gcc + 4u) = 1u;
+    wr32(mock_dwc3, DWC3_GSNPSID, 0x3331180au);
+    ba = make_boot_args("dwc3-console=1");
+    boot_progress_early(&ba);
+    boot_progress_stage("arm_vm_init returned");
+    assert(dwc3_con.gsnpsid == 0u && dwc3_con.ready == false);
 
     /* 2. Only tb371fc-usb-console=1 with SMMU bypass failure -> fail-closed */
     reset_all();
