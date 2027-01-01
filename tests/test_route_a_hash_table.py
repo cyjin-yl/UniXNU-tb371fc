@@ -118,7 +118,7 @@ class HashTable(unittest.TestCase):
             for blocks in (1023, 1024, 1025, 3000):
                 image = work / "root.raw"
                 image.write_bytes(b"".join(struct.pack("<Q", i) * 512 for i in range(blocks)))
-                table = hash_table.table(image, volume, 2)
+                table = hash_table.table(image, volume)
                 self.assertEqual(table[4096 + 32 * 5:][:32], hashlib.sha256(struct.pack("<Q", 5) * 512).digest())
                 size = hash_table.append(image, table)
                 self.assertEqual((size % (4 << 20), image.stat().st_size), (0, size))
