@@ -2,6 +2,7 @@
 /* kern.tb_input: root's way to touch and type without a hand on the tablet, for tests over the USB console. It exists only with the
  * boot-arg tb371fc-input-test=1. A line is one state: "t N X Y [X Y]" is N fingers at these panel pixels, "k MODIFIERS USAGE" a key
  * that is down (0 0: none), "d 1" gives the fingers to the system as fingers and "d 0" as the pointer,
+ * "w STATE PRESSURE X Y TILTX TILTY" is the pen: 4 it is near, 1 and 2 its buttons,
  * "p BUTTON N X Y [X Y]" is N fingers on the cover's touchpad in its own units. It goes the way of the real touch and of a real keyboard from there on. */
 #include <stdint.h>
 #include <pexpert/pexpert.h>

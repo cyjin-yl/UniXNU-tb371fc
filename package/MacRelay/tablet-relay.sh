@@ -17,7 +17,7 @@ case " $(/usr/sbin/sysctl -n kern.bootargs) " in *" usb-ethernet=1 "*) card=en1;
 join() {
 	while :; do
 		if [ -s wifi ]; then
-			/usr/sbin/sysctl "debug.tb371fc_wifi_join=$(cat wifi)" >/dev/null 2>&1 || echo "tablet-relay: Wi-Fi join refused"
+			/usr/local/libexec/tablet-wifi-join < wifi || echo "tablet-relay: Wi-Fi join refused"
 			rm -f wifi
 			/usr/sbin/ipconfig set $card DHCP
 		fi

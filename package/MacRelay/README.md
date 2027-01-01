@@ -11,12 +11,16 @@ Files of the own tree, none of them in this repository:
 | Path in the root | Origin |
 |---|---|
 | `/usr/local/libexec/tablet-relay` | `tablet-relay.sh` |
+| `/usr/local/libexec/tablet-wifi-join` | `wifi-join.c`, built by `build.sh SDK CLANG OUT`: gives the name and password to the driver without showing them in the list of processes |
 | `/usr/local/lib/mcp-relay/node` | `bin/node` of `node-v24.24.0-darwin-arm64.tar.xz` from nodejs.org, checked against its `SHASUMS256.txt` |
 | `/usr/local/lib/mcp-relay/cli.cjs` | `dist/cli.cjs` of the npm package `@cyjin/mcp-relay` 0.1.15 |
 
 ## State
 
-QEMU, 2027-01-01: the root's own `node` runs JavaScript (`v24.24.0 arm64`). `cli.cjs --version` answers 0.1.15. The connection to the relay and the Wi-Fi join have not run on macOS yet.
+QEMU, 2027-01-01: the root's own `node` runs JavaScript (`v24.24.0 arm64`). `cli.cjs --version` answers 0.1.15.
+
+The tablet, 2027-01-01: paired with a code over the owner's Wi-Fi, shown as an online device, and commands ran as root with no cable but the charger's.
+`tablet-wifi-join` is newer than that run: before, `sysctl` took the password as an argument.
 
 ## Programs that are not in the root
 

@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "182b6e5936b4f0b45258a715f6bf476ea38413f3c71039fc15bfa6f3d6f1ade4",
-      "bytes": 4028,
+      "sha256": "2148f72c3753b2f011b7780107b5383ec28677f1291d353b7ac754357ced8858",
+      "bytes": 4113,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "3a01eb45574381c058c5e3eb144866b58128eeaa3764cd1122409c276f0652a3",
-      "bytes": 36238,
+      "sha256": "c381a4854d498193e054262c765cafb48df03cd9741e0835a729cc38303c7ff9",
+      "bytes": 37099,
       "component": "route-a-macos"
     },
     {
@@ -7560,14 +7560,56 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "2bcc5156f017c70791fae26eeac9a58871705a123a5be7e6aa71a4f68cff4b65",
-      "bytes": 1999,
+      "sha256": "4e318772afb85b3b5a4c4c640bb37a390fce4c7ffbe8e75c595928ad3600bcfd",
+      "bytes": 2354,
       "component": "route-a-macos"
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "88f0c64cba3a3abd1100345eb1e15c9c0d6429e46e8205f907402badd5359809",
-      "bytes": 1681,
+      "sha256": "14563088fccbe7f42281e8a0cb87907cb722db905f87d9194b2732be9150c02f",
+      "bytes": 1653,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacPenPad/AppKitParts.h",
+      "sha256": "1a6f5d47354a1cb9ebfd33a19feb1701745df610fc27f1b8adabaefc56244624",
+      "bytes": 3089,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacPenPad/PenPad.m",
+      "sha256": "b49ca66ffa902c03f1aa90ea9d87af30a1848429725a56a9810a0a5dd009f645",
+      "bytes": 4403,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacPenPad/Info.plist",
+      "sha256": "deeb51e495d5b5493409fecf9b713ed61efe05ad9231346fb8f71435d5d481c7",
+      "bytes": 669,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacPenPad/build.sh",
+      "sha256": "999c64bdca5fe6a7fc1bd68524c7ac6c5a7cb2e4f13782b8b6a4f2b6f6f549ad",
+      "bytes": 1476,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacPenPad/README.md",
+      "sha256": "34ca0fabbfd97fa9bd5c315b66c07639410e7e79e4394aae8791a7440036dafc",
+      "bytes": 803,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacRelay/wifi-join.c",
+      "sha256": "f64087142ef982d4a74d3431792f7b32c3dffeedb1c0f79ca2c096377cf1f5e7",
+      "bytes": 734,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacRelay/build.sh",
+      "sha256": "2936605d61986dcc24f0dd55302a1c575cf2a1ba31b37b4fe60196f103122ef0",
+      "bytes": 815,
       "component": "route-a-macos"
     },
     {
@@ -7668,8 +7710,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "a0e8456ad2e89432397582c776bc3ba90372b9fe81340cc9161dc4181e6f7135",
-      "bytes": 2629,
+      "sha256": "ae7e752015b4835a9ae6c0e82ffd744207a9b5e5034b956ca19d0930dc0401be",
+      "bytes": 3780,
       "component": "route-a-macos"
     },
     {
@@ -7691,5 +7733,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 959
+  "file_count": 966
 }

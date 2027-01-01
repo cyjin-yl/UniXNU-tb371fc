@@ -591,6 +591,20 @@ int tb371fc_input_test(const char *line) {
         tb371fc_touch_publish(&frame);
         return 0;
     }
+    if (line[0] == 'w') {
+        unsigned buttons = 0, pressure = 0;
+        int tiltX = 0, tiltY = 0;
+        if (!penDevice || sscanf(line + 1, "%u %u %u %u %d %d", &buttons, &pressure, &x[0], &y[0], &tiltX, &tiltY) != 6 || buttons > 7 ||
+            pressure > 4095 || x[0] >= TB371FC_POINTER_WIDTH || y[0] >= TB371FC_POINTER_HEIGHT || tiltX < -60 || tiltX > 60 || tiltY < -60 || tiltY > 60)
+            return EINVAL;
+        Tb371fcStylusState pen = {};
+        pen.present = buttons >> 2 & 1; pen.btn1 = buttons & 1; pen.btn2 = buttons >> 1 & 1;
+        pen.native_x = uint16_t((TB371FC_POINTER_HEIGHT - 1 - y[0]) * 20); pen.native_y = uint16_t(x[0] * 20);
+        pen.pressure = uint16_t(pressure); pen.distance = pressure ? 0 : 1;
+        pen.tilt_y = int8_t(tiltX); pen.tilt_x = int8_t(-tiltY);
+        written(nullptr, &pen);
+        return 0;
+    }
     if (line[0] == 'p') {
         unsigned button = 0;
         const int fields = sscanf(line + 1, "%u %u %u %u %u %u", &button, &count, &x[0], &y[0], &x[1], &y[1]);
