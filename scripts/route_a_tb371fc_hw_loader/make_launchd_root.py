@@ -319,10 +319,12 @@ def lower(sosetta, kernel, data, work):
     single = one_directory(thin(data))
     # Pass the original bytes unless the second directory had to go.
     source.write_bytes(data if single == thin(data) else single)
-    subprocess.run([sosetta, "translate", "--target", "sm8250-kryo585", "--plain-pointer-abi",
-                    "--input", source, "--output", target, "--report", report, "--universal-slice",
-                    "--strip-cms-to-adhoc", "--pacga-policy", "qarma5-svc-v1", "--pacga-kernel", kernel],
-                   check=True, stdout=subprocess.DEVNULL)
+    done = subprocess.run([sosetta, "translate", "--target", "sm8250-kryo585", "--plain-pointer-abi",
+                           "--input", source, "--output", target, "--report", report, "--universal-slice",
+                           "--strip-cms-to-adhoc", "--pacga-policy", "qarma5-svc-v1", "--pacga-kernel", kernel],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False)
+    if done.returncode:
+        raise ValueError(f"{done.stderr.decode(errors='replace').strip()[-300:] or 'sosetta failed'} ({done.returncode})")
     program, signature = resign_macho_bytes(reseal(thin(data), target.read_bytes()))
     return program, signature["cdhash"], json.loads(report.read_text())["original_cdhash"]
 
