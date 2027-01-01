@@ -498,6 +498,22 @@ class UfsRootHardwareLoader(unittest.TestCase):
                     ufs_normal_boot=True, ufs_part_guid=bad_flag,
                 )
 
+    def test_card_root_keeps_looking_for_one_run(self) -> None:
+        from route_a_tb371fc_hw_loader import card_root
+
+        with tempfile.TemporaryDirectory() as d:
+            name = d + "/root.img"
+            answers = iter([None, None, (4096, 8192)])
+            self.assertEqual(card_root.allocate(name, 8192, lambda _: next(answers)), (4096, 8192))
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["root.img"])
+            Path(name).unlink()
+
+            def full(_):
+                raise OSError("no space")
+            with self.assertRaises(SystemExit):
+                card_root.allocate(name, 8192, full)
+            self.assertEqual(list(Path(d).iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()
