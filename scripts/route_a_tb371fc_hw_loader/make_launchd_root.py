@@ -442,7 +442,7 @@ def job_environment(apple, wanted):
     for entry in wanted:
         label, _, assignment = entry.partition(":")
         name, equals, value = assignment.partition("=")
-        found = [(path, data) for path, data, _ in apple if plistlib.loads(data)["Label"] == label]
+        found = [(path, data) for path, data, _ in apple if plistlib.loads(data).get("Label") == label]
         if not equals or not name or not found:
             raise SystemExit(f"--job-environment {entry}: no such job, or not LABEL:NAME=VALUE")
         for path, data in found:
@@ -457,7 +457,7 @@ def job_arguments(apple, changed, wanted):
     """Add one more argument to a job, for each LABEL:ARGUMENT of `wanted`. Works on job_environment()'s result."""
     for entry in wanted:
         label, _, argument = entry.partition(":")
-        found = [(path, data) for path, data, _ in apple if plistlib.loads(data)["Label"] == label]
+        found = [(path, data) for path, data, _ in apple if plistlib.loads(data).get("Label") == label]
         if not argument or not found:
             raise SystemExit(f"--job-argument {entry}: no such job, or not LABEL:ARGUMENT")
         for path, data in found:
