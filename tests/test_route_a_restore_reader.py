@@ -2,6 +2,7 @@
 import hashlib
 from pathlib import Path
 import plistlib
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -86,6 +87,15 @@ class RestoreReader(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "before tar"):
                     root.main()
                 read.assert_called_once_with(root.PROTECTED_PATHS)
+
+    def test_empty_file_is_read_and_a_missing_one_is_not(self):
+        image = root.Image("unused", "unused")
+        for code, good in ((0, True), (1, False)):
+            image.run = lambda *_, code=code: subprocess.CompletedProcess([], code, b"", b"")
+            if good:
+                self.assertEqual(image.read("/empty"), b"")
+            else:
+                self.assertRaises(SystemExit, image.read, "/missing")
 
     def test_own_jobs(self):
         (path, data), = root.own_jobs(["sensors=/usr/local/bin/tablet-sensors -x 'a b'"]).items()
