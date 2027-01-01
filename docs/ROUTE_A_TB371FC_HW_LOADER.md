@@ -677,15 +677,16 @@ with every program converted in place. All of it is private: build it outside th
 | sign | `hash_table.py --image root.raw` | the root's hashes behind the image, and a manifest of 1.5 MiB for the kernel (`pack.py --sd-hash-table`) |
 
 Result of 2027-01-01, macOS 27.3: 5298 programs, of which Sosetta refused 40 (`wc`, `ping`, `zip`, `smbd`, `tcpdump` among them: "section leaves
-file", or a file type it does not take). These stay as Apple made them. Read back from the finished volume: every 17th converted program, all own
+file", or a file type it does not take). These stay as Apple made them, outside the trust cache: expect them not to run. Read back from the finished volume: every 17th converted program, all own
 files, and by hand four files of the cache. `apfs-tool verify` finds no error.
 
 What differs from a Mac:
 
 - The boot tasks in `BOOT_TASKS_LEFT_OUT` are not there. launchd restarts the machine when one of them fails, and they are for the Secure
   Enclave, exclaves and EndpointSecurity.
-- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. 2959 of its files, nearly all resources of
-  WebKit and Safari, have a compression that `apfs-tool` does not read: they are missing, and Safari (a cryptex of its own) is too.
+- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. 3467 of its files are lost,
+  programs among them, and Safari (a cryptex of its own) is missing. The list, the causes and what is open:
+  [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
 - DriverKit's shared cache is missing for the same reason, so no driver extension starts.
 - Firmlinks are Apple's list without `/AppleInternal` (no such directory in the volume) and `/usr/local` (drivers read firmware there early).
 
