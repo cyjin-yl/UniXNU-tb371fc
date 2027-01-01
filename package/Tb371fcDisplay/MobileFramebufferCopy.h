@@ -92,3 +92,60 @@ static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen
     }
     return true;
 }
+
+// Whether a swap was begun before `newest`. Far behind, the numbers have started anew with another WindowServer.
+static inline bool tb371fc_swap_is_older(uint32_t swap, uint32_t newest) {return swap != newest && newest - swap < 64;}
+
+static inline bool tb371fc_rect_empty(const Tb371fcRect *r) {return !r->width || !r->height;}
+static inline Tb371fcRect tb371fc_rect_common(const Tb371fcRect *a, const Tb371fcRect *b) {
+    const uint32_t x = a->x > b->x ? a->x : b->x, y = a->y > b->y ? a->y : b->y;
+    const uint32_t ar = a->x + a->width, br = b->x + b->width, ab = a->y + a->height, bb = b->y + b->height;
+    const uint32_t right = ar < br ? ar : br, bottom = ab < bb ? ab : bb;
+    const Tb371fcRect none = {0, 0, 0, 0}, common = {x, y, right - x, bottom - y};
+    return right > x && bottom > y ? common : none;
+}
+static inline Tb371fcRect tb371fc_rect_both(const Tb371fcRect *a, const Tb371fcRect *b) {
+    if (tb371fc_rect_empty(a)) return *b;
+    if (tb371fc_rect_empty(b)) return *a;
+    const uint32_t x = a->x < b->x ? a->x : b->x, y = a->y < b->y ? a->y : b->y;
+    const uint32_t ar = a->x + a->width, br = b->x + b->width, ab = a->y + a->height, bb = b->y + b->height;
+    const Tb371fcRect both = {x, y, (ar > br ? ar : br) - x, (ab > bb ? ab : bb) - y};
+    return both;
+}
+// What of `all` lies around `hole`, as up to four rectangles.
+static inline unsigned tb371fc_rect_around(const Tb371fcRect *all, const Tb371fcRect *hole, Tb371fcRect out[4]) {
+    const Tb371fcRect h = tb371fc_rect_common(all, hole);
+    unsigned count = 0;
+    if (tb371fc_rect_empty(&h)) {out[0] = *all; return 1;}
+    const Tb371fcRect parts[4] = {
+        {all->x, all->y, all->width, h.y - all->y},
+        {all->x, h.y, h.x - all->x, h.height},
+        {h.x + h.width, h.y, all->x + all->width - h.x - h.width, h.height},
+        {all->x, h.y + h.height, all->width, all->y + all->height - h.y - h.height}};
+    for (unsigned i = 0; i < 4; ++i) if (!tb371fc_rect_empty(&parts[i])) out[count++] = parts[i];
+    return count;
+}
+
+typedef struct {const uint8_t *pixels; uint64_t size; uint32_t stride, width, height, format; Tb371fcRect source, target;} Tb371fcLayer;
+// One area of the screen with all its layers, put together in `scratch` and only then shown: the pointer never leaves the screen for
+// the time of a copy. The first layer has to cover the area.
+static inline bool tb371fc_patch(volatile uint32_t *screen, uint32_t screen_stride, uint32_t screen_width, uint32_t screen_height,
+    uint32_t *scratch, uint32_t room, const Tb371fcLayer *layers, unsigned count, const Tb371fcRect *area) {
+    const Tb371fcRect whole = {0, 0, screen_width, screen_height}, a = tb371fc_rect_common(area, &whole);
+    if (tb371fc_rect_empty(&a)) return true;
+    if (!count || (uint64_t)a.width * a.height > room) return false;
+    for (unsigned i = 0; i < count; ++i) {
+        const Tb371fcLayer *l = &layers[i];
+        if (l->source.width != l->target.width || l->source.height != l->target.height) return false;
+        const Tb371fcRect part = tb371fc_rect_common(&a, &l->target);
+        if (!i && (part.width != a.width || part.height != a.height)) return false;
+        if (tb371fc_rect_empty(&part)) continue;
+        const Tb371fcRect from = {l->source.x + (part.x - l->target.x), l->source.y + (part.y - l->target.y), part.width, part.height};
+        const Tb371fcRect to = {part.x - a.x, part.y - a.y, part.width, part.height};
+        if (!tb371fc_copy_layer(scratch, a.width * 4, a.width, a.height, l->pixels, l->size, l->stride, l->width, l->height, l->format,
+                &from, &to, i != 0)) return false;
+    }
+    const Tb371fcRect from = {0, 0, a.width, a.height};
+    return tb371fc_copy_layer(screen, screen_stride, screen_width, screen_height, (const uint8_t *)scratch, (uint64_t)a.width * a.height * 4,
+        a.width * 4, a.width, a.height, 0x42475241, &from, &a, false);
+}

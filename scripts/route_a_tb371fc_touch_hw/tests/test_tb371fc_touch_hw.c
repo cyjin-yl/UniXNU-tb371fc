@@ -367,10 +367,10 @@ int main(void) {
     set_slot(hw.report_payload, 2u, 3u, 1u, 9200u, 14720u, 6u, 70u);
     /* Active passive-pen stylus block at report[66..78] => payload[65..77] */
     hw.report_payload[65] = 0x01u; /* format id */
-    hw.report_payload[66] = (uint8_t)(18400u >> 8);
-    hw.report_payload[67] = (uint8_t)(18400u & 0xffu);
-    hw.report_payload[68] = (uint8_t)(29440u >> 8);
-    hw.report_payload[69] = (uint8_t)(29440u & 0xffu);
+    hw.report_payload[66] = (uint8_t)(9200u >> 8);
+    hw.report_payload[67] = (uint8_t)(9200u & 0xffu);
+    hw.report_payload[68] = (uint8_t)(14720u >> 8);
+    hw.report_payload[69] = (uint8_t)(14720u & 0xffu);
     hw.report_payload[70] = 0x04u; /* pressure 1024, big endian */
     hw.report_payload[71] = 0x00u;
     hw.report_payload[72] = (uint8_t)(-15);
@@ -388,7 +388,7 @@ int main(void) {
     assert(sample.contacts[1].landscape_px_x == 2943u && sample.contacts[1].landscape_px_y == 0u);
     /* Portrait (9200,14720) => Landscape X=1472, Y=920 */
     assert(sample.contacts[2].landscape_px_x == 1472u && sample.contacts[2].landscape_px_y == 920u);
-    /* Stylus decoded with stylus-resol-double */
+    /* The pen has the units of the fingers (super-resolution 10) */
     assert(sample.stylus.present == 1u && sample.stylus.pressure == 1024u);
     assert(sample.stylus.landscape_px_x == 1472u && sample.stylus.landscape_px_y == 920u);
     assert(sample.stylus.btn1 == 1u && sample.stylus.btn2 == 1u && sample.stylus.battery == 85u);

@@ -2,8 +2,9 @@
 #include "Tb371fcTouchReport.h"
 #include "Tb371fcTouchBoard.h"
 
-#define TB371FC_STYLUS_X_MAX (TB371FC_TOUCH_X_MAX * 2u)
-#define TB371FC_STYLUS_Y_MAX (TB371FC_TOUCH_Y_MAX * 2u)
+/* With novatek,super-resolution the pen has the units of the fingers; novatek,stylus-resol-double counts only without it. */
+#define TB371FC_STYLUS_X_MAX TB371FC_TOUCH_X_MAX
+#define TB371FC_STYLUS_Y_MAX TB371FC_TOUCH_Y_MAX
 
 int
 tb371fc_touch_checksum_ok(const uint8_t *report, size_t length)
@@ -129,15 +130,16 @@ tb371fc_touch_decode_stylus(const uint8_t *report, size_t length,
 
   raw_x = (uint16_t)(((uint16_t)report[67] << 8) | report[68]);
   raw_y = (uint16_t)(((uint16_t)report[69] << 8) | report[70]);
-  if (raw_x > TB371FC_STYLUS_X_MAX || raw_y > TB371FC_STYLUS_Y_MAX)
-    return TB371FC_TOUCH_DECODE_INVALID;
+  if (raw_x > TB371FC_STYLUS_X_MAX) /* over the edge, as in Linux */
+    raw_x = TB371FC_STYLUS_X_MAX;
+  if (raw_y > TB371FC_STYLUS_Y_MAX)
+    raw_y = TB371FC_STYLUS_Y_MAX;
 
   stylus->present = 1u;
   stylus->native_x = raw_x;
   stylus->native_y = raw_y;
-  /* stylus-resol-double: 20 units/pixel -> divide by 2 for portrait super-res. */
-  tb371fc_touch_to_panel_px((uint16_t)(raw_x / 2u), (uint16_t)(raw_y / 2u),
-                            &stylus->landscape_px_x, &stylus->landscape_px_y);
+  tb371fc_touch_to_panel_px(raw_x, raw_y, &stylus->landscape_px_x,
+                            &stylus->landscape_px_y);
   stylus->pressure = (uint16_t)(((uint16_t)report[71] << 8) | report[72]);
   stylus->tilt_x = (int8_t)report[73];
   stylus->tilt_y = (int8_t)report[74];

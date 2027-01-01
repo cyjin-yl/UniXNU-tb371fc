@@ -55,6 +55,23 @@ static int trace_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, _
 }
 SYSCTL_PROC(_kern, OID_AUTO, tb_touchpad_trace, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, 0, 0, trace_sysctl, "A", "the touchpad's last frames as steps");
 
+/* Where the display drew the pointer, to compare with where the programs are told that it is. x is -1 while it is hidden. */
+int32_t tb371fc_cursor_trace[128][4];
+volatile uint32_t tb371fc_cursor_traced;
+static int cursor_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
+{
+    const uint32_t end = tb371fc_cursor_traced;
+    int error = 0;
+    for (uint32_t i = end < 128 ? 0 : end - 128; !error && i < end; ++i) {
+        char text[64];
+        const int32_t *t = tb371fc_cursor_trace[i & 127];
+        const int length = snprintf(text, sizeof(text), "%d %x  %d %d\n", t[0], (unsigned)t[1], t[2], t[3]);
+        error = SYSCTL_OUT(req, text, (size_t)length);
+    }
+    return error ? error : SYSCTL_OUT(req, "", 1);
+}
+SYSCTL_PROC(_kern, OID_AUTO, tb_cursor_trace, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, 0, 0, cursor_sysctl, "A", "the pointer's last places on the panel");
+
 static int input_test_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
 {
     uint32_t enabled = 0;
@@ -70,4 +87,4 @@ static int input_test_sysctl(__unused struct sysctl_oid *oidp, __unused void *ar
     return tb371fc_input_test(line);
 }
 SYSCTL_PROC(_kern, OID_AUTO, tb_input, CTLTYPE_STRING | CTLFLAG_WR | CTLFLAG_MASKED | CTLFLAG_LOCKED, 0, 0, input_test_sysctl, "A",
-    "test input: t N X Y [X Y] or k MODIFIERS USAGE");
+    "test input: t N X Y [X Y], g FRAMES DX DY (a stroke at the touchpad's own rate) or k MODIFIERS USAGE");
