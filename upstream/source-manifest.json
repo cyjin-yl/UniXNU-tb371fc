@@ -2429,14 +2429,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 37624,
-      "sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+      "bytes": 40463,
+      "sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
       "local_revision": {
-        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-        "previous_bytes": 37447,
-        "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
-        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+        "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+        "previous_bytes": 37624,
+        "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+        "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
+        "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+        "previous_revision": {
+          "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+          "previous_bytes": 37447,
+          "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
+          "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+          "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+        }
       }
     },
     {
@@ -2456,14 +2463,21 @@
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h",
-      "bytes": 17466,
-      "sha256": "cf2b4f300654089c5a093e646d3d9eb212d6bb2fb876220ac0b2c7040725ba6b",
+      "bytes": 19339,
+      "sha256": "eae3d1b599daa0d358334804cc52a0be7a9c0645c44ad104e9bf899c32cf1d39",
       "local_revision": {
-        "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
-        "previous_bytes": 16596,
-        "previous_sha256": "ae6359e4fe2397abde167429dfda6770245727f8daf654e60bfa7f43717190f0",
-        "reason": "Require BGRA byte unpack order and contiguous source coverage for split scanout.",
-        "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+        "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+        "previous_bytes": 17466,
+        "previous_sha256": "cf2b4f300654089c5a093e646d3d9eb212d6bb2fb876220ac0b2c7040725ba6b",
+        "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
+        "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+        "previous_revision": {
+          "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+          "previous_bytes": 16596,
+          "previous_sha256": "ae6359e4fe2397abde167429dfda6770245727f8daf654e60bfa7f43717190f0",
+          "reason": "Require BGRA byte unpack order and contiguous source coverage for split scanout.",
+          "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+        }
       },
       "component": "route-a-macos",
       "source": "Project-owned source. Plain-C SM8250 DPU 6.0 linear SSPP/CTL hardware page-flip helper for Tb371fcMobileFramebuffer (opt-in via tb371fc-dpu-flip=1).",

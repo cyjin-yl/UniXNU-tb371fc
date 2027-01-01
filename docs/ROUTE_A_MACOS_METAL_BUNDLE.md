@@ -321,6 +321,14 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 
 When the pointer and the background both change, the processor composites the pointer patch. The GPU copies the area around it in up to four rectangles. These copies share one ring submission and completion fence. Each rectangle keeps its own indirect buffer (IB), waits and cache flush. The caller waits for the entire batch before reusing the command page. A rejected rectangle prevents submission of the entire batch. The host test in `tests/test_route_a_native_adreno_scanout.py` checks the command bytes, submission count and late-fence handling with a mock ring. It does not measure GPU time or panel cadence.
 
+### Measuring high-refresh scanout on TB371FC
+
+With the native display enabled at the panel size, `tb371fc-display-hz=144` opts into measuring the already running DPU interface. The driver matches the boot framebuffer to its active pipe. No DSI clock changes are made. Page flips remain a separate opt-in. Without this option the work loop keeps its original 60 Hz timer.
+
+The work loop begins at 60 Hz. Two consecutive frame-counter windows of 0.5 to 2 seconds must agree on 90, 120 or 144 Hz within the selected cap. A missing counter, a stale sample or an unrecognized rate returns the timer to 60 Hz. The other accepted caps are 90 and 120. Use the 120 Hz panel mode for pen tests where the controller needs it. A timer cap alone cannot change the panel mode.
+
+During a continuous animation, compare consecutive `TB FB: window` lines. Divide the unsigned 32-bit counter difference by the elapsed seconds to check the interface rate. The swap count includes unchanged frames and late copies. The over-budget count compares time inside `present()` to the active timer interval (6.94 ms at 144 Hz). These counters cannot prove distinct displayed frames, compositor render time or tear-free output. Use actual presentation timestamps and an external scanout trace to verify the end-to-end result. The work loop still uses a timer, and a client that paces itself independently may continue to render at 60 Hz.
+
 ## Touch and the keyboard cover
 
 `package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
