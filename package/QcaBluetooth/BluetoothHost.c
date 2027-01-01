@@ -74,6 +74,7 @@
 #define GENI_M_IRQ_CLEAR 0x618u
 #define GENI_S_COMMAND 0x630u
 #define GENI_S_CONTROL 0x634u
+#define GENI_S_IRQ 0x640u
 #define GENI_S_IRQ_ENABLE 0x644u
 #define GENI_S_IRQ_CLEAR 0x648u
 #define GENI_TX_FIFO 0x700u
@@ -107,7 +108,9 @@ static struct {
     uint8_t ring[RING];
     uint32_t in, out;                                                           /* they only grow */
     bool open, failed;
+    bool starting, silent;                                                      /* setup() has the engine; the chip did not answer */
     uint64_t used;                                                              /* when a byte last came or went */
+    uint64_t asked;                                                             /* when something was sent that has no answer yet, or 0 */
     struct selinfo waiting;
     struct termios terminal;
 } port;
@@ -250,6 +253,8 @@ static void pin(unsigned number, uint32_t control, int level)
     ml_io_write32(at, control);
 }
 
+static uint32_t pin_level(unsigned number) {return ml_io_read32(ml_io_map(PIN(number), 0x1000) + 4);}
+
 static const char *start_engine(void)
 {
     port.gcc = ml_io_map(GCC, 0x1f0000);
@@ -319,6 +324,17 @@ static const char *start_engine(void)
     return NULL;
 }
 
+/* For the log, once for each silence: is it the chip, the line or the engine? */
+static void tell_silence(void)
+{
+    uint32_t pins = 0;
+    for (unsigned i = 16; i < 22; i++) {
+        pins |= (pin_level(i) & 1u) << (i - 16);
+    }
+    printf("BLUETOOTH: no answer for 2 s: engine %#x, receiver %#x, queue %#x, ready %#x, pins 16-21 %#x\n", get(GENI_STATUS), get(GENI_S_IRQ),
+        get(GENI_RX_FIFO_STATUS), get(UART_READY), pins);
+}
+
 static void power(void)
 {
     /* The same supplies as the Wi-Fi half's: votes for them add up. */
@@ -351,10 +367,17 @@ static void watch(__unused void *argument, __unused wait_result_t result)
     for (uint32_t seen = 0;;) {
         lck_mtx_lock(&lock);
         set(GENI_S_IRQ_CLEAR, S_RECEIVED);                                      /* before the look: what comes later rings again */
-        const bool came = collect();
+        const bool came = !port.starting && collect();
         const uint64_t now = milliseconds();
+        if (!came && port.open && port.asked && now - port.asked > 2000) {
+            port.asked = 0;
+            port.silent = true;
+            tell_silence();
+        }
         if (came) {
             port.used = now;
+            port.asked = 0;
+            port.silent = false;
             if (!port.open) {
                 port.out = port.in;                                             /* nobody will read it */
             }
@@ -383,18 +406,62 @@ static void watch(__unused void *argument, __unused wait_result_t result)
     }
 }
 
+/* What the chip needs before anyone can talk to it; kept, because a chip that fell silent gets it again. */
+static struct {
+    void *patch, *configuration;
+    size_t patch_size, configuration_size;
+    uint8_t address[6];
+    bool own;
+} files;
+
+static int setup(void)
+{
+    static const struct qca_bluetooth_wire wire = {NULL, engine_send, engine_receive, engine_speed, engine_sleep};
+    struct qca_bluetooth_version version = {0};
+    const char *step = NULL;
+    int error = EIO;
+    for (unsigned tries = 0; error && tries < 3; tries++) {
+        power();
+        error = qca_bluetooth_setup(&wire, files.patch, files.patch_size, files.configuration, files.configuration_size,
+            files.own ? files.address : NULL, &version, &step);
+        if (error) {
+            printf("BLUETOOTH: %s failed, error %d\n", step, error);
+        }
+    }
+    if (error) {
+        pin(21, 1u << 9 | 7u << 6 | 3u, 0);
+    } else {
+        printf("BLUETOOTH: chip %#x, ROM %#x, patched, on /dev/cu.BLTH\n", version.soc, version.rom);
+    }
+    return error;
+}
+
 static int device_open(__unused dev_t device, __unused int flags, __unused int type, __unused struct proc *process)
 {
     int error = 0;
+    bool again = false;
     lck_mtx_lock(&lock);
     if (port.open) {
         error = EBUSY;
     } else {
         port.open = true;
-        port.failed = false;
+        again = port.starting = port.failed || port.silent;
+        port.failed = port.silent = false;
+        port.asked = 0;
         port.out = port.in;
     }
     lck_mtx_unlock(&lock);
+    if (again) {
+        error = setup();
+        lck_mtx_lock(&lock);
+        port.starting = false;
+        port.out = port.in;
+        if (error) {
+            port.open = false;
+            port.silent = true;
+        }
+        lck_mtx_unlock(&lock);
+    }
     return error;
 }
 
@@ -428,10 +495,12 @@ static int device_write(__unused dev_t device, struct uio *uio, __unused int fla
 {
     uint8_t part[512];
     int error = 0;
+    bool command = false;                                                       /* a packet that always has an answer */
     lck_mtx_lock(&sending);
     while (!error && uio_resid(uio) > 0) {
         const int count = (int)MIN((uint64_t)uio_resid(uio), sizeof(part));
         error = port.failed ? EIO : uiomove((char *)part, count, uio);
+        command |= !error && part[0] == 1;
         if (!error && (error = engine_send(NULL, part, (size_t)count))) {
             port.failed = true;                                                 /* until it is opened again */
             printf("BLUETOOTH: the chip takes nothing any more\n");
@@ -440,6 +509,9 @@ static int device_write(__unused dev_t device, struct uio *uio, __unused int fla
     lck_mtx_unlock(&sending);
     lck_mtx_lock(&lock);
     port.used = milliseconds();
+    if (command && !port.asked) {
+        port.asked = port.used;
+    }
     lck_mtx_unlock(&lock);
     return error;
 }
@@ -505,61 +577,42 @@ static const struct cdevsw device = {
 
 static void run(__unused void *argument, __unused wait_result_t result)
 {
-    static const struct qca_bluetooth_wire wire = {NULL, engine_send, engine_receive, engine_speed, engine_sleep};
-    void *patch = NULL, *configuration = NULL, *text = NULL;
-    size_t patch_size = 0, configuration_size = 0, text_size = 0;
-    struct qca_bluetooth_version version = {0};
-    const char *step = NULL;
-    uint8_t address[6];
-    int error = ENOENT;
+    void *text = NULL;
+    size_t text_size = 0;
+    const char *step;
 
     while (!rootvnode) {
         delay_for_interval(200, NSEC_PER_MSEC);
     }
-    if (root_file_read(PATCH, 1u << 20, &patch, &patch_size) || root_file_read(CONFIGURATION, 1u << 16, &configuration, &configuration_size)) {
+    if (root_file_read(PATCH, 1u << 20, &files.patch, &files.patch_size) ||
+        root_file_read(CONFIGURATION, 1u << 16, &files.configuration, &files.configuration_size)) {
         printf("BLUETOOTH: the root volume has no firmware for it\n");
-        goto end;
+        return;
     }
-    const bool own = !root_file_read(ADDRESS, 256, &text, &text_size) && !qca_bluetooth_address(text, text_size, address);
-    if (!own) {
+    files.own = !root_file_read(ADDRESS, 256, &text, &text_size) && !qca_bluetooth_address(text, text_size, files.address);
+    if (text) {
+        root_file_free(text, text_size);
+    }
+    if (!files.own) {
         printf("BLUETOOTH: no address of its own, the chip's default one is used\n");
     }
     if ((step = start_engine())) {
         printf("BLUETOOTH: %s\n", step);
-        goto end;
+        return;
     }
-    for (unsigned tries = 0; error && tries < 3; tries++) {
-        power();
-        error = qca_bluetooth_setup(&wire, patch, patch_size, configuration, configuration_size, own ? address : NULL, &version, &step);
-        if (error) {
-            printf("BLUETOOTH: %s failed, error %d\n", step, error);
-        }
+    if (setup()) {
+        return;
     }
-    if (error) {
-        pin(21, 1u << 9 | 7u << 6 | 3u, 0);
-        goto end;
-    }
-    printf("BLUETOOTH: chip %#x, ROM %#x, patched, on /dev/cu.BLTH\n", version.soc, version.rom);
     port.terminal = (struct termios){.c_cflag = CS8 | CREAD | CLOCAL | CRTSCTS, .c_ispeed = 3000000, .c_ospeed = 3000000};
     const int major = cdevsw_add(-1, &device);
     thread_t thread;
     if (major < 0 || kernel_thread_start(watch, NULL, &thread) != KERN_SUCCESS) {
         printf("BLUETOOTH: no device\n");
-        goto end;
+        return;
     }
     thread_deallocate(thread);
     if (!devfs_make_node(makedev(major, 0), DEVFS_CHAR, 0, 0, 0666, "cu.BLTH") || !bluetooth_port_publish()) {
         printf("BLUETOOTH: no device\n");
-    }
-end:
-    if (patch) {
-        root_file_free(patch, patch_size);
-    }
-    if (configuration) {
-        root_file_free(configuration, configuration_size);
-    }
-    if (text) {
-        root_file_free(text, text_size);
     }
 }
 

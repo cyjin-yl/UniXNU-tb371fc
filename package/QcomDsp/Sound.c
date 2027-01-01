@@ -59,13 +59,14 @@ static void receive(void *context, struct dsp_channel *channel, const void *data
     if (size < HEAD) {
         return;
     }
-    memcpy(&p, data, size < sizeof(p) ? size : sizeof(p));
-    const uint32_t head = (p.kind >> 4 & 15) * 4u;
-    if (p.size != size || head != HEAD) {
+    memcpy(&p, data, HEAD);
+    const uint32_t head = (p.kind >> 4 & 15) * 4u;      /* the DSP may put more behind the header, which is to be skipped (apr.c) */
+    if (p.size != size || head < HEAD || head > size) {
         dsp_host_log("SOUND: a packet of %u bytes says %u, header %u\n", size, p.size, head);
         return;
     }
-    const uint32_t words = (size - HEAD) / 4;
+    const uint32_t rest = size - head, words = rest / 4;
+    memcpy(p.body, (const uint8_t *)data + head, rest < sizeof(p.body) ? rest : sizeof(p.body));
     if (p.opcode == ASM_WRITTEN) {
         __atomic_add_fetch(&sound.played, 1, __ATOMIC_RELEASE);
         return;

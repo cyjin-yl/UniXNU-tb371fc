@@ -512,6 +512,9 @@ static void run(__unused void *unused)
     if ((card.error = power_up())) {
         return;
     }
+    uint32_t debug = 0;
+    (void)PE_parse_boot_argn("tb371fc-wifi-debug", &debug, sizeof(debug));
+    tbw_debug(debug);
     receive_msi();
     if (!(card.error = tbw_start())) {
         tbw_lock();

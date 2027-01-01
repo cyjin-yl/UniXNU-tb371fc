@@ -40,6 +40,7 @@ void tbw_receive(const uint8_t *frame, uint32_t size);              /* an Ethern
 void tbw_link(int up);
 
 /* the driver's side, Shim.c; all but tbw_start() need the lock */
+void tbw_debug(uint32_t which);                                      /* QWX_D_... of qwxvar.h */
 int tbw_start(void);                                                /* after the card answers on PCIe */
 const uint8_t *tbw_address(void);                                   /* NULL until the firmware told it */
 int tbw_send(const void *frame, uint32_t size);

@@ -5352,8 +5352,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12400,
-      "sha256": "2280cceef7bc525d5cff6900654ffed142b9aead93c45ddb1f9a7f72d4042896"
+      "bytes": 12606,
+      "sha256": "0781113a54843cb9c2c186803f79750f4199a0f8ac711fd2d9e517ea2f12c857"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7290,8 +7290,8 @@
     },
     {
       "path": "scripts/route_a_native_wifi.py",
-      "sha256": "e12689111034d8a8b62d2d7d246af6cd8980e1e757aab8e9a8baf76abb7f5562",
-      "bytes": 4525,
+      "sha256": "5bfae254bf001e8daa3650324d6727345de6be6b55bfefe4de9fd1bcf0fdc6c8",
+      "bytes": 4752,
       "component": "route-a-macos"
     },
     {
@@ -7410,8 +7410,8 @@
     },
     {
       "path": "package/QcomDsp/Sound.c",
-      "sha256": "c537f641dd8912a45a0ff15babdec0a5f98cbfd16f281151a37b8fa0280cf8ca",
-      "bytes": 15987,
+      "sha256": "89259a034766a2eb555ff9fed61043a7e0bf3742400ec1cd097ca231d7f2eac6",
+      "bytes": 16160,
       "component": "route-a-macos"
     },
     {
@@ -7494,8 +7494,8 @@
     },
     {
       "path": "tests/qcom_sound_test.c",
-      "sha256": "ae876c29bcdd839b2b29936148fc7d3bd229ea6a1788cc55d41210c6eb837756",
-      "bytes": 7168,
+      "sha256": "3fb358672b3f10f8e0736e61c48b51a2209fb3f7d9f7e636b800e3fe5ef9a00e",
+      "bytes": 7249,
       "component": "route-a-macos"
     },
     {
@@ -7614,8 +7614,8 @@
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "5c60699a03a74762f74f79fd1e7a2a1a26e875a84d5e0088349bf3602dcd09c9",
-      "bytes": 20819,
+      "sha256": "b0cec3f3c65d09d7acc483452455977e37813d8c9ee87666b7cad1661e6e7af9",
+      "bytes": 22703,
       "component": "route-a-macos"
     },
     {
@@ -7638,14 +7638,14 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "d6f5de4d8a8d641ea7160ea96cb021a33b7e6075d42d83cf71ef687df0b0be80",
-      "bytes": 21414,
+      "sha256": "f3606c65eff4cc9617dacdbf590539d686721730c099c79c7310ff32a1f5c224",
+      "bytes": 21535,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaWifi/Host.h",
-      "sha256": "d13b5f7f480192eb4726656a693db627e5aaafc61539dd0975cd0ee5045bf5ef",
-      "bytes": 2878,
+      "sha256": "189e9c38206c5f837af14feabba29cc094e5e8d391f47b1675cbf943dcbc215d",
+      "bytes": 2975,
       "component": "route-a-macos"
     },
     {
@@ -7656,8 +7656,8 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "554620489a4543eabfdd44ecfb4f5cf55970c0814306daa4775fc96878277316",
-      "bytes": 34541,
+      "sha256": "9fc926171dc3cf77cfa3242f83a00bb3d53263e7febece19898f7e4843605d76",
+      "bytes": 34916,
       "component": "route-a-macos"
     },
     {
@@ -7668,8 +7668,8 @@
     },
     {
       "path": "package/QcaWifi/symbols.txt",
-      "sha256": "da9daa49edd1afea2af88ecbc5c40faf9ec5e355a4c5043f69bb0fc6fa1af60d",
-      "bytes": 33809,
+      "sha256": "73108b52e8b43d1bade370354fc3167cebf107b37e860e6f97c97077b9c8cc90",
+      "bytes": 33819,
       "component": "route-a-macos"
     }
   ],
