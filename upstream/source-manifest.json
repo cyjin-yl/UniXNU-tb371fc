@@ -7685,8 +7685,8 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "4e318772afb85b3b5a4c4c640bb37a390fce4c7ffbe8e75c595928ad3600bcfd",
-      "bytes": 2354,
+      "sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
+      "bytes": 2540,
       "component": "route-a-macos"
     },
     {
