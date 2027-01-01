@@ -20,6 +20,7 @@ import os
 from pathlib import Path, PurePosixPath
 import plistlib
 import re
+import shutil
 import stat
 import struct
 import subprocess
@@ -97,8 +98,7 @@ def convert(job):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(program)
         record.update(bytes=len(program), sha256=small.sha(program))
-    for left in scratch.iterdir():
-        left.unlink()
+    shutil.rmtree(scratch)      # the translator leaves a directory there when it refuses a program
     note.parent.mkdir(parents=True, exist_ok=True)
     note.write_text(json.dumps(record))
     return record
