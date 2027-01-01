@@ -11,15 +11,15 @@
 #include <sys/sysctl.h>
 
 int tb371fc_input_test(const char *line);
-extern uint32_t tb371fc_touchpad_count[8];      /* Tb371fcTouchpadCount */
+extern uint32_t tb371fc_touchpad_count[11];      /* Tb371fcTouchpadCount */
 
 /* kern.tb_touchpad: what came from the cover's touchpad, in numbers that say nothing of where the finger was. */
 static int touchpad_sysctl(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
 {
-    char text[200];
+    char text[260];
     const uint32_t *c = tb371fc_touchpad_count;
-    const int length = snprintf(text, sizeof(text), "frames %u repeated %u late %u fingers %u gaps %u returns %u longest %u ms farthest %u",
-                                c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]);
+    const int length = snprintf(text, sizeof(text), "frames %u repeated %u late %u fingers %u gaps %u returns %u longest %u ms farthest %u jumps %u zeros %u clock %u",
+                                c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10]);
     return SYSCTL_OUT(req, text, (size_t)length + 1);
 }
 SYSCTL_PROC(_kern, OID_AUTO, tb_touchpad, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, 0, 0, touchpad_sysctl, "A", "touchpad reports in numbers");

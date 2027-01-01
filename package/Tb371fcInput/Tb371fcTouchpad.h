@@ -22,6 +22,7 @@
 #define TB371FC_TOUCHPAD_SWIPE 350
 #define TB371FC_TOUCHPAD_SILENCE_MS 40     /* a finger that was silent so long and is then JUMP away was lifted in between */
 #define TB371FC_TOUCHPAD_JUMP 120
+#define TB371FC_TOUCHPAD_FASTEST 50        /* units a millisecond, 1.6 m/s: no finger is faster, such a frame moves nothing */
 
 typedef struct {uint8_t id; uint16_t x, y;} Tb371fcTouchpadContact;
 typedef struct {
@@ -34,6 +35,7 @@ typedef struct {
     uint32_t frames, repeated, late;       /* with the clock of the frame before, or an earlier one (dropped) */
     uint32_t fingers, gaps, returns;       /* first fingers; fingers that came back elsewhere after a silence; turns on the spot in full motion */
     uint32_t longest, farthest;            /* ms between two frames of one finger; units between them */
+    uint32_t jumps, zeros, clock;          /* impossible distances; of them to or from an edge at 0; the pad's clock in the last one */
 } Tb371fcTouchpadCount;
 typedef struct {
     uint8_t buttons;                       /* bit 0 left, bit 1 right */
@@ -78,7 +80,7 @@ static inline int tb371fc_touchpad_fresh(Tb371fcTouchpad *p, const Tb371fcTouchp
     ++p->count.frames;
     const uint64_t quiet = now - p->heard;
     if (p->known && quiet < 1000) {
-        if (!ahead) ++p->count.repeated;                       /* counted only: it says the same, or the pad has no clock */
+        if (!ahead) ++p->count.repeated;                       /* counted only: the cover of this tablet does not fill in its clock */
         if (ahead >= 0x8000) {++p->count.late; p->known = 0; return 0;}        /* never two in a row: the pad may start its clock again */
     }
     p->known = 1;
@@ -123,6 +125,11 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
             far = tb371fc_touchpad_abs(x) + tb371fc_touchpad_abs(y);
             if (silence > p->count.longest) p->count.longest = silence;
             if ((uint32_t)far > p->count.farthest) p->count.farthest = (uint32_t)far;
+            if ((uint32_t)far > TB371FC_TOUCHPAD_FASTEST * (silence < 8 ? 8 : silence > 60 ? 60 : silence)) {
+                ++p->count.jumps; p->count.clock = frame->scan;
+                p->count.zeros += !frame->contacts[i].x || !frame->contacts[i].y || !p->last.contacts[j].x || !p->last.contacts[j].y;
+                continue;
+            }
             if (silence > TB371FC_TOUCHPAD_SILENCE_MS && far > TB371FC_TOUCHPAD_JUMP) {++p->count.gaps; continue;}
             if (frame->button) {                               /* one finger holds the button, the other one draws */
                 if (far > farthest) {farthest = far; dx = x; dy = y;}

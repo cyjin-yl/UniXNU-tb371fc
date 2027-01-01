@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "f8c2d79dbc5a0e17ed182a0b3579feb6506ac45c835b4febe437268bb06c10cb",
-      "bytes": 2259,
+      "sha256": "b5b96aa9edfa2bb69db7649ce3953a4b8393bceaaceada78f152ce51d4c9c8dd",
+      "bytes": 2306,
       "component": "route-a-macos"
     },
     {
@@ -7284,8 +7284,8 @@
     },
     {
       "path": "package/Tb371fcInput/Tb371fcTouchpad.h",
-      "sha256": "ee691f0253f7f86faa33c9a3e5028d0f1aac5bbb3a2ebcff14d71b01cb9c18eb",
-      "bytes": 9665,
+      "sha256": "c7820039e17d4ba0fa3b3c5c388d6ab32346c997232f6fa5ad52fae279ab08e6",
+      "bytes": 10286,
       "component": "route-a-macos"
     },
     {
