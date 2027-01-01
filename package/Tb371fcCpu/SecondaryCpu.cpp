@@ -8,6 +8,8 @@
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <libkern/c++/OSSymbol.h>
+#include <sys/param.h>
+#include <sys/sysctl.h>
 extern "C" {
 #include <machine/machine_routines.h>
 #include <vm/pmap.h>
@@ -18,6 +20,7 @@ extern uint64_t cpu_ttep;   // pmap_paddr_t; the kernel's translation table
 extern vm_offset_t ml_static_vtop(vm_offset_t);
 extern bool gic_v3_nonsecure;
 extern unsigned int kernel_debugger_entry_count;
+uint64_t ml_prefer_cpus(uint64_t preferred);   // patches/route-a-first-light-evidence-12377.patch
 void tb371fc_start_secondary_cpus(void);
 // How far each processor came: 1 in reset_vector (caches off), 2 with its MMU on (both in start.s), 3 in its own initCPU().
 struct alignas(64) CpuStep {volatile uint64_t step;} tb371fc_cpu_step[8];
@@ -119,6 +122,11 @@ start_secondary_cpus(void *, wait_result_t) {
     }
     IOLog("TB CPU: %u of %u processors\n", running, topology->num_cpus);
     ml_cpu_init_completed();
+    // The Cortex-A77 (4-7) before the Cortex-A55 (0-3), which do a third of the work in the same time.
+    uint64_t big = 0;
+    for (unsigned at = 0; at < topology->num_cpus; ++at) if ((topology->cpus[at].phys_id >> 8 & 7) >= 4) big |= 1ull << topology->cpus[at].cpu_id;
+    (void)ml_prefer_cpus(big);
+    IOLog("TB CPU: processors %#llx first\n", big);
     thread_terminate(current_thread());
 }
 
@@ -145,3 +153,16 @@ tb371fc_start_secondary_cpus(void) {
     if (!gic_v3_nonsecure || ml_get_topology_info()->num_cpus < 2) return;   // Group 0 (plain QEMU) has no SGI path here
     if (kernel_thread_start(start_secondary_cpus, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);
 }
+
+// kern.tb_big_cpus: the processors that the scheduler tries first, as a mask; 0 gives XNU's own order, to compare.
+static int
+big_cpus(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req) {
+    static uint64_t named = ~0ull;
+    if (named == ~0ull) ml_prefer_cpus(named = ml_prefer_cpus(0));
+    uint64_t mask = named;
+    int changed = 0;
+    const int error = sysctl_io_number(req, mask, sizeof(mask), &mask, &changed);
+    if (!error && changed) {ml_prefer_cpus(mask); named = mask;}
+    return error;
+}
+SYSCTL_PROC(_kern, OID_AUTO, tb_big_cpus, CTLTYPE_QUAD | CTLFLAG_RW | CTLFLAG_LOCKED, 0, 0, big_cpus, "QU", "processors that are tried first");

@@ -328,10 +328,12 @@ struct Keyboard {
 };
 Keyboard *keyboardState;
 
-// The cover has two keys of a PC as consumer controls that mean nothing to a host: 0x390 is the Windows key and AC Back is Esc. Name them in the
-// report descriptor as the keys they are (usages with their page): left GUI, which is Command here, and Escape. Linux does it with a hwdb entry.
+// The cover has keys of a PC as consumer controls that mean nothing to a host: 0x390 is the Windows key, AC Back is Esc, and 0x398 and 0x399
+// are Page Up and Page Down by the user's choice on Linux. Name them in the report descriptor as the keys they are (usages with their page);
+// left GUI is Command here. Linux does it with a hwdb entry.
 size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
-    static constexpr uint8_t kKeys[][2][5] = {{{0x0a, 0x90, 0x03}, {0x0b, 0xe3, 0x00, 0x07, 0x00}}, {{0x0a, 0x24, 0x02}, {0x0b, 0x29, 0x00, 0x07, 0x00}}};
+    static constexpr uint8_t kKeys[][2][5] = {{{0x0a, 0x90, 0x03}, {0x0b, 0xe3, 0x00, 0x07, 0x00}}, {{0x0a, 0x24, 0x02}, {0x0b, 0x29, 0x00, 0x07, 0x00}},
+        {{0x0a, 0x98, 0x03}, {0x0b, 0x4b, 0x00, 0x07, 0x00}}, {{0x0a, 0x99, 0x03}, {0x0b, 0x4e, 0x00, 0x07, 0x00}}};
     for (size_t at = 0; at < length;) {
         for (const auto &key : kKeys)
             if (at + 3 <= length && length + 2 <= room && !memcmp(descriptor + at, key[0], 3)) {

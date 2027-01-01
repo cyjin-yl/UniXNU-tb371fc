@@ -85,6 +85,15 @@ Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the
 - **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces. In QEMU, `kern.tb_input="p ..."` moves the pointer; the other gestures have run in the host test only.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
 
+### Big and little processors
+
+The kernel (`VMAPPLE` configuration) has one processor set and no notion of fast and slow processors. `choose_processor()` takes the lowest
+idle number, which is a Cortex-A55. Apple's performance controller steers it with two masks in the processor set (`perfcontrol_cpu_preferred_bitmask`,
+`perfcontrol_cpu_migration_bitmask`); nothing sets them here, and the kernel's setter is empty in this configuration. `ml_prefer_cpus()`
+(`patches/route-a-first-light-evidence-12377.patch`) sets them: the Cortex-A77 (4-7) first, and a thread that last ran on a Cortex-A55 moves when a
+Cortex-A77 is idle. A thread that never sleeps stays where it is. `sysctl kern.tb_big_cpus` shows and changes the mask; 0 gives the old order, to
+compare. The QEMU board of these tests starts processors 0-3 only, so there the mask is 0.
+
 ## Memory shared with other processors
 
 Two starts on the tablet on 2027-01-01 ended at 34 s with "Unaligned kernel data abort", the first in `strlcpy` into the shared memory at `0x80900000`, the second in `memcpy` of the firmware's headers. Both times the memory was mapped as Device memory, where an unaligned access faults:
