@@ -4,11 +4,13 @@ import io
 import struct
 import sys
 import tarfile
+import tempfile
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1] / "scripts/route_a_tb371fc_hw_loader"
 sys.path.insert(0, str(HERE))
+import card_data  # noqa: E402
 import data_seed  # noqa: E402
 
 TEMPLATE, ACCOUNTS = "/System/Library/Templates/Data/", "private/var/db/dslocal"
@@ -23,6 +25,22 @@ class DataVolumeTest(unittest.TestCase):
         self.assertEqual(seed[4096:], block * 2)
         with self.assertRaises(ValueError):
             data_seed.pack(io.BytesIO(b"x" * 100))
+
+    def test_card_gets_the_zero_blocks_and_its_head_last(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            pack, card = Path(scratch) / "pack", Path(scratch) / "card"
+            content = b"H" * 4096 + bytes(4096)
+            pack.write_bytes(b"TBCARD01" + struct.pack("<6Q", 40960, 2, 0, 8192, 20480, 4096) + content + b"T" * 4096)
+            card.write_bytes(b"o" * 65536)
+            card_data.write(pack, card, 8192, 40960)
+            self.assertEqual(card.read_bytes(), b"o" * 8192 + content + b"o" * 12288 + b"T" * 4096 + b"o" * 32768)
+            with self.assertRaises(SystemExit):     # too small a partition: nothing is written
+                card_data.write(pack, card, 0, 36864)
+            self.assertEqual(card.read_bytes()[:8192], b"o" * 8192)
+            pack.write_bytes(pack.read_bytes()[:-1])
+            with self.assertRaises(SystemExit):     # cut off: no container
+                card_data.write(pack, card, 8192, 40960)
+            self.assertEqual(card.read_bytes()[8192:12288], bytes(4096))
 
     def test_tree_has_every_firmlink_and_owner(self):
         plain = {TEMPLATE + "Users/test/Library/Preferences/a.plist": b"a", TEMPLATE + ACCOUNTS + "/nodes/Default/users/test.plist": b"b",
