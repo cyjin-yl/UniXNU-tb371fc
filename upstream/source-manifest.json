@@ -4077,8 +4077,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 23438,
-      "sha256": "f84525c2ae76ea345ecbd45e4dda5a0df086d1676d1d042708d1bab775b10946"
+      "bytes": 24626,
+      "sha256": "8438549916e1763cd92129d6feda911b6841a5fc08ce7421b2a46c7d70a11ae9"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7559,6 +7559,18 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/MacRelay/README.md",
+      "sha256": "4d7cad79dafd4e4474f17980908ffa1f6e7cd4877286054c6dafd346916c1bb8",
+      "bytes": 1744,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/MacRelay/tablet-relay.sh",
+      "sha256": "32fc5995cde73c87c45f12b35f0ad4b54f25fd0c34bc917137975eaaa440e776",
+      "bytes": 1257,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/MacSensors/README.md",
       "sha256": "1a595b9a74d29279556b4adeacb8ae57c1073d30f9a27531e2bdffbcacd6e71a",
       "bytes": 1874,
@@ -7679,5 +7691,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 957
+  "file_count": 959
 }

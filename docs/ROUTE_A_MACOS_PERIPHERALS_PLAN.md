@@ -83,6 +83,9 @@ Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the
 
 - **Touch.** macOS 27 has direct touch in WindowServer: `WSModernSidecarEventProcessor` takes the events of a HID service with usage page 0x0d, usage 4 (or 1) and passes them to BackBoard's direct touch processor. "TB371FC multi-touch screen" is such a service with ten fingers. `tb371fc-touch-direct=1`, or `sysctl kern.tb_input="d 1"` while running, uses it; otherwise the fingers stay the pointer. The service must name its display (`displayUUID`; a built-in display has the fixed `37D8832A-2D66-02CA-B9F7-8F30A301B230`), or the log says "No display UUID for sender" and nothing is hit. In QEMU taps press the right keys of Calculator, a tap on the wallpaper shows the desktop, and a held finger opens the context menu.
 - **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces. In QEMU, `kern.tb_input="p ..."` moves the pointer; the other gestures have run in the host test only.
+  On the tablet the pointer sprang back during a stroke. `sysctl kern.tb_touchpad` showed one reason: single frames with a contact up to 2941 units
+  from the last (the pad is 2998 wide) within 34 ms, and a clock that the cover never fills in (790 of 793 frames repeat it). A frame that no finger
+  can have made, faster than 50 units a millisecond, now moves nothing and is counted as `jumps`. Checked by the unit test, not yet on the tablet.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
 
 ### Big and little processors
