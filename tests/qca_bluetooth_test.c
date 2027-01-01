@@ -12,7 +12,7 @@ static struct {
     size_t reply_in, reply_out, packet_size;
     uint8_t files[2][2000];
     size_t file_size[2];
-    unsigned file, segments, resets, answers;
+    unsigned file, segments, resets, answers, awakes;
     uint8_t address[6], mode;
     uint16_t rom;
     int quiet, broken;
@@ -53,6 +53,9 @@ static void command(const uint8_t *p, unsigned length)
     } else if (code == 0xfc17) {
         assert(p[3] == 2 && data[0] == 0x14 && !data[1]);
         chip.quiet = 1;
+        /* the firmware's log, a packet of data, and the bytes of the in-band sleep: all before the answer */
+        for (unsigned i = 0; i < 9; i++) put(((const uint8_t[]){0xfe, 2, 0xdc, 0x2e, 3, 0, 0xfd, 4, 0xfe})[i]);
+        put(0xfd);
         complete(code, &good, 1);
     } else if (code == 0x0c03) {
         assert(chip.file == 2);
@@ -70,6 +73,7 @@ static void command(const uint8_t *p, unsigned length)
 static int wire_send(void *context, const uint8_t *bytes, size_t length)
 {
     assert(context == &chip && chip.host == chip.chip);
+    if (length == 1) {assert(bytes[0] == QCA_BLUETOOTH_AWAKE); chip.awakes++; return 0;}
     command(bytes, (unsigned)length);
     return 0;
 }
@@ -98,8 +102,8 @@ static void files(uint8_t mode)
     memset(configuration, 0, sizeof(configuration));
     memcpy(configuration, (uint8_t[]){2, sizeof(configuration) - 4, 0, 0}, 4);
     configuration[4] = 2; configuration[6] = 6; configuration[16] = 0xad; configuration[17] = 0x5a;
-    configuration[22] = 17; configuration[24] = 6; configuration[34] = 0x95;
-    configuration[40] = 27; configuration[42] = 9; configuration[52] = 0x01;
+    configuration[22] = 17; configuration[24] = 6; configuration[34] = 0x15;
+    configuration[40] = 27; configuration[42] = 9; configuration[52] = 0;
 }
 static int setup(const uint8_t *address, const char **step)
 {
@@ -122,7 +126,7 @@ int main(void)
         assert(chip.file_size[0] == sizeof(patch) && !memcmp(chip.files[0], patch, sizeof(patch)));
         assert(chip.file_size[1] == sizeof(configuration) && chip.segments == 6);
         assert(chip.answers == (mode ? 1u : 5u) + 1u + 4u);
-        assert(chip.files[1][34] == 0x15 && chip.files[1][35] == 0x11 && chip.files[1][52] == 0);
+        assert(chip.files[1][34] == 0x95 && chip.files[1][35] == 0x11 && chip.files[1][52] == 1 && chip.awakes == 1);
         assert(chip.quiet && chip.resets == 1 && !memcmp(chip.address, own, 6));
         assert(chip.reply_in == chip.reply_out);
     }
@@ -140,6 +144,12 @@ int main(void)
     files(3);
     configuration[42] = 200;
     assert(setup(own, &step) == EINVAL && !chip.host);
+
+    struct qca_bluetooth_stream stream = {0};
+    static const uint8_t bytes[] = {0xfc, 4, 0x0e, 2, 0xfd, 0xfe, 0xfe, 2, 0, 0, 0, 0, 0xfd, 2, 1, 0, 1, 0, 0xfc, 0x77, 1, 3, 0x0c, 0};
+    static const int kinds[] = {0xfc, 0, 0, 0, 0, 0, 0xfe, 0, 0, 0, 0, 0, 0xfd, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0};
+    for (unsigned i = 0; i < sizeof(bytes); i++) assert(qca_bluetooth_next(&stream, bytes[i]) == kinds[i]);
+    assert(!stream.kind);
 
     assert(!qca_bluetooth_address("02:11:22:33:44:55\n", 18, address) && !memcmp(address, own, 6));
     assert(!qca_bluetooth_address("AB:cd:00:00:00:01", 17, address) && address[0] == 0xab && address[1] == 0xcd && address[5] == 1);

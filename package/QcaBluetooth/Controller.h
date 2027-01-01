@@ -18,7 +18,15 @@ struct qca_bluetooth_wire {
     int (*speed)(void *context, uint32_t baud);                                 /* what was received before is forgotten */
     void (*sleep)(void *context, unsigned milliseconds);
 };
-struct qca_bluetooth_version {uint32_t product, soc; uint16_t patch, rom;};
+struct qca_bluetooth_version {uint32_t product, soc; uint16_t patch, rom; uint8_t stray;};   /* stray: what came in place of an answer */
+
+/* In-band sleep (hci_qca.c, "IBS"): single bytes between the packets. Who wants to talk to a side that may sleep says WAKE and waits for
+ * AWAKE; who has nothing more to say says ASLEEP. */
+enum {QCA_BLUETOOTH_AWAKE = 0xfc, QCA_BLUETOOTH_WAKE = 0xfd, QCA_BLUETOOTH_ASLEEP = 0xfe};
+/* Where in the packets a stream of bytes is; all zero at its start. */
+struct qca_bluetooth_stream {uint8_t kind, have, head[4]; uint32_t left;};
+/* The next byte: 0 if it belongs to a packet, or one of the above, or -1 if it is neither. */
+int qca_bluetooth_next(struct qca_bluetooth_stream *stream, uint8_t byte);
 
 /* `configuration` (htnv20.bin) is changed in place. `address` is as people write it, first byte first, or NULL: the chip then keeps the
  * one of the configuration file, which every such chip has. 0 or an errno; `step` then names what failed. */

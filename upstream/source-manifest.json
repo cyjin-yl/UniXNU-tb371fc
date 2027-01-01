@@ -3741,8 +3741,8 @@
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
-      "sha256": "8acc1eb0a9c9f608f480fd54f9746ce3ab38264af03dd0c2562ad81dcff1d56d",
-      "bytes": 9167,
+      "sha256": "03bb548602a02b6b49b0db17e7ecf39e2ff9d6bce816e7addbd52bce632e1685",
+      "bytes": 9416,
       "component": "route-a-macos"
     },
     {
@@ -5352,8 +5352,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12606,
-      "sha256": "0781113a54843cb9c2c186803f79750f4199a0f8ac711fd2d9e517ea2f12c857"
+      "bytes": 12806,
+      "sha256": "02819a73af498f5bbe7a559588dae4886877538f140791b1f4579820a4fa073c"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7590,8 +7590,8 @@
     },
     {
       "path": "tests/qca_bluetooth_test.c",
-      "sha256": "99ee3ff0e647fa916ab682f7795fd89c6244ff46fd5cf26b77112b32ef91d8c7",
-      "bytes": 6486,
+      "sha256": "889288015b3e8e61015bdacbdacb16a51bbc5425a16b72bf049d75f06a2fa6f1",
+      "bytes": 7273,
       "component": "route-a-macos"
     },
     {
@@ -7602,20 +7602,20 @@
     },
     {
       "path": "package/QcaBluetooth/Controller.c",
-      "sha256": "339935867adeac929aac00b6863816e7cdaa8b0e06102cc9c5a5ab27f1eda627",
-      "bytes": 8287,
+      "sha256": "484835464094393c28aa1ce05bf0ada42ff67e405dab405a3d7ba026187c8a04",
+      "bytes": 10472,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/Controller.h",
-      "sha256": "239d876729215b5d712c652ea9cdecb633114315172176a93df3030bfef9ad33",
-      "bytes": 1742,
+      "sha256": "4e21527a1f661a12c9a28caed44e99a892daa8bf8cca27219f1e3f816d645ae9",
+      "bytes": 2405,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "b0cec3f3c65d09d7acc483452455977e37813d8c9ee87666b7cad1661e6e7af9",
-      "bytes": 22703,
+      "sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
+      "bytes": 25315,
       "component": "route-a-macos"
     },
     {
