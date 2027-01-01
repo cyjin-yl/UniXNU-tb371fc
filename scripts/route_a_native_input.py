@@ -57,7 +57,7 @@ UNITS = {
     "package/Tb371fcCpu/SharedInterrupts.cpp": (),
     "package/Tb371fcUsbHost/UsbPort.c": (),
 }
-HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcTouchpad.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcCpu/SharedInterrupts.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
+HEADERS = ("package/Tb371fcInput/EthernetPort.h", "package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcTouchpad.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcCpu/SharedInterrupts.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",
@@ -237,11 +237,13 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     out.mkdir()
     for path in (Path(__file__), *(crypto.ROOT / name for name in HEADERS)):
         journal.protect(path)
-    import route_a_native_usb as usb                # which builds on this module
+    import route_a_native_network as network        # these two build on this module
+    import route_a_native_usb as usb
     raw = Path(journal.protect(kernelcache.resolve())["path"]).read_bytes()
-    family, bridge = Family(raw), usb.Family(raw)
-    declaration, bridged = out / "HidDevice.generated.h", out / "PciHostBridge.generated.h"
-    for path, text in ((Path(usb.__file__), None), (declaration, family.declaration()), (bridged, bridge.declaration())):
+    family, bridge, cards = Family(raw), usb.Family(raw), network.Family(raw)
+    declaration, bridged, carded = (out / f"{name}.generated.h" for name in ("HidDevice", "PciHostBridge", "EthernetController"))
+    for path, text in ((Path(usb.__file__), None), (Path(network.__file__), None), (declaration, family.declaration()),
+                       (bridged, bridge.declaration()), (carded, cards.declaration())):
         if text:
             path.write_text(text)
         journal.protect(path)
@@ -250,8 +252,8 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         recipe = root / adreno.RECIPE_DIRECTORY / name
         journal.protect(recipe)
         records[suffix] = json.JSONDecoder().raw_decode(recipe.read_text())[0]
-    units, defined, undefined, replaced = {}, set(), set(), {}
-    for name, includes in {SOURCE: (), **UNITS, usb.SOURCE: ("package/Tb371fcCpu",)}.items():
+    units, defined, undefined, replaced, foreign = {}, set(), set(), {}, {}
+    for name, includes in {SOURCE: (), **UNITS, usb.SOURCE: ("package/Tb371fcCpu",), network.SOURCE: ()}.items():
         source, output = crypto.ROOT / name, out / (Path(name).stem + ".input.o")
         record = records[source.suffix]
         argv = adreno.unit_command(record, source, output, [out, source.parent, *(crypto.ROOT / path for path in includes)])
@@ -262,11 +264,11 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         data = output.read_bytes()
         defined |= display.external_names(data, True)
         units[name] = journal.protect(output)
-        for owner in (family, bridge):
+        for owner in (family, bridge, cards):
             if name == owner.SOURCE:
                 replaced[name] = owner.check_vtable(data)
-        if name == usb.SOURCE:
-            foreign = display.external_names(data, False)
+        if name in (usb.SOURCE, network.SOURCE):
+            foreign[name] = display.external_names(data, False)
         else:
             undefined |= display.external_names(data, False)
     if wifi_sources:
@@ -285,7 +287,8 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     units["touch-firmware"] = journal.protect(embedded)
     defined |= display.external_names(embedded.read_bytes(), True)
     known = defined | display.external_names(kernel, True)
-    contract = imports.merged(family.contract(undefined, known), bridge.contract(foreign, known))
+    contract = imports.merged(family.contract(undefined, known), bridge.contract(foreign[usb.SOURCE], known))
+    contract = imports.merged(contract, cards.contract(foreign[network.SOURCE], known))
     own = len(json.loads(contract)["bindings"])
     contract = imports.merged(contract, Path(shown["contract"]["path"]).read_bytes())
     require(rows.count(shown["imports"]["path"]) == 1, "the display's import object is not linked once")
@@ -298,6 +301,7 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     shown.update(imports=journal.protect(cells), contract=journal.protect(out / "contract.json"))
     return dict(units=units, declaration=journal.protect(declaration), vtable_slots=len(family.slots), replaced_slots=replaced[SOURCE],
                 usb_host=dict(declaration=journal.protect(bridged), vtable_slots=len(bridge.slots), replaced_slots=replaced[usb.SOURCE]),
+                network=dict(declaration=journal.protect(carded), vtable_slots=len(cards.slots), replaced_slots=replaced[network.SOURCE]),
                 bindings=own, touch_firmware=firmware is not None, runs_only_with="tb371fc-touch and tb371fc-keyboard boot-args",
                 guest_execution_verified=False), [*rows, *(unit["path"] for unit in units.values()), str(cells)]
 

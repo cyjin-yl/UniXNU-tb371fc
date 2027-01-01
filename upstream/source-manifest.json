@@ -7415,8 +7415,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "923d4ad22829c2a2eee60ac205b57996ff5df5c9fc024bd8f1c74cc56d2fa563",
-      "bytes": 19988,
+      "sha256": "f99c3de1a18e506e8e9f1233ce6365a3d3a7338d588bd2e77b16a1f1fc2e2bb9",
+      "bytes": 20522,
       "component": "route-a-macos"
     },
     {
@@ -7462,9 +7462,21 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/Tb371fcInput/EthernetPort.cpp",
+      "sha256": "9cd0095aebad99a447438fef413a9b8fb9477fa443d736d3dced6d576cef5941",
+      "bytes": 6892,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/EthernetPort.h",
+      "sha256": "18da013331a6a94ea2cd1350b7dc4fe1cd6b5dd00b28f0dc600286dca3e8392c",
+      "bytes": 1365,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/Tb371fcInput/UsbNetwork.c",
-      "sha256": "1972622ade9ce178747275261bdcc677646f4481a148f4d36ecd0dc97e8eebfd",
-      "bytes": 7006,
+      "sha256": "6b04c084a418dbac773953242e9bac9d5b180c212453c0fea9c509c4f3f35531",
+      "bytes": 3367,
       "component": "route-a-macos"
     },
     {
@@ -7691,8 +7703,8 @@
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "10b58017153cbb4529acdb6cbf7b187717fa7a9825d3286bc35568f6bf20eed4",
-      "bytes": 1977,
+      "sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
+      "bytes": 2051,
       "component": "route-a-macos"
     },
     {
@@ -7823,8 +7835,8 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "88842fd25bf08ec13682c602d2e3870f9c78ca54197a78c29defbb096fecb549",
-      "bytes": 24887,
+      "sha256": "a935d3f3029c6ada063cf7d79512ec46f9dbdbecbeb4c0c496be6634aaac4c00",
+      "bytes": 21071,
       "component": "route-a-macos"
     },
     {
@@ -7835,8 +7847,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "ae7e752015b4835a9ae6c0e82ffd744207a9b5e5034b956ca19d0930dc0401be",
-      "bytes": 3780,
+      "sha256": "e568b4cc37d987854255e1627c0f701f516e7fa989f190921daa9ed12193998c",
+      "bytes": 3794,
       "component": "route-a-macos"
     },
     {
@@ -7858,5 +7870,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 967
+  "file_count": 969
 }

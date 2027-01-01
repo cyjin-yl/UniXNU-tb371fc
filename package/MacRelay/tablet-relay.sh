@@ -11,8 +11,7 @@ umask 077
 mkdir -p $D /private/var/root
 cd $D || exit 1
 export HOME=/private/var/root PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
-# The Wi-Fi card is en0, and en1 behind the network card of the USB cable (package/QcaWifi/Host.c).
-case " $(/usr/sbin/sysctl -n kern.bootargs) " in *" usb-ethernet=1 "*) card=en1;; *) card=en0;; esac
+card=en0	# configd gives the built-in card this name (package/Tb371fcInput/EthernetPort.cpp)
 # The files may come in any order and at any time: Wi-Fi also later, and again after a wrong password. A network that is out of reach at
 # the start, or that goes away, is tried again every half minute.
 join() {
@@ -20,9 +19,11 @@ join() {
 	while :; do
 		if [ -s wifi ]; then
 			now=$(/usr/bin/stat -f %m wifi)
-			case "$now $(/sbin/ifconfig $card 2>/dev/null)" in
-			"$done "*"status: active"*) ;;
-			*)	/usr/local/libexec/tablet-wifi-join < wifi || echo "tablet-relay: Wi-Fi join refused"
+			# A link is not enough: the system can set the card up anew after the first try, and the address is gone.
+			case "$now $(/sbin/ifconfig $card 2>/dev/null | /usr/bin/grep -v 'inet 169\.254\.')" in
+			"$done "*"inet "*"status: active"*) ;;
+			*)	/sbin/ifconfig $card up
+				/usr/local/libexec/tablet-wifi-join < wifi || echo "tablet-relay: Wi-Fi join refused"
 				done=$now
 				/usr/sbin/ipconfig set $card DHCP
 				sleep 25;;
