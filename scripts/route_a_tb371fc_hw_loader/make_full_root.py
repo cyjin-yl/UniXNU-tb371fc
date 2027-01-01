@@ -259,6 +259,7 @@ def image(args):
     if args.cryptex:
         run("mkdir", "-p", CRYPTEX)
         run("addall", "-c", args.compression, "-P", "-O", "0:0", args.cryptex, CRYPTEX)
+        run("symlink", CRYPTEX + small.SHARED_CACHE, small.SHARED_CACHE)   # dyld looks there first
         print("cryptex written", flush=True)
     missing = [name for name in BOOT_TASKS_LEFT_OUT if (args.tree / name[1:]).exists()]
     for name in missing:
