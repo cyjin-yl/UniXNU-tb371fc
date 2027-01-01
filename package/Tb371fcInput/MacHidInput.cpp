@@ -217,7 +217,7 @@ void written(void *, const Tb371fcStylusState *pen) {
     wire[5] = wire[6] = 0;
     if (there) {
         uint16_t x, y;              // the panel stands on its side: tb371fc_touch_to_landscape_raw(), and the tilt turns with it
-        tb371fc_touch_to_landscape_raw(pen->native_x / 2, pen->native_y / 2, &x, &y);
+        tb371fc_touch_to_landscape_raw(pen->native_x, pen->native_y, &x, &y);
         x = uint16_t(uint32_t(x) * 0x7fff / TB371FC_TOUCH_Y_MAX);
         y = uint16_t(uint32_t(y) * 0x7fff / TB371FC_TOUCH_X_MAX);
         const uint16_t pressure = pen->pressure > 4095 ? 4095 : pen->pressure;
@@ -599,7 +599,7 @@ int tb371fc_input_test(const char *line) {
             return EINVAL;
         Tb371fcStylusState pen = {};
         pen.present = buttons >> 2 & 1; pen.btn1 = buttons & 1; pen.btn2 = buttons >> 1 & 1;
-        pen.native_x = uint16_t((TB371FC_POINTER_HEIGHT - 1 - y[0]) * 20); pen.native_y = uint16_t(x[0] * 20);
+        pen.native_x = uint16_t((TB371FC_POINTER_HEIGHT - 1 - y[0]) * 10); pen.native_y = uint16_t(x[0] * 10);
         pen.pressure = uint16_t(pressure); pen.distance = pressure ? 0 : 1;
         pen.tilt_y = int8_t(tiltX); pen.tilt_x = int8_t(-tiltY);
         written(nullptr, &pen);
@@ -616,6 +616,20 @@ int tb371fc_input_test(const char *line) {
         }
         bool busy = touchpad(report, sizeof(report));
         for (unsigned ticks = 0; busy && !count && ticks < 250; ++ticks) {IOSleep(TB371FC_TOUCHPAD_TICK_MS); busy = touchpad(nullptr, 0);}
+        return 0;
+    }
+    if (line[0] == 'g') {               // a stroke at the rate of the real touchpad; a line for each frame is far too slow
+        int dx = 0, dy = 0;
+        if (!touchpadDevice || sscanf(line + 1, "%u %d %d", &count, &dx, &dy) != 3 || count > 500) return EINVAL;
+        for (unsigned i = 0; i <= count; ++i) {
+            const int atX = 1500 + int(i) * dx, atY = 900 + int(i) * dy;
+            if (atX < 0 || atY < 0 || atX > 2998 || atY > 2998) return EINVAL;
+            const uint8_t report[9] = {TB371FC_TOUCHPAD_REPORT, uint8_t(i < count ? 1 << 4 : 0), 0, 0, 3, uint8_t(atX), uint8_t(atX >> 8), uint8_t(atY), uint8_t(atY >> 8)};
+            uint8_t whole[4 + 5 * TB371FC_TOUCHPAD_CONTACTS] = {};
+            memcpy(whole, report, i < count ? sizeof(report) : 2);
+            touchpad(whole, sizeof(whole));
+            IOSleep(TB371FC_TOUCHPAD_TICK_MS);
+        }
         return 0;
     }
     if (line[0] == 'd') {

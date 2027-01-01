@@ -58,6 +58,13 @@ static void test_pen(void)
   assert(pen.pressure == 0xabc && pen.distance == 0x102 && pen.tilt_x == -10 && pen.tilt_y == 20);
   assert(pen.btn1 && !pen.btn2 && pen.battery == 50);
   native_pen_set_sink(pen_notified, pens);
+  /* Ten units a pixel, as the fingers: the middle of the panel; then a pen over the edge. */
+  report[67] = 9200 >> 8; report[68] = 9200 & 255; report[69] = 14720 >> 8; report[70] = 14720 & 255;
+  assert(tb371fc_touch_decode_stylus(report, sizeof(report), &pen) == 0);
+  assert(pen.landscape_px_x == 1472 && pen.landscape_px_y == 920);
+  report[67] = report[69] = 0xff;
+  assert(tb371fc_touch_decode_stylus(report, sizeof(report), &pen) == 0);
+  assert(pen.present && pen.native_x == 18400 && pen.native_y == 29440);
   tb371fc_pen_publish(&pen);
   report[66] = 0xff;
   assert(tb371fc_touch_decode_stylus(report, sizeof(report), &pen) == 0);

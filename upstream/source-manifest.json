@@ -2415,16 +2415,16 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 31038,
-      "sha256": "30c0fa9dd717df6198bd1b0961d120897eda771eb240b48871af7d757466210e"
+      "bytes": 37447,
+      "sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e"
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host C11 differential test of BGRA/RGhA overlay blending. Copies the frames of the macOS login screen on the tablet (2026-12-30); the SIMD row copy ran there without a login screen yet.",
-      "bytes": 5361,
-      "sha256": "955e5a45c0765ccafc08324f3b1aca80d7221bc791d2c45ffe70216645dace82",
+      "bytes": 9259,
+      "sha256": "f821adec96ea5b90b141db4da0721b1aaf17c92e59cb9db63543b465b7fdb93f",
       "local_revision": {
         "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
         "previous_bytes": 2993,
@@ -2697,8 +2697,8 @@
     },
     {
       "path": "package/Tb371fcTouch/Tb371fcTouchReport.c",
-      "sha256": "a6f29b630218967e8c545c66ff271ccfa30023eb6e9944e4b1a7b258b2569c10",
-      "bytes": 6588,
+      "sha256": "4acd8a5697535a6417bfd982cd8915e3482962ed5b205846590d45bbc9679009",
+      "bytes": 6647,
       "component": "touch-v121"
     },
     {
@@ -5756,8 +5756,8 @@
     },
     {
       "path": "scripts/route_a_tb371fc_touch_hw/tests/test_tb371fc_touch_hw.c",
-      "bytes": 24267,
-      "sha256": "5e6137639af56a4104cf68e4f730e30a954d0e4b7c6d9f8fe90b369e67c8a1f6",
+      "bytes": 24284,
+      "sha256": "be0ab56c12cbf8537823eeba17d96f8c893d76024766c000c9b61765fcbc5f07",
       "component": "route-a-macos",
       "source": "Project-owned host SM8250 SPI14 Novatek NT36532 simulation unit test.",
       "validation": "tests/test_route_a_tb371fc_touch_hw.py (-std=c11 -O2 -Wall -Wextra -Werror)."
@@ -6465,8 +6465,8 @@
     },
     {
       "path": "tests/tb371fc_touch_report_test.c",
-      "sha256": "66352ed23f1ae934ba8b197a8fe4466c301c38fbc13712c6088eb061c7556506",
-      "bytes": 5296,
+      "sha256": "2cc2cd402f9eb03ff74a026c3fee2a7e46bf3acb4a2215da4a4c5cd708f5bfaa",
+      "bytes": 5814,
       "component": "portable-input-test"
     },
     {
@@ -7260,8 +7260,8 @@
     },
     {
       "path": "package/Tb371fcInput/InputTestSysctl.c",
-      "sha256": "2148f72c3753b2f011b7780107b5383ec28677f1291d353b7ac754357ced8858",
-      "bytes": 4113,
+      "sha256": "83a35cbf34997b80d85c2f02825553ea0f8e0427ea97dd9365a502f6ecf550f0",
+      "bytes": 5105,
       "component": "route-a-macos"
     },
     {
@@ -7272,8 +7272,8 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "c381a4854d498193e054262c765cafb48df03cd9741e0835a729cc38303c7ff9",
-      "bytes": 37099,
+      "sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
+      "bytes": 37989,
       "component": "route-a-macos"
     },
     {
@@ -7596,8 +7596,8 @@
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "ad8ffb2a9396809e6bfbf184ccc1eab1313b481f3dd6cc052e47c8a0709e6058",
-      "bytes": 897,
+      "sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+      "bytes": 932,
       "component": "route-a-macos"
     },
     {

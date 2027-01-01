@@ -8,7 +8,7 @@ State: 2027-01-01.
 |---|---|---|---|
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. Brightness slider of System Settings sets the KTZ8866 (QEMU, 2027-01-01) | GPU copy of the frame, page flip; brightness on the tablet |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
-| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). It sends it now and logs the pen mode; built, not yet tried. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
+| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). With it the pen moves the pointer and drags on the tablet, but at the wrong place: the driver took 20 units a pixel (`novatek,stylus-resol-double`) where the controller has the 10 of `novatek,super-resolution`, which comes first in the Linux driver. So the pointer went half the way. Changed, not yet tried on the tablet; pressure and tilt are not yet looked at there either. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch. QEMU: a command typed on the test keyboard ran in Terminal | A key on the tablet; touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume; the card at 100 MHz (`sdcc2-uhs=1`, host test only) |
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
@@ -85,7 +85,13 @@ Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the
 - **Touchpad of the cover.** It reports contacts like a Windows precision touchpad, and macOS reads those only from Apple's own pads. `Tb371fcTouchpad.h` makes a trackpad of them: move, tap, two-finger scroll with run-out, two-finger tap or click for the right button, and three fingers for Mission Control, program windows and spaces. In QEMU, `kern.tb_input="p ..."` moves the pointer; the other gestures have run in the host test only.
   On the tablet the pointer sprang back during a stroke. `sysctl kern.tb_touchpad` showed one reason: single frames with a contact up to 2941 units
   from the last (the pad is 2998 wide) within 34 ms, and a clock that the cover never fills in (790 of 793 frames repeat it). A frame that no finger
-  can have made, faster than 50 units a millisecond, now moves nothing and is counted as `jumps`. Checked by the unit test, not yet on the tablet.
+  can have made, faster than 50 units a millisecond, now moves nothing and is counted as `jumps`. The second run on the tablet had no such frame in
+  799 and the pointer still sprang back, so the pad was not the whole cause. The display was: WindowServer moves the pointer from two threads, and
+  a swap with a lower number can be queued after a higher one. The display driver drew it, and the pointer went back for one frame. In QEMU
+  `kern.tb_input="g 60 5 2"` (a stroke at the pad's own rate) gave 7 such swaps in 127; `kern.tb_cursor_trace` shows the swaps with the places.
+  One line of `p` at a time is too slow to show it. The driver now keeps the place of the newest swap. It also puts the pointer's area together
+  before it shows it, and a swap that only moves the pointer copies nothing else: before, each move redrew the whole panel and the pointer was away
+  for that time. Not yet on the tablet.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
 
 ### Big and little processors

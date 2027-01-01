@@ -21,6 +21,12 @@
 #include "MobileFramebufferDpuFlip.h"
 #include "../../drivers/Adreno650/NativeAdrenoScanout.h"
 
+// The places of the pointer's last 128 swaps: swap, its layers, x and y in pixels. InputTestSysctl.c has the real ones (kern.tb_cursor_trace).
+extern "C" {
+__attribute__((weak)) int32_t tb371fc_cursor_trace[128][4] = {};
+__attribute__((weak)) volatile uint32_t tb371fc_cursor_traced = 0;
+}
+
 extern "C" __attribute__((weak)) void tb371fc_backlight_display(bool) {}   // Backlight.cpp has the real one
 extern "C" __attribute__((weak)) void tb371fc_backlight_nits(uint32_t) {}     // and of this
 extern "C" __attribute__((weak)) int boot_progress_picture(const void *, uint32_t) {return 0;}   // boot_progress.c has the real one
@@ -32,6 +38,7 @@ extern "C" __attribute__((weak)) IOReturn native_gpu_scanout_copy(IOMemoryDescri
 namespace {
 constexpr const char *kFamily = "com.apple.iokit.IOMobileGraphicsFamily", *kClass = "Tb371fcMobileFramebuffer";
 constexpr unsigned kLayers = 4;
+constexpr uint32_t kPatchPixels = 256 * 256;        // the pointer, where it was and where it is now
 
 // Fields of the family's object that a platform subclass owns or reads.
 enum Field : unsigned {
@@ -88,6 +95,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         struct {IOSurface *surface; uint32_t seed, locks; Tb371fcRect source, target;} layer[kLayers];
     } last;
     unsigned lastShown;
+    Tb371fcRect drawn;              // where the layers above the first one are on the panel
+    uint32_t *patch;
+    uint32_t patched, overtaken, pointerSwap;
+    Tb371fcRect pointerAt;          // the newest swap's
 
     static bool dpuRead32(void *opaque, uint32_t offset, uint32_t *out) {
         auto *self = static_cast<Tb371fcMobileFramebuffer *>(opaque);
@@ -150,7 +161,24 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             const uint32_t swap = load<uint32_t>(request, kSwapID), layers = load<uint32_t>(request, kEnabledLayers);
             // The family records the layers as displayed and holds their surfaces until a later swap replaces them.
             legacy_swap_complete(this, true);
-            const unsigned shown = present();
+            if (layers & 2) {
+                // WindowServer moves the pointer from two threads. The one that began its swap first may queue it last, and the
+                // pointer would jump back to where it was. The newest swap says where it is.
+                auto at = load<Tb371fcRect>(this, kDisplayedTargetRects + 16);
+                if (tb371fc_swap_is_older(swap, pointerSwap) && at.width == pointerAt.width && at.height == pointerAt.height) {
+                    at = pointerAt;
+                    store(this, kDisplayedTargetRects + 16, at);
+                    ++overtaken;
+                } else {
+                    pointerSwap = swap;
+                    pointerAt = at;
+                }
+                int32_t *entry = tb371fc_cursor_trace[tb371fc_cursor_traced & 127];
+                entry[0] = int32_t(swap); entry[1] = int32_t(layers);
+                entry[2] = load<IOSurface *>(this, kDisplayedSurfaces + 8) ? int32_t(at.x) : -1; entry[3] = int32_t(at.y);
+                tb371fc_cursor_traced = tb371fc_cursor_traced + 1;
+            }
+            const unsigned shown = present(layers);
             if (reported < 8) {++reported; IOLog("TB FB: swap %u layers %x shown %x\n", swap, layers, shown);}
         }
         const bool clients = load<void *>(this, kVsyncClients) != nullptr;
@@ -170,11 +198,76 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         return native_gpu_scanout_copy(panelMemory, memory, offset, written, &blit);
     }
 
+    bool describe(unsigned layer, IOMemoryMap *&map, Tb371fcLayer &out) {
+        auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
+        IOMemoryDescriptor *memory = surface ? surface_memory(surface) : nullptr;
+        const uint64_t size = surface ? surface_size(surface) : 0, offset = surface ? surface_offset(surface) : 0;
+        map = memory && size >= offset ? memory->map(kIOMapAnywhere | kIOMapReadOnly) : nullptr;
+        if (!map || map->getLength() < size) return false;
+        out = {reinterpret_cast<const uint8_t *>(map->getVirtualAddress()) + offset, size - offset, surface_stride(surface),
+            surface_width(surface), surface_height(surface), surface_format(surface),
+            load<Tb371fcRect>(this, kDisplayedSourceRects + 16 * layer), load<Tb371fcRect>(this, kDisplayedTargetRects + 16 * layer)};
+        return true;
+    }
+    // A frame with a pointer. Where the pointer is, the picture is put together first and shown at once; the GPU copies what is around it,
+    // and a swap that only moves the pointer leaves the rest alone. kIOReturnUnsupported: the whole frame has to be drawn the plain way.
+    IOReturn pointerFrame(const Frame &frame, unsigned enabled, unsigned &shown) {
+        Tb371fcRect now = {0, 0, 0, 0};
+        unsigned count = 0;
+        const Tb371fcRect whole = {0, 0, width, height};
+        for (unsigned layer = 1; layer < kLayers; ++layer) {
+            if (!frame.layer[layer].surface) continue;
+            const Tb371fcRect inside = tb371fc_rect_common(&frame.layer[layer].target, &whole);
+            now = tb371fc_rect_both(&now, &inside);
+        }
+        const bool still = !(enabled & 1) && (lastShown & 1) && !memcmp(&frame.layer[0], &last.layer[0], sizeof last.layer[0]);
+        if (!frame.layer[0].surface || (tb371fc_rect_empty(&now) && !still) || uint64_t(now.width) * now.height > kPatchPixels ||
+            (still && uint64_t(drawn.width) * drawn.height > kPatchPixels)) return kIOReturnUnsupported;
+        if (!patch && !(patch = static_cast<uint32_t *>(IOMallocData(kPatchPixels * 4)))) return kIOReturnUnsupported;
+        if (!still) {
+            auto *surface = frame.layer[0].surface;
+            const auto &source = frame.layer[0].source, &target = frame.layer[0].target;
+            if (source.width != target.width || source.height != target.height) return kIOReturnUnsupported;
+            Tb371fcRect parts[4];
+            const unsigned number = tb371fc_rect_around(&target, &now, parts);
+            bool written = surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed;
+            for (unsigned i = 0; i < number; ++i) {
+                const Tb371fcRect from = {source.x + (parts[i].x - target.x), source.y + (parts[i].y - target.y), parts[i].width, parts[i].height};
+                const IOReturn engine = engineCopy(surface_memory(surface), surface_size(surface), surface_offset(surface), surface_stride(surface),
+                    surface_width(surface), surface_height(surface), surface_format(surface), from, parts[i], written);
+                if (engine != kIOReturnSuccess) return engine;
+                written = false;
+            }
+            ++engineCopies;
+        }
+        IOMemoryMap *maps[kLayers] = {};
+        Tb371fcLayer layers[kLayers];
+        bool good = true;
+        shown = 0;
+        for (unsigned layer = 0; good && layer < kLayers; ++layer) {
+            if (!frame.layer[layer].surface) continue;
+            good = describe(layer, maps[layer], layers[count]);
+            ++count;
+            shown |= 1u << layer;
+        }
+        auto *screen = reinterpret_cast<uint32_t *>(panel->getVirtualAddress());
+        const Tb371fcRect both = tb371fc_rect_both(&now, &drawn);
+        const bool together = still && uint64_t(both.width) * both.height <= kPatchPixels;
+        good = good && tb371fc_patch(screen, panelStride, width, height, patch, kPatchPixels, layers, count, together ? &both : &now);
+        if (still && !together)
+            good = good && tb371fc_patch(screen, panelStride, width, height, patch, kPatchPixels, layers, count, &drawn);
+        for (auto *&map : maps) OSSafeReleaseNULL(map);
+        if (!good) return kIOReturnUnsupported;
+        drawn = now;
+        ++patched;
+        return kIOReturnSuccess;
+    }
+
     // Layer 0 replaces the screen, the others are blended over it. Returns the layers that could be shown.
     // When tb371fc-dpu-flip=1 probed an active SM8250 DPU scanout pipe, a single full-screen contiguous
     // BGRA layer flips SSPP SRC0_ADDR + CTL_FLUSH directly (zero CPU copy); all other cases restore the
     // boot framebuffer scanout address and fall back cleanly to the CPU layer copy.
-    unsigned present() {
+    unsigned present(unsigned enabled) {
         retirePreviousDpuSurface();
         unsigned activeMask = 0;
         for (unsigned layer = 0; layer < kLayers; ++layer) {
@@ -239,7 +332,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         }
         const uint64_t begin = mach_absolute_time();
         unsigned shown = 0;
-        for (unsigned layer = 0; layer < kLayers; ++layer) {
+        const IOReturn pointer = pointerFrame(frame, enabled, shown);
+        if (pointer == kIOReturnTimeout) {++late; lastShown = 0; return 1u;}
+        if (pointer != kIOReturnSuccess) {shown = 0; drawn = {0, 0, 0, 0};}
+        for (unsigned layer = 0; pointer != kIOReturnSuccess && layer < kLayers; ++layer) {
             auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
             if (!surface) continue;
             const auto source = load<Tb371fcRect>(this, kDisplayedSourceRects + 16 * layer);
@@ -269,6 +365,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                     reinterpret_cast<const uint8_t *>(map->getVirtualAddress()) + offset, size - offset, stride,
                     surface_width(surface), surface_height(surface), format, &source, &target, layer != 0);
             if (copied) shown |= 1u << layer;
+            if (copied && layer) drawn = tb371fc_rect_both(&drawn, &target);
             if (reported < 8) IOLog("TB FB: layer %u surface %ux%u format %08x stride %u offset %llu size %llu source %u,%u %ux%u target %u,%u %ux%u %s\n",
                 layer, surface_width(surface), surface_height(surface), format, stride, offset, size, source.x, source.y, source.width,
                 source.height, target.x, target.y, target.width, target.height, copied ? "copied" : "not shown");
@@ -283,8 +380,8 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         absolutetime_to_nanoseconds(end - statsAt, &since);
         if (since > 10000000000ull) {
             absolutetime_to_nanoseconds(copyTime, &copied);
-            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u late, %llu ms copying\n", presents, unchanged, engineCopies, late,
-                copied / 1000000);
+            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u with the pointer (%u overtaken), %u late, %llu ms copying\n", presents, unchanged, engineCopies, patched,
+                overtaken, late, copied / 1000000);
             statsAt = end;
         }
         return shown;

@@ -11,4 +11,4 @@ Without a hand on the tablet: start with `tb371fc-input-test=1` and write states
 
 ## State
 
-Runs on the tablet (2027-01-01, macOS 27 on this kernel). No stroke seen yet: the touch driver had not switched the pen on.
+Runs on the tablet (2027-01-01, macOS 27 on this kernel). The pen moves the pointer and drags; pressure and tilt of a real stroke have not been looked at yet.

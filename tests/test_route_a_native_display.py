@@ -68,6 +68,27 @@ int main(void) {
     assert(screen[0] == 0xff0080ff && tb371fc_half(0x3bff) == 255 && tb371fc_half(0x1c04) == 1 && tb371fc_half(0xbc00) == 0);
     assert(tb371fc_copy_layer(screen, 16, 4, 3, (const uint8_t *)half, 8, 8, 1, 1, 0x52476841, &pixel, &pixel, true));
     assert(screen[0] == 0x000080ff);
+    assert(tb371fc_swap_is_older(671, 674) && !tb371fc_swap_is_older(675, 674) && !tb371fc_swap_is_older(674, 674) && !tb371fc_swap_is_older(1, 674));
+    assert(tb371fc_swap_is_older(0xffffffff, 1) && !tb371fc_swap_is_older(1, 0xffffffff));
+    /* The pointer's area is shown with all its layers at once, and the GPU gets what is around it. */
+    uint32_t below[4 * 3], arrow[4] = {0xff00aa00, 0, 0x80000000, 0xff0000bb}, scratch[12];
+    for (unsigned i = 0; i < 12; ++i) {below[i] = 0x00101010 * (i + 1); screen[i] = 0x77;}
+    Tb371fcLayer layers[2] = {{(const uint8_t *)below, sizeof below, 16, 4, 3, BGRA, {0, 0, 4, 3}, {0, 0, 4, 3}},
+        {(const uint8_t *)arrow, sizeof arrow, 8, 2, 2, BGRA, {0, 0, 2, 2}, {2, 1, 2, 2}}};
+    const Tb371fcRect area = {1, 1, 2, 9};
+    assert(tb371fc_patch(screen, 16, 4, 3, scratch, 12, layers, 2, &area));
+    assert(screen[5] == below[5] && screen[6] == 0x0000aa00 && screen[9] == below[9] && screen[10] == tb371fc_over(below[10], 0x80000000));
+    assert(screen[4] == 0x77 && screen[7] == 0x77 && screen[1] == 0x77 && screen[11] == 0x77);
+    assert(!tb371fc_patch(screen, 16, 4, 3, scratch, 3, layers, 2, &area));
+    for (uint32_t x = 0; x < 6; ++x) for (uint32_t y = 0; y < 6; ++y) for (uint32_t w = 0; w < 5; ++w) {
+        const Tb371fcRect full = {1, 1, 4, 3}, hole = {x, y, w, 2}, inside = tb371fc_rect_common(&full, &hole);
+        Tb371fcRect parts[4];
+        unsigned seen[8][8] = {{0}};
+        for (unsigned i = tb371fc_rect_around(&full, &hole, parts); i--;)
+            for (uint32_t r = 0; r < parts[i].height; ++r) for (uint32_t c = 0; c < parts[i].width; ++c) ++seen[parts[i].y + r][parts[i].x + c];
+        for (uint32_t r = 0; r < inside.height; ++r) for (uint32_t c = 0; c < inside.width; ++c) ++seen[inside.y + r][inside.x + c];
+        for (uint32_t r = 0; r < 8; ++r) for (uint32_t c = 0; c < 8; ++c) assert(seen[r][c] == (r >= 1 && r < 4 && c >= 1 && c < 5));
+    }
     return 0;
 }
 """
