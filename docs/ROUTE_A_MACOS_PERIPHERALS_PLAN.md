@@ -47,6 +47,22 @@ Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared inte
 
 The run of 2026-12-31 in QEMU with these drivers reached Finder's menu bar after about 700 s and the Dock after about 800 s of guest time, on 1024x768 of the panel. No watchdog bite. The Dock shows question marks for the apps that the root does not contain. Later the same day the whole desktop was there: wallpaper, menu bar with battery, network, control centre and clock, Dock, disk icon. With QEMU's faster TLB flushes (qemu-tb371fc #339) the Dock came after 288 s, the menu bar after 363 s and the wallpaper after 533 s. After the texel, point and derivative fixes in the GPU model (#340) and a pause in `WFE`, the whole desktop is there after 383 s and stays complete, and Calculator opens its window with all keys, the glass sidebar and the blur below the Dock. The counts can be read from `slots` in `SharedInterrupts.cpp` with a debugger. The tablet has not run it yet.
 
+## On the tablet, 2027-01-01
+
+The first start with all drivers that QEMU had (image v35, card at 50 MHz). Read from the USB console:
+
+| Part | Seen |
+|---|---|
+| Desktop | Wallpaper, menu bar, Dock, Finder; Calculator opens ([picture](images/tb371fc-macos-desktop-2027-01-01.png)). Eight processors |
+| ADSP, SLPI | Both start, report ready and hand over; channels for sound (`apr_audio_svc`), QRTR and fastrpc open |
+| Sound | No sound: the DSP answers the first question with a header of 32 bytes, and the driver expected 20 |
+| Sensors | `hexagonrpcd` attaches and has written its registry of files; no reading seen yet |
+| Bluetooth | Chip 0x400a0200 takes its firmware; `bluetoothd` ends with 1 about 30 s after each start |
+| Wi-Fi | The card takes its firmware and the start gets past the point where QEMU's model ends; then "failed to receive wmi service ready event" |
+| Charging | 500 mA input recognised, charging on |
+| Backlight | Both controllers answer, level 259 |
+| Touch | The controller answers and counts touches |
+
 ## Memory shared with other processors
 
 Two starts on the tablet on 2027-01-01 ended at 34 s with "Unaligned kernel data abort", the first in `strlcpy` into the shared memory at `0x80900000`, the second in `memcpy` of the firmware's headers. Both times the memory was mapped as Device memory, where an unaligned access faults:

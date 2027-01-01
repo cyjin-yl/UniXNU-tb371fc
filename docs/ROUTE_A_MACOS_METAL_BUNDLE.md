@@ -303,6 +303,10 @@ What stopped the desktop after the login, each found in the guest's own log (`lo
 
 The Dock's question marks are applications that this root does not have. The desktop picture is black because WallpaperAgent is not in the root.
 
+With the root of 2027-01-01 the session stays and the desktop is complete:
+
+![The desktop on the TB371FC](images/tb371fc-macos-desktop-2027-01-01.png)
+
 ### Finding the cause without a restart
 
 The root shell on the USB console is enough for most questions:

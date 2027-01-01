@@ -2,13 +2,9 @@
 
 **Lenovo TB371FC**（联想小新 Pad Pro 12.7，2023；**Qualcomm SM8250-AC / Snapdragon 870 / Adreno 650**）上的 **macOS 27 / UniXNU** 设备适配与原生执行仓库。
 
-![TB371FC 真机上的 macOS 登录界面](docs/images/tb371fc-macos-login-ubwc-2026-12-30.png)
+![TB371FC 真机上的 macOS 桌面与计算器](docs/images/tb371fc-macos-desktop-2027-01-01.png)
 
-*2026-12-30，平板真机截图，由 Adreno 650 上的 NativeMetal 渲染。时钟处的问号是根分区里缺字体。*
-
-![TB371FC 真机上的 Dock](docs/images/tb371fc-macos-dock-2026-12-31.png)
-
-*2026-12-31，自动登录后的 Dock。问号是根分区里没有的应用；会话约 20 秒后自动注销，原因见[自动登录](docs/ROUTE_A_MACOS_METAL_BUNDLE.md#automatic-login)。*
+*2027-01-01，平板真机截图：桌面、菜单栏、Dock 与计算器，由 Adreno 650 上的 NativeMetal 渲染。之前的样子：[登录界面](docs/images/tb371fc-macos-login-ubwc-2026-12-30.png)、[第一次出现的 Dock](docs/images/tb371fc-macos-dock-2026-12-31.png)。*
 
 - 总索引与跨仓库进展：[`cyjin-yl/tb371fc-index`](https://github.com/cyjin-yl/tb371fc-index)（macOS 交接与追踪见 [`tb371fc-index#1`](https://github.com/cyjin-yl/tb371fc-index/issues/1)）
 - 配套 QEMU 板级与 Adreno 650 模型：[`cyjin-yl/qemu-tb371fc`](https://github.com/cyjin-yl/qemu-tb371fc)
@@ -30,7 +26,7 @@
 | **SM8250 DPU 真翻页** | **已合入**（[#191](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/191)）：新增可选 `tb371fc-dpu-flip=1` 路径（`MobileFramebufferDpuFlip.h` / `MobileFramebuffer.cpp`），支持 2944px 双 LM DMA 翻页、双槽 retired 句柄防竞态释放与超时安全回退。 | 已通过主机 C11 单测并与 `qemu-tb371fc` `qcom-dpu-linear-core` 交叉验证；待物理平板验证。 |
 | **零 RAMDisk UFS 正常启动 & GPT 防越界切片** | **已合入**（[#191](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/191)、[#193](https://github.com/cyjin-yl/UniXNU-tb371fc/pull/193)）：`pack.py --ufs-root --ufs-normal-boot`、`rootdev=ufs0` 正常启动内核桥接（`RouteATb371fcUfsNormalIokitRoot`，不改动冻结的 Stage 6A 源码），以及**严格只读、失败关闭的 4 KiB GPT 分区切片读取器**（按分区 GUID / LBA 范围钳位读取，保护实机 UFS LUN0 Android 分区）。 | 主机 C11/UBSan、Python 单测与 XNU 12377 零模糊补丁重放通过（CI 10/10 绿）；待实机启动验证。 |
 | **Sosetta 外部运行时** | [源码锁](upstream/sources.lock.json)固定 [`bcd6a63`](https://github.com/cyjin-yl/sosetta/tree/bcd6a6318ab2f7f075c452dd62502244c3c36215)，支持 [CSSC 标量 CNT 离线改写](docs/SOSETTA.md)。本仓通过 `SOSETTA_ROOT` 和 `SOSETTA_BIN` 使用外部 CLI、目标档案、FFI 头和运行时归档。`sleh.c` 优先走整数快路径，需要时才装载 NEON 状态。 | [页级预热](docs/SOSETTA.md)默认关闭，需编译开关、启动参数和受信任的 VM 提供方。该版本的 [W4A16 / W4A8](https://github.com/cyjin-yl/sosetta/blob/20494e55963174de75b008d1a65a0a576d37448e/docs/SM8250_W4A16.md) 属于独立的 `sosetta-accel` 库，未接入 XNU。 |
-| **平板真机启动 macOS** | **已能自动登录并画出 Dock（2026-12-31）**：从 microSD 的根分区启动，八核、GPU 服务在线，约 2 分半后登录并显示 Dock。约 20 秒后会话自动注销，因为根分区缺 Finder、SystemUIServer、控制中心和菜单栏。第一次运行时文字有 16x4 像素的花块，原因是 A6xx 的 UBWC 使能位没写；驱动改好后画面干净（[修复前](docs/images/tb371fc-macos-login-2026-12-30.png)）。还没有性能数字。 | [截图](docs/images/tb371fc-macos-login-ubwc-2026-12-30.png)、[过程与原因](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) |
+| **平板真机启动 macOS** | **完整桌面已在真机运行（2027-01-01）**：从 microSD 的根分区启动，八核在线，启动后三分钟内自动登录，显示壁纸、菜单栏、Dock 和 Finder，计算器可以打开。声音与传感器的两个 DSP 已启动，蓝牙芯片已装入固件；扬声器、Wi-Fi 和 `bluetoothd` 还不能用。还没有性能数字。 | [截图](docs/images/tb371fc-macos-desktop-2027-01-01.png)、[外设逐项状态](docs/ROUTE_A_MACOS_PERIPHERALS_PLAN.md)、[图形的过程与原因](docs/ROUTE_A_MACOS_GRAPHICS_METAL_ADRENO.md) |
 | **物理 TB371FC 验证范围** | Sosetta 在平板上的[三簇指令重放](docs/evidence/sosetta-native-replay-20261201.json)只验证指定样本。上游 Linux 用户态的矩阵微基准也不能证明 macOS 桌面或 GPU 性能。 | 首次点亮流程与硬件验收分别见 [First Light](docs/ROUTE_A_TB371FC_FIRST_LIGHT.md) 和[硬件就绪清单](docs/ROUTE_A_TB371FC_MACOS_HW_READINESS.md)。 |
 
 ---
