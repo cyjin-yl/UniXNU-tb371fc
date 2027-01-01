@@ -15,7 +15,7 @@ FIBMAP, FIGETBSZ, BLKFLSBUF = 1, 2, 0x1261
 
 
 def run(path):
-    """(first byte on the volume, length) of a file, None when it has gaps."""
+    """(first byte on the volume, length) of the first piece of a file, the whole file when it has no gaps."""
     with open(path, "rb") as f:
         size = os.fstat(f.fileno()).st_size
         block = struct.unpack("i", fcntl.ioctl(f, FIGETBSZ, b"\0" * 4))[0]
@@ -24,24 +24,33 @@ def run(path):
             at = struct.unpack("i", fcntl.ioctl(f, FIBMAP, struct.pack("i", i)))[0]
             first = at if first is None else first
             if not at or at != first + i:
-                return None
+                return first * block, i * block
     return first * block, size
 
 
-def allocate(name, length, run=run):
-    """Make the file without gaps; what was tried in vain is removed at the end."""
+def allocate(name, length, write, run=run):
+    """Make the file without gaps; what was tried in vain is removed at the end.
+
+    Linux shows no place on the card for sectors that were reserved but never
+    written (exFAT's valid length), so the data has to be there before the look."""
     vain = []
     try:
         while True:
             with open(name, "xb") as f:
                 os.posix_fallocate(f.fileno(), 0, length)
+                write(f)
             os.sync()
             found = run(name)
-            if found:
+            if found[1] >= length:
                 return found
-            # Keep the place taken, so that the next try starts behind it.
+            if not found[1]:
+                raise OSError("the file system does not tell where the file is")
+            # Keep only the piece that was too short taken: the next try starts behind it,
+            # and the rest of the card stays free for it.
             vain.append(f"{name}.{len(vain)}.vain")
             os.rename(name, vain[-1])
+            os.truncate(vain[-1], found[1])
+            os.sync()
     except OSError as error:
         if os.path.exists(name):
             os.unlink(name)
@@ -65,14 +74,18 @@ def main():
             sys.exit(f"already there: {a.target}")
         os.unlink(a.target)
         os.sync()
-    first, _ = allocate(a.target, total)
-    digest = hashlib.sha256()
-    with open(a.image, "rb") as source, open(a.target, "r+b") as f:
-        while data := source.read(4 << 20):
-            f.write(data)
-            digest.update(data)
+    digest = None
+
+    def write(f):
+        nonlocal digest
+        digest = hashlib.sha256()
+        with open(a.image, "rb") as source:
+            while data := source.read(4 << 20):
+                f.write(data)
+                digest.update(data)
         f.flush()
         os.fsync(f.fileno())
+    first, _ = allocate(a.target, total, write)
     # What counts is the range on the device, as the kernel will read it.
     dev = os.stat(a.target).st_dev
     base = f"/sys/dev/block/{os.major(dev)}:{os.minor(dev)}"
