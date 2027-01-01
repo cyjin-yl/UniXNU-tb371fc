@@ -10,12 +10,20 @@
 # OUT          a new directory; OUT/tree is what make_launchd_root.py takes as --own-tree
 # MESA         optional environment: a Mesa source with a build in ../build (build_mesa_ir3.sh); without it the
 #              bundle has no shader compiler and refuses to make pipelines
+# AIR_CACHE_DIR optional private directory of precompiled A650 .nmir3 files, requires MESA
 #
 # The code is plain arm64 for the Armv8.2 cores of the SM8250: no pointer authentication, no instruction newer than
 # the CPU. make_launchd_root.py signs it ad hoc.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../.." && pwd)
 nm=$(cd "$1" && pwd); sdk=$(cd "$2" && pwd); clang=$3; mkdir -p "$4"; out=$(cd "$4" && pwd)
+# A failed incremental build must not leave the old publication marker set.
+publish=$out/tree/System/Library/Extensions/NativeAdrenoMetal.publish
+rm -f "$publish"
+if [ -n "${AIR_CACHE_DIR:-}" ] && [ -z "${MESA:-}" ]; then
+  echo "AIR_CACHE_DIR requires MESA for the bundle's AIR reader and cold misses" >&2
+  exit 1
+fi
 resources=$(ls -d "$(dirname "$clang")"/../lib/clang/* | head -1)
 cc() { "$clang" -target arm64-apple-macos27.0 -mcpu=apple-a11 -isysroot "$sdk" -resource-dir "$resources" "$@"; }
 p=$nm/cpp/pm4-a740
@@ -72,5 +80,7 @@ ${LLVM_AS:-llvm-as} "$here/a650_draw.ll" -o "$out/a650_draw.bc"
 python3 "$here/make_metallib.py" "$out/tree/usr/local/share/a650_draw.metallib" "$out/a650_draw.bc" a650_vertex:vertex a650_fragment:fragment
 python3 "$here/make_metallib.py" "$out/tree/usr/local/share/a650_compute.metallib" "$nm/cpp/air-to-nir/tests/a650_compute.bc" \
   a650_compute:kernel a650_half_fma:kernel a650_subgroup:kernel
+python3 "$here/install_air_cache.py" "$nm/cpp/air-to-nir/tools/pack_air_cache.py" "$out" \
+  "$bundle/Resources/air-cache.nmpack" "${AIR_CACHE_DIR:-}"
 # the bundle publishes its device only beside this file
-echo publish > "$out/tree/System/Library/Extensions/NativeAdrenoMetal.publish"
+echo publish > "$publish"

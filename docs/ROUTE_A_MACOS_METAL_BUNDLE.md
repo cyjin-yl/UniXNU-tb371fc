@@ -49,6 +49,31 @@ count only as software. The probe reads the pinned command buffer's encoding fie
 Recheck those fields when changing NativeMetal. Neither the host test nor a QEMU pass establishes physical IRQ,
 DMA visibility or tablet execution.
 
+## Precompile QuartzCore shaders for the A650
+
+Use a fresh, private cache directory and the same patched NativeMetal 232a723 and Mesa builds as
+the bundle. Use the guest's exact QuartzCore `default.metallib` AIR slice. To include specialized
+variants, collect a matching `NM_AIR_HARVEST_FC_LOG` JSONL file from the guest and pass it as
+`FC_LOG`. Omit the two `--fc-manifest` arguments for a generic-only run.
+
+```sh
+NATIVE_METAL_SINGLE_SAMPLE=0 NATIVE_METAL_TIER2_ARGBUF=1 \
+  nm_air_precompile "$QUARTZCORE_METALLIB" --chip a650 --fs-desc-set-1 \
+    --fc-manifest "$FC_LOG" --cache-dir "$PRIVATE_CACHE"
+MESA="$MESA_SRC" AIR_CACHE_DIR="$PRIVATE_CACHE" \
+  sh scripts/route_a_native_metal/build_metal_bundle.sh "$NM" "$SDK" "$CLANG" "$OUT"
+```
+
+Check the compiler's per-function results before packaging. The build checks A650 headers and payload
+checksums, then runs NativeMetal's packer on the `.nmir3` tree. Rebuild the guest root from `$OUT/tree`.
+The driver still checks each requested key, compiler revision and shader payload. Confirm `nmv2-air-cache`
+pack hits in the guest. Cold misses still compile through Mesa. Keep the inputs, cache, pack and root private.
+
+Unset `AIR_CACHE_DIR` to remove a previously generated pack on rebuild. The ownership receipt
+`$OUT/air-cache.sha256` stays outside the guest. A missing receipt or a manually changed pack stops the
+build and preserves the pack. Move it aside or use a fresh output directory. Run the host packaging
+tests with `NATIVEMETAL_ROOT="$NM" python3 -B tests/test_route_a_native_metal_air_cache.py`.
+
 ## Limits found
 
 - The driver takes its GPU memory pool as one contiguous block. With the default pool this kernel panics with

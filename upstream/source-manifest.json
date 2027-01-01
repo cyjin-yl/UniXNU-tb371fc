@@ -4455,15 +4455,22 @@
       "path": "scripts/route_a_native_metal/build_metal_bundle.sh",
       "component": "route-a-macos",
       "source": "Project-owned source. Builds NativeMetal's Metal bundle for macOS and the A650 on Linux.",
-      "validation": "Shell syntax only for the added guest probe. No SDK, guest or physical tablet run.",
-      "bytes": 5358,
-      "sha256": "87f6a754f7f3b775904284f51392d3e15b6e78c95e02547cc4821f75e388d7b2",
+      "validation": "sh -n and tests/test_route_a_native_metal_air_cache.py using synthetic entries with the NativeMetal 232a723 packer and stub toolchain. No SDK, guest or physical tablet run.",
+      "bytes": 5866,
+      "sha256": "dc426abbbd6fdd7755f2a222ba1ff4a371c5245a2a077e421d82d1288ee8f7eb",
       "local_revision": {
-        "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
-        "previous_bytes": 5320,
-        "previous_sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa",
-        "reason": "Build the independent metal_fence_check guest program with the same frameworks as metal_check.",
-        "previous_validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet."
+        "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+        "previous_bytes": 5358,
+        "previous_sha256": "87f6a754f7f3b775904284f51392d3e15b6e78c95e02547cc4821f75e388d7b2",
+        "reason": "Install an optional private A650 AIR cache pack before publishing the bundle and protect unmanaged packs on incremental builds.",
+        "previous_validation": "Shell syntax only for the added guest probe. No SDK, guest or physical tablet run.",
+        "previous_revision": {
+          "derived_from_commit": "66076cb970b0afd8d06328b703d605bb732ce6bd",
+          "previous_bytes": 5320,
+          "previous_sha256": "3a86299f245c63903a6c01eec6fa2e4a8848f8dbbe5b9f6b569193398377f1aa",
+          "reason": "Build the independent metal_fence_check guest program with the same frameworks as metal_check.",
+          "previous_validation": "QEMU tb371fc board with the A650 model: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet."
+        }
       }
     },
     {
