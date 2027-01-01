@@ -3,6 +3,8 @@
 State: 2027-01-01, macOS 27.3 (26C5035r), new 256 GB card without Linux. How the root is made:
 [ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md) (Chinese), [ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md). What it lacks: [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
 
+Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HANDOFF.md) (Chinese).
+
 ## How far it gets
 
 Root and Data mount, `launchd` ends its boot tasks, the services start, and there is a root shell on the USB console. With the kernel `v75`

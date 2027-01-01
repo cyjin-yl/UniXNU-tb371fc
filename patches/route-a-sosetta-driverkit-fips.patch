@@ -1,0 +1,15 @@
+diff --git a/crates/sosetta-core/src/cache.rs b/crates/sosetta-core/src/cache.rs
+--- a/crates/sosetta-core/src/cache.rs
++++ b/crates/sosetta-core/src/cache.rs
+@@ -168,8 +168,10 @@ impl FipsTreatment {
+ /// that the closed cache was built from this exact public dyld revision.
+ pub const UNSEALED_FIPS_SOURCE: &str = "https://github.com/apple-oss-distributions/dyld/blob/fd8d0c4d52320ebf64db34f3cb280310d905c5ae/cache_builder/CacheDylib.cpp";
+ pub const UNSEALED_FIPS_SOURCE_SHA256: &str = "242740c6a6a42c5363789e35f97fd1d29806160d2998550eb91fdaa211996b76";
+-const UNSEALED_FIPS_VARIANTS: [&str; 2] = [
++/// The same rule leaves DriverKit's own libcorecrypto unsealed: its install name is not the main one either.
++const UNSEALED_FIPS_VARIANTS: [&str; 3] = [
+     "/usr/lib/system/libcorecrypto_noasm.dylib", "/usr/lib/system/libcorecrypto_trace.dylib",
++    "/System/DriverKit/usr/lib/system/libcorecrypto.dylib",
+ ];
+ 
+ /// Reservation closure of the selected images only. Unselected images have
