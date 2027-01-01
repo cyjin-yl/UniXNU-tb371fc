@@ -300,6 +300,48 @@ static inline bool tb371fc_dpu_frame_count(const Tb371fcDpuState *dpu, const Tb3
     return ops->read32(opaque, dpu->intf_base + TB371FC_DPU_INTF_FRAME_COUNT, out_frames);
 }
 
+/* Derive the work-loop pacing limit from the already running interface.
+ * Two consecutive 0.5–2 s samples must agree. One missing/invalid sample,
+ * a counter reset or a long pause restores the conservative timer. */
+typedef struct {
+    uint64_t start_ns;
+    uint32_t frames, candidate, hz;
+    bool seeded;
+} Tb371fcCadence;
+
+static inline uint32_t tb371fc_cadence_sample(Tb371fcCadence *c, uint32_t limit, uint64_t now_ns,
+                                                bool valid, uint32_t frames) {
+    const uint64_t elapsed = now_ns - c->start_ns;
+    if (!valid || !c->seeded || elapsed > UINT64_C(2000000000)) {
+        c->seeded = valid;
+        c->candidate = c->hz = 60;
+    } else {
+        if (elapsed < UINT64_C(500000000)) return c->hz;
+        const uint32_t delta = frames - c->frames; /* 32-bit counter wrap */
+        uint32_t observed = 60;
+        const uint32_t rates[] = {90, 120, 144};
+        for (unsigned i = 0; i < 3; ++i) {
+            const uint32_t hz = rates[i];
+            if (hz > limit) break;
+            /* One boundary frame of uncertainty, plus half a frame for sampling jitter. */
+            const uint32_t expected = (uint32_t)((elapsed * hz + 500000000u) / 1000000000u);
+            if (delta >= expected - 1 && delta <= expected + 1) observed = hz;
+        }
+        c->hz = observed == c->candidate ? observed : 60;
+        c->candidate = observed;
+    }
+    c->start_ns = now_ns;
+    c->frames = frames;
+    return c->hz;
+}
+
+/* Missed one deadline during a copy? Keep the original phase, skipping
+ * expired deadlines in constant time instead of waiting another full tick. */
+static inline uint64_t tb371fc_next_blank(uint64_t previous, uint64_t now, uint64_t period) {
+    if (!previous || previous > now || now - previous >= period * 8u) return now + period;
+    return now + (period - (now - previous) % period);
+}
+
 static inline bool tb371fc_dpu_flip_pending(const Tb371fcDpuState *dpu, const Tb371fcDpuOps *ops,
                                             void *opaque) {
     if (!dpu || !dpu->active || !ops || !ops->read32) return false;

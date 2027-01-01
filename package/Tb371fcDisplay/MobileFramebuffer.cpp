@@ -84,6 +84,34 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     IOTimerEventSource *blank;
     Tb371fcDpuState dpu;
     uint64_t interval, next;
+    Tb371fcCadence cadence;
+    uint32_t rateLimit, frameRegister;
+    uint64_t windowStart, maxPresent, presentTotal;
+    uint32_t windowSwaps, windowOver, windowUnchanged, windowLate;
+    void sampleCadence() {
+        uint64_t nowNs = 0;
+        absolutetime_to_nanoseconds(mach_absolute_time(), &nowNs);
+        uint32_t frames = 0;
+        const bool valid = load<uint32_t>(this, kPowerState) && dpuRead32(this, frameRegister, &frames);
+        const uint32_t oldHz = cadence.hz;
+        const uint32_t hz = tb371fc_cadence_sample(&cadence, rateLimit, nowNs, valid, frames);
+        if (hz != oldHz) {
+            clock_interval_to_absolutetime_interval(1000000000u / hz, 1, &interval);
+            IOLog("TB FB: work-loop %u Hz, DPU counter %u valid %u\n", hz, frames, unsigned(valid));
+        }
+        if (!windowStart) windowStart = nowNs;
+        if (nowNs - windowStart >= 10000000000ull) {
+            uint64_t totalNs = 0, maxNs = 0;
+            absolutetime_to_nanoseconds(presentTotal, &totalNs);
+            absolutetime_to_nanoseconds(maxPresent, &maxNs);
+            IOLog("TB FB: window %llu us, tick %u Hz, counter %u valid %u, %u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us\n",
+                (nowNs - windowStart) / 1000, hz, frames, unsigned(valid), windowSwaps, windowUnchanged, windowLate,
+                windowOver, totalNs / 1000, maxNs / 1000);
+            windowStart = nowNs;
+            maxPresent = presentTotal = 0;
+            windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+        }
+    }
     uint32_t width, height, panelStride, reported;
     uint32_t presents, unchanged, engineCopies, late;
     uint64_t copyTime, statsAt;
@@ -142,7 +170,8 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     void arm() {
         if (!blank || armed) return;
         const uint64_t now = mach_absolute_time();
-        next = next + interval > now ? next + interval : now + interval;
+        next = rateLimit ? tb371fc_next_blank(next, now, interval)
+                         : (next + interval > now ? next + interval : now + interval);
         armed = true;
         blank->wakeAtTime(next);
     }
@@ -151,6 +180,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
 
     void verticalBlank() {
         armed = false;
+        if (rateLimit) sampleCadence();
         retirePreviousDpuSurface();
         if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
             void *following = load<void *>(request, kNext);
@@ -178,7 +208,18 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                 entry[2] = load<IOSurface *>(this, kDisplayedSurfaces + 8) ? int32_t(at.x) : -1; entry[3] = int32_t(at.y);
                 tb371fc_cursor_traced = tb371fc_cursor_traced + 1;
             }
+            const uint64_t began = rateLimit ? mach_absolute_time() : 0;
+            const uint32_t oldUnchanged = unchanged, oldLate = late;
             const unsigned shown = present(layers);
+            if (rateLimit) {
+                const uint64_t ticks = mach_absolute_time() - began;
+                presentTotal += ticks;
+                if (ticks > maxPresent) maxPresent = ticks;
+                ++windowSwaps;
+                windowUnchanged += unchanged - oldUnchanged;
+                windowLate += late - oldLate;
+                if (ticks > interval) ++windowOver;
+            }
             if (reported < 8) {++reported; IOLog("TB FB: swap %u layers %x shown %x\n", swap, layers, shown);}
         }
         const bool clients = load<void *>(this, kVsyncClients) != nullptr;
@@ -460,16 +501,26 @@ public:
         store(this, kConnected, uint8_t(1));
         uint32_t dpuFlip = 0;
         PE_parse_boot_argn("tb371fc-dpu-flip", &dpuFlip, sizeof(dpuFlip));
-        if (dpuFlip) {
+        // This option measures the loader's mode. It never sets a DSI clock or enables page flips.
+        rateLimit = 0;
+        PE_parse_boot_argn("tb371fc-display-hz", &rateLimit, sizeof(rateLimit));
+        if (rateLimit != 90 && rateLimit != 120 && rateLimit != 144) rateLimit = 0;
+        cadence = {};
+        next = windowStart = maxPresent = presentTotal = 0;
+        windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+        if (dpuFlip || rateLimit) {
             IODeviceMemory *mdss = IODeviceMemory::withRange(TB371FC_MDSS_BASE, TB371FC_MDSS_MMIO_SIZE);
             if (mdss) dpuMmio = mdss->map(kIOMapAnywhere | kIOMapInhibitCache);
             OSSafeReleaseNULL(mdss);
             if (dpuMmio && tb371fc_dpu_probe(&dpu, &dpuOps(), this, base, panelStride, width, height)) {
-                IOLog("TB FB: DPU page-flip active (ctl %u intf %u pipes %u flush %#x)\n",
+                frameRegister = dpu.intf_base + TB371FC_DPU_INTF_FRAME_COUNT;
+                dpu.active = dpuFlip != 0;
+                if (dpu.active) IOLog("TB FB: DPU page-flip active (ctl %u intf %u pipes %u flush %#x)\n",
                     dpu.ctl_index, dpu.intf_index, dpu.pipe_count, dpu.flush_mask);
             } else {
                 OSSafeReleaseNULL(dpuMmio);
-                IOLog("TB FB: DPU page-flip requested but no active linear scanout pipe matched; using CPU copy\n");
+                rateLimit = 0;
+                IOLog("TB FB: no matching DPU pipe, keeping 60 Hz work-loop and copy path\n");
             }
         }
         IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);

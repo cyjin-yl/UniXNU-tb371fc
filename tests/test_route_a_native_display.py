@@ -148,7 +148,41 @@ static bool fake_write32(void *opaque, uint32_t off, uint32_t val) {
 
 static void fake_barrier(void *opaque) { ((FakeDpu *)opaque)->barriers++; }
 
+static void test_cadence(void) {
+    const uint64_t half = 500000000;
+    const uint32_t modes[] = {60, 90, 120, 144};
+    for (unsigned mode = 0; mode < 4; ++mode) {
+        Tb371fcCadence c = {0};
+        const uint32_t hz = modes[mode], base = UINT32_MAX - 20;
+        assert(tb371fc_cadence_sample(&c, 144, 0, true, base) == 60);
+        assert(tb371fc_cadence_sample(&c, 144, half - 1, true, base + hz/2) == 60);
+        assert(tb371fc_cadence_sample(&c, 144, half, true, base + hz/2) == 60);
+        assert(tb371fc_cadence_sample(&c, 144, 2*half, true, base + hz) == hz);
+        assert(tb371fc_cadence_sample(&c, 144, 3*half, true, base + hz + hz/2 + 1) == hz);
+        assert(tb371fc_cadence_sample(&c, 144, 3*half + 1, false, 0) == 60);
+        assert(tb371fc_cadence_sample(&c, 144, 4*half, true, 17) == 60);
+    }
+    Tb371fcCadence c = {0};
+    for (uint32_t i = 0; i <= 3; ++i)
+        assert(tb371fc_cadence_sample(&c, 120, i*half, true, i*72) == 60); /* above cap */
+    assert(tb371fc_cadence_sample(&c, 144, 4*half, true, 288) == 60);
+    assert(tb371fc_cadence_sample(&c, 144, 5*half, true, 360) == 144);
+    assert(tb371fc_cadence_sample(&c, 144, 6*half, true, 360) == 60); /* stopped */
+    assert(tb371fc_cadence_sample(&c, 144, 7*half, true, 420) == 60);
+    assert(tb371fc_cadence_sample(&c, 144, 8*half, true, 480) == 120);
+    assert(tb371fc_cadence_sample(&c, 144, 9*half, true, 3) == 60); /* reset */
+    assert(tb371fc_cadence_sample(&c, 144, 10*half, true, 75) == 60);
+    assert(tb371fc_cadence_sample(&c, 144, 11*half, true, 147) == 144);
+    assert(tb371fc_cadence_sample(&c, 144, 16*half, true, 507) == 60); /* idle */
+    assert(tb371fc_next_blank(0, 43, 10) == 53);
+    assert(tb371fc_next_blank(40, 49, 10) == 50);
+    assert(tb371fc_next_blank(40, 50, 10) == 60);
+    assert(tb371fc_next_blank(40, 61, 10) == 70);
+    assert(tb371fc_next_blank(40, 123, 10) == 133);
+}
+
 int main(void) {
+    test_cadence();
     const Tb371fcDpuOps ops = {fake_read32, fake_write32, fake_barrier};
     FakeDpu hw;
     Tb371fcDpuState dpu;
