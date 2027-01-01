@@ -55,13 +55,14 @@ UNITS = {
     "package/QcaBluetooth/BluetoothHost.c": (),
     "package/QcaBluetooth/BluetoothPort.cpp": (),
     "package/Tb371fcCpu/SharedInterrupts.cpp": (),
+    "package/Tb371fcUsbHost/UsbPort.c": (),
 }
 HEADERS = ("package/Tb371fcInput/Tb371fcPointer.h", "package/Tb371fcInput/Tb371fcEngine.h", "package/Tb371fcInput/Tb371fcPmic.h", "package/Tb371fcInput/Charging.h", "package/Tb371fcCpu/SharedInterrupts.h", "package/Tb371fcButtons/Tb371fcButtonsCore.h",
            "package/Tb371fcTouch/Tb371fcTouchBoard.h", "package/Tb371fcTouch/Tb371fcTouchPublish.h",
            "package/Tb371fcTouch/Tb371fcTouchReport.h", "package/QcomGeniSpi/GeniSpi.h", "package/NovatekProtocol/NvtProtocol.h",
            "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h", "package/RootFile/RootFile.h", "package/QcomDsp/Dsp.h",
            "package/QcomDsp/QcomScm.h", "package/QcomDsp/Rpmh.h", "package/QcomDsp/Sound.h", "package/QcomDsp/SoundHost.h", "package/QcomDsp/Microphone.h", "package/QcomDsp/Fastrpc.h", "package/QcomDsp/SensorsHost.h", "package/QcomDsp/Amplifier.h",
-           "package/QcaBluetooth/Controller.h")
+           "package/QcaBluetooth/Controller.h", "package/Tb371fcUsbHost/UsbPort.h", "package/Tb371fcUsbHost/PciConfig.h")
 OWN = 272
 # The I2C and SPI engines and the Novatek protocol are in the kernel's board archive already.
 # The family's methods that the driver replaces or calls. The pure one is signed with this hash and has no symbol.
@@ -92,9 +93,11 @@ INHERITED = {
 
 
 class Family(display.Family):
+    FAMILY, CLASS, DRIVER, SOURCE, NAME = FAMILY, CLASS, DRIVER, SOURCE, "HID"
+
     def __init__(self, raw):
         self.raw, self.root = raw, header(raw)
-        self.members = {name: member(raw, self.root, name) for name in (KERNEL, FAMILY)}
+        self.members = {name: member(raw, self.root, name) for name in (KERNEL, self.FAMILY)}
         self.names, self.owner = {}, {}
         for owner, image in self.members.items():
             for name, records in imports.symbols(raw, image).items():
@@ -102,7 +105,7 @@ class Family(display.Family):
                     if record["kind"] & 0xe == 0xe:
                         self.names.setdefault(record["value"], set()).add(name)
                         self.owner.setdefault(name, []).append((owner, record["value"]))
-        fixups, table = kernel_fixups(raw, self.root), self.address(f"__ZTV{len(CLASS)}{CLASS}") + 16
+        fixups, table = kernel_fixups(raw, self.root), self.address(f"__ZTV{len(self.CLASS)}{self.CLASS}") + 16
         self.slots, self.targets = [], set()
         while (pointer := fixups.get(table + 8 * len(self.slots))) is not None:
             self.slots.append((self.names.get(pointer[0], {"?"}), pointer[3]))
@@ -110,15 +113,15 @@ class Family(display.Family):
 
     def size(self):
         """The size registered with this class's metaclass: "add x0, x0, #page offset" and then "mov w3, #size" before the call."""
-        start, meta = self.address(f"__GLOBAL__sub_I_{CLASS}.cpp"), self.address(f"{PREFIX}10gMetaClassE")
-        words = struct.unpack_from("<36I", self.raw, self.members[FAMILY].offset(start, 144))
+        start, meta = self.address(f"__GLOBAL__sub_I_{self.CLASS}.cpp"), self.address(f"__ZN{len(self.CLASS)}{self.CLASS}10gMetaClassE")
+        words = struct.unpack_from("<36I", self.raw, self.members[self.FAMILY].offset(start, 144))
         sizes, target = [], None
         for word in words:
             if word & 0xffc003ff == 0x91000000:
                 target = word >> 10 & 0xfff
             elif word & 0xffe0001f == 0x52800003 and target == meta & 0xfff:
                 sizes.append(word >> 5 & 0xffff)
-        require(len(sizes) == 1, "the family's static constructor does not register exactly one size for " + CLASS)
+        require(len(sizes) == 1, "the family's static constructor does not register exactly one size for " + self.CLASS)
         return sizes[0]
 
     def declaration(self):
@@ -148,20 +151,23 @@ class Family(display.Family):
             f"    uint8_t family[{self.size():#x} - sizeof(IOService)];", "};",
             f"static_assert(sizeof({CLASS}) == {self.size():#x});", ""])
 
+    def pure_method(self, index):
+        return "newReportDescriptor"
+
     def check_vtable(self, data):
         """Every slot the compiler wrote is the original's, or the driver's method of the same name."""
         relocations, defined = display.object_relocations(data)
-        table, replaced = defined[f"__ZTVN12_GLOBAL__N_1{len(DRIVER)}{DRIVER}E"] + 16, []
+        table, replaced = defined[f"__ZTVN12_GLOBAL__N_1{len(self.DRIVER)}{self.DRIVER}E"] + 16, []
         for index, (names, _) in enumerate(self.slots):
             actual = relocations.get(table + 8 * index)
             require(actual is not None, f"driver vtable slot {index} is empty")
             if actual in names or actual == display.RESERVED.get(index):
                 continue
-            require(DRIVER in actual, f"driver vtable slot {index} is {actual}, the original is {min(names)}")
+            require(self.DRIVER in actual, f"driver vtable slot {index} is {actual}, the original is {min(names)}")
             if index in (0, 1):
                 require("D" in actual[-4:], "destructor slot differs")
             elif display.PURE in names:
-                require("newReportDescriptor" in actual, f"pure slot {index} differs")
+                require(self.pure_method(index) in actual, f"pure slot {index} differs")
             else:
                 require(any(f"{len(m)}{m}E" in actual for m in map(display.method_name, names)),
                         f"driver vtable slot {index} replaces another method")
@@ -171,20 +177,20 @@ class Family(display.Family):
 
     def contract(self, undefined, known):
         """Bind what the driver leaves undefined and neither the kernel nor the other new units define."""
-        image, bindings = self.members[FAMILY], {}
+        image, bindings = self.members[self.FAMILY], {}
         starts = sorted(function_starts(self.raw, image))
         for name in sorted(undefined - known):
-            found = [item for item in self.owner.get(name, []) if item[0] == FAMILY]
-            require(len(found) == 1, "neither the kernel nor the HID family defines " + name)
+            found = [item for item in self.owner.get(name, []) if item[0] == self.FAMILY]
+            require(len(found) == 1, f"neither the kernel nor the {self.NAME} family defines " + name)
             target = found[0][1]
             require(target in starts, name + " is not a function of the family")
             code = next(s for s in image.code if s["addr"] <= target < s["addr"] + s["size"])
             end = min([a for a in starts if a > target] + [code["addr"] + code["size"]])
             blob = self.raw[image.offset(target, end - target):][:end - target]
-            bindings[name] = dict(kind="function", provider=FAMILY, target=hex(target), function_bytes=end - target,
+            bindings[name] = dict(kind="function", provider=self.FAMILY, target=hex(target), function_bytes=end - target,
                                   function_sha256=hashlib.sha256(blob).hexdigest(), evidence=dict(symbol=name))
         return (json.dumps(dict(schema=imports.NAMED_SCHEMA, source_sha256=hashlib.sha256(self.raw).hexdigest(),
-                                provider=FAMILY, bindings=bindings), indent=1, sort_keys=True) + "\n").encode()
+                                provider=self.FAMILY, bindings=bindings), indent=1, sort_keys=True) + "\n").encode()
 
 
 def firmware_source(firmware):
@@ -230,17 +236,21 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     out.mkdir()
     for path in (Path(__file__), *(crypto.ROOT / name for name in HEADERS)):
         journal.protect(path)
-    family = Family(Path(journal.protect(kernelcache.resolve())["path"]).read_bytes())
-    declaration = out / "HidDevice.generated.h"
-    declaration.write_text(family.declaration())
-    journal.protect(declaration)
+    import route_a_native_usb as usb                # which builds on this module
+    raw = Path(journal.protect(kernelcache.resolve())["path"]).read_bytes()
+    family, bridge = Family(raw), usb.Family(raw)
+    declaration, bridged = out / "HidDevice.generated.h", out / "PciHostBridge.generated.h"
+    for path, text in ((Path(usb.__file__), None), (declaration, family.declaration()), (bridged, bridge.declaration())):
+        if text:
+            path.write_text(text)
+        journal.protect(path)
     records = {}
     for suffix, name in adreno.RECIPES.items():
         recipe = root / adreno.RECIPE_DIRECTORY / name
         journal.protect(recipe)
         records[suffix] = json.JSONDecoder().raw_decode(recipe.read_text())[0]
-    units, defined, undefined = {}, set(), set()
-    for name, includes in {SOURCE: (), **UNITS}.items():
+    units, defined, undefined, replaced = {}, set(), set(), {}
+    for name, includes in {SOURCE: (), **UNITS, usb.SOURCE: ("package/Tb371fcCpu",)}.items():
         source, output = crypto.ROOT / name, out / (Path(name).stem + ".input.o")
         record = records[source.suffix]
         argv = adreno.unit_command(record, source, output, [out, source.parent, *(crypto.ROOT / path for path in includes)])
@@ -250,10 +260,14 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         macos.compile_command(journal, argv, "native-input-" + Path(name).stem, cwd=Path(record["directory"]), env=environment, timeout=300)
         data = output.read_bytes()
         defined |= display.external_names(data, True)
-        undefined |= display.external_names(data, False)
         units[name] = journal.protect(output)
-        if name == SOURCE:
-            replaced = family.check_vtable(data)
+        for owner in (family, bridge):
+            if name == owner.SOURCE:
+                replaced[name] = owner.check_vtable(data)
+        if name == usb.SOURCE:
+            foreign = display.external_names(data, False)
+        else:
+            undefined |= display.external_names(data, False)
     if wifi_sources:
         added = compile_wifi(journal, out, records[".c"], wifi_sources, compiler_sha256, environment)
         units.update(added)
@@ -269,7 +283,8 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     journal.execute([*assembler, str(blob), "-o", str(embedded)], "native-input-firmware", env=environment)
     units["touch-firmware"] = journal.protect(embedded)
     defined |= display.external_names(embedded.read_bytes(), True)
-    contract = family.contract(undefined, defined | display.external_names(kernel, True))
+    known = defined | display.external_names(kernel, True)
+    contract = imports.merged(family.contract(undefined, known), bridge.contract(foreign, known))
     own = len(json.loads(contract)["bindings"])
     contract = imports.merged(contract, Path(shown["contract"]["path"]).read_bytes())
     require(rows.count(shown["imports"]["path"]) == 1, "the display's import object is not linked once")
@@ -280,7 +295,8 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     journal.protect(assembly)
     journal.execute([*assembler, str(assembly), "-o", str(cells)], "native-input-imports", env=environment)
     shown.update(imports=journal.protect(cells), contract=journal.protect(out / "contract.json"))
-    return dict(units=units, declaration=journal.protect(declaration), vtable_slots=len(family.slots), replaced_slots=replaced,
+    return dict(units=units, declaration=journal.protect(declaration), vtable_slots=len(family.slots), replaced_slots=replaced[SOURCE],
+                usb_host=dict(declaration=journal.protect(bridged), vtable_slots=len(bridge.slots), replaced_slots=replaced[usb.SOURCE]),
                 bindings=own, touch_firmware=firmware is not None, runs_only_with="tb371fc-touch and tb371fc-keyboard boot-args",
                 guest_execution_verified=False), [*rows, *(unit["path"] for unit in units.values()), str(cells)]
 

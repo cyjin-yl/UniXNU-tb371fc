@@ -2714,6 +2714,30 @@
       "component": "touch-v121"
     },
     {
+      "path": "package/Tb371fcUsbHost/HostBridge.cpp",
+      "sha256": "fa8fa28c7c07fdd1db860ae6858dc9efbd33141171428933e64e765af2761165",
+      "bytes": 11901,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcUsbHost/PciConfig.h",
+      "sha256": "970708f8bbf055d45cf888a7e2e21d9ce09be13548460c9a3531f0dd9fd2b5bd",
+      "bytes": 1328,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcUsbHost/UsbPort.c",
+      "sha256": "583d0a0e4105f45510a6e051f42906c371b679fe7c4ed4900506b6db8e1dda00",
+      "bytes": 7098,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcUsbHost/UsbPort.h",
+      "sha256": "0580f4bc6a63532cf151de91d19e7adb6add06769c9b4f5ba7b8f8b48b1aee04",
+      "bytes": 1485,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/UfsProducerGate/ProducerGate.c",
       "sha256": "b550aa2cedd3b11bee1827253016a8d93243c0004787da74be2ab177db177545",
       "bytes": 5051,
@@ -2749,8 +2773,8 @@
     },
     {
       "path": "patches/route-a-first-light-phase2a-12377.patch",
-      "bytes": 5125,
-      "sha256": "bd9b003f206b877a39c7f3a6feb96c7044e046ef2807440d0c1410cd2eba8b02"
+      "bytes": 5676,
+      "sha256": "a89a260ded8fe3c82c191aa51ab3ebf3ad1563054c3e947a10836c16ac463691"
     },
     {
       "path": "patches/route-a-macos-boot-progress-12377.patch",
@@ -4053,8 +4077,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 22989,
-      "sha256": "f1e491bebb6d401f9320c218654520817b7d7528248f8f0fb5a2615abca8ff2d"
+      "bytes": 23438,
+      "sha256": "f84525c2ae76ea345ecbd45e4dda5a0df086d1676d1d042708d1bab775b10946"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7260,8 +7284,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "2c3bd05b23ba2205edcf80fbb684d92a745d6fb40806476d9e3cb535b7603cdf",
-      "bytes": 18794,
+      "sha256": "2670527ac0e9974fb86b0c31e9bbb840a38b05acd1a30200898eceb8e5dc5e51",
+      "bytes": 19880,
       "component": "route-a-macos"
     },
     {
@@ -7649,5 +7673,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 952
+  "file_count": 956
 }
