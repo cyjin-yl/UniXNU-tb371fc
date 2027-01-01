@@ -54,7 +54,7 @@ int prepare() {
     if (const int error = sound_host_prepare()) return error;
     if (!memory) {
         memory = OSSharedPtr<IOBufferMemoryDescriptor>(IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
-            IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapInhibitCache),
+            IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapWriteCombineCache),
             SOUND_PERIODS * RECORD_PERIOD_BYTES, 0xffffff000ull), OSNoRetain);
         if (!memory || memory->prepare() != kIOReturnSuccess) {memory.reset(); return ENOMEM;}
         (void)rpmh_regulator_on("smpa4", 1800);                         // on in any case, half of the board lives from it
@@ -142,7 +142,7 @@ int controlMicrophone(dev_t, u_long command, caddr_t data, int, struct proc *) {
         while ((before = __atomic_load_n(&sequence, __ATOMIC_ACQUIRE)) & 1) IODelay(1);
         position->frames = uint64_t(seenPeriods) * SOUND_FRAMES;
         position->time = seenAt;
-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        __asm__ volatile("dmb sy" ::: "memory");
     } while (before != __atomic_load_n(&sequence, __ATOMIC_RELAXED));
     return 0;
 }

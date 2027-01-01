@@ -28,7 +28,7 @@ constexpr uint32_t kMessage = 4096, kWaiting = 64;                       // of t
 using Memory = OSSharedPtr<IOBufferMemoryDescriptor>;
 Memory shared(uint64_t size) {
     Memory memory(IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
-        IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapInhibitCache), size, 0xffffc000ull),
+        IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapWriteCombineCache), size, 0xffffc000ull),
         OSNoRetain);
     if (memory && memory->prepare() != kIOReturnSuccess) memory.reset();
     if (memory) bzero(memory->getBytesNoCopy(), size);

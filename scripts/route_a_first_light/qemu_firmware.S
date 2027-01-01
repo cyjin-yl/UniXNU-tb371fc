@@ -8,7 +8,10 @@
 // strict monitor. It traps the accesses a hypervisor may refuse: the EL1
 // physical timer, ACTLR_EL1, set/way cache maintenance and implementation
 // defined registers. Each trap is recorded and skipped, never hidden. SMC
-// answers only PSCI_VERSION and CPU_ON; all calls are recorded.
+// answers PSCI_VERSION and CPU_ON; all calls are recorded. To the loader of
+// signed images (PAS) it says yes for the two DSPs, without looking at the
+// image and without a DSP: the kernel then writes the firmware to its place
+// and waits for a DSP that never speaks.
 //
 // CPU_ON needs the board's secure-release-all=on, which starts every processor
 // here: the other seven wait in EL3 for their mailbox. Without it CPU_ON
@@ -170,7 +173,22 @@ smc:
   movk w2, #3
   cmp w0, w2
   b.eq cpu_on
-  movz x2, #0x8400, lsl #16
+  movz w2, #0x4200, lsl #16
+  movk w2, #0x200
+  sub w2, w0, w2
+  cmp w2, #6                    // PAS: image 1, memory 2, start 5, stop 6
+  b.hi 1f
+  mov w3, #0x66
+  lsr w3, w3, w2
+  tbz w3, #0, 1f
+  ldr x2, [sp, #24]             // the saved x2: which processor
+  cmp x2, #1                    // ADSP
+  ccmp x2, #12, #4, ne          // SLPI
+  b.ne 1f
+  str xzr, [sp, #16]            // x1, the service's own answer
+  mov x0, xzr
+  b 8f
+1: movz x2, #0x8400, lsl #16
   cmp w0, w2
   mov x0, #-1                   // NOT_SUPPORTED
   movz x3, #1

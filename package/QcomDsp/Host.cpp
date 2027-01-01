@@ -148,7 +148,7 @@ int load(const Dsp &dsp, const uint8_t *file, size_t size) {
         || first.filesz > size || table.offset > size || table.filesz > size - table.offset) return ENOEXEC;
     const size_t bytes = (size_t(first.filesz) + table.filesz + 0xfff) & ~size_t(0xfff);
     auto metadata = OSSharedPtr<IOBufferMemoryDescriptor>(IOBufferMemoryDescriptor::inTaskWithPhysicalMask(kernel_task,
-        IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapInhibitCache), bytes, 0xfffffff000ull),
+        IOOptionBits(kIODirectionInOut) | IOOptionBits(kIOMemoryPhysicallyContiguous) | IOOptionBits(kIOMapWriteCombineCache), bytes, 0xfffffff000ull),
         OSNoRetain);
     if (!metadata || metadata->prepare() != kIOReturnSuccess) return ENOMEM;
     uint8_t *copy = static_cast<uint8_t *>(metadata->getBytesNoCopy());
@@ -168,8 +168,9 @@ int load(const Dsp &dsp, const uint8_t *file, size_t size) {
         for (unsigned i = 0; i < count; ++i) {
             const Header h = header(i);
             if (!loads(h)) continue;
-            if (h.filesz > h.memsz || h.offset > size || h.filesz > size - h.offset || h.phys - base + h.memsz > dsp.size) return ENOEXEC;
-            memcpy(region + (h.phys - base), file + h.offset, h.filesz);
+            // A segment without contents may name a place behind the end of the file: the last one of the tablet's ADSP does.
+            if (h.filesz > h.memsz || (h.filesz && (h.offset > size || h.filesz > size - h.offset)) || h.phys - base + h.memsz > dsp.size) return ENOEXEC;
+            if (h.filesz) memcpy(region + (h.phys - base), file + h.offset, h.filesz);
             bzero(region + (h.phys - base) + h.filesz, h.memsz - h.filesz);
         }
         barrier();

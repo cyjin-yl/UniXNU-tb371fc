@@ -3814,8 +3814,8 @@
       "component": "route-a-macos",
       "source": "Project-owned synthetic EL3/EL2 fixture for QEMU; it contains no vendor firmware.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 6552,
-      "sha256": "79aa7acb1c302ea9c345d4775a788a9475493e2a191f92e1d40bac55a0908ef9"
+      "bytes": 7198,
+      "sha256": "184c82a62801882fa4209a73e90f59ca498acf4b6b8ffdf30b8416856296d0a6"
     },
     {
       "path": "scripts/route_a_first_light/qemu_firmware.ld",
@@ -5352,8 +5352,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12156,
-      "sha256": "9db16a31617a142cacbfa74d57d3e37bf521884057155c0d0487d98a1b6ad78c"
+      "bytes": 12400,
+      "sha256": "2280cceef7bc525d5cff6900654ffed142b9aead93c45ddb1f9a7f72d4042896"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7350,8 +7350,8 @@
     },
     {
       "path": "package/QcomDsp/Dsp.c",
-      "sha256": "2022e44a8a7890827ba993c8daadd5e267835ff7c0b031f5da1fed2b8ee29570",
-      "bytes": 25460,
+      "sha256": "e9f35cf21bac450cec77bad2339ba15ae5846643629a62c151599514212bdd55",
+      "bytes": 25583,
       "component": "route-a-macos"
     },
     {
@@ -7362,8 +7362,8 @@
     },
     {
       "path": "package/QcomDsp/Host.cpp",
-      "sha256": "a256972ee55f732fdf198704e51c2fb86fcacf1d4f8c16403ea7c30a89ec20b7",
-      "bytes": 13729,
+      "sha256": "a65573b7ae07aac98cfa5b8359e81f7dc65f6227156e619a8b8de5ea8a0737ee",
+      "bytes": 13891,
       "component": "route-a-macos"
     },
     {
@@ -7422,8 +7422,8 @@
     },
     {
       "path": "package/QcomDsp/SoundHost.cpp",
-      "sha256": "669e2d75305cd7a6d1749899a82a34ba135de548a858f353349b2edda691b11c",
-      "bytes": 8326,
+      "sha256": "ec8011e8588615ac568407c2d1fef6c274ea98b17624bfbd69d4bb5f6fada6b3",
+      "bytes": 8331,
       "component": "route-a-macos"
     },
     {
@@ -7446,8 +7446,8 @@
     },
     {
       "path": "package/QcomDsp/SensorsHost.cpp",
-      "sha256": "e94e7ce7822ec4ff33b50507f72a27b8db65186d8a3ee00e88f61ecb40df029e",
-      "bytes": 12783,
+      "sha256": "3a46aee2cc9cccdf25bb1a10438e7493f569f17b4bae2997bc11b4bccce24ce5",
+      "bytes": 12788,
       "component": "route-a-macos"
     },
     {
@@ -7470,8 +7470,8 @@
     },
     {
       "path": "package/QcomDsp/MicrophoneHost.cpp",
-      "sha256": "bffb5ef3dc4b9b39dc14c9bcc0f4016386f75dada74e75513432eee39c12e00e",
-      "bytes": 7272,
+      "sha256": "0f71c3e80848a871a049efa3a22c8b3f8cf32b585029c9c0c7bb69a803f03afd",
+      "bytes": 7277,
       "component": "route-a-macos"
     },
     {

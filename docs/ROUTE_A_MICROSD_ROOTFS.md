@@ -130,6 +130,10 @@ boots Fedora. No partition is changed, and XNU only reads.
 - `sudo python3 scripts/route_a_tb371fc_hw_loader/card_root.py ROOT.img /mnt/sd/.../macos-desktop.img [--replace]` puts
   the image there without gaps, reads the sectors back, and prints `lba=`, `sectors=` and the hash. An exFAT file may be
   larger than 4 GiB, a FAT one not.
+- When `card_root.py` finds no free run although the card has the space: exFAT goes on behind the last place it gave, and
+  small holes at the start come first. What worked on 2027-01-01: delete the old image, unmount and mount the card,
+  fill the small holes with one file (`fallocate -l 860M filler`; the size is that of the holes), run `card_root.py`,
+  delete the filler.
 - The kernel checks both GPT copies, that the partition is a basic-data one, and that the whole range is inside it.
   It does not read exFAT. The owner manifest signs every 4 KiB block, so a file that was moved, changed or
   defragmented fails authentication instead of being used.

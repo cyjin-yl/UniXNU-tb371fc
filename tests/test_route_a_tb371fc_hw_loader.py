@@ -54,7 +54,7 @@ class HardwarePayload(unittest.TestCase):
         self.assertEqual(used, self.layout["adt_bytes"])
         chosen = root["children"]["chosen"]["properties"]
         self.assertEqual(struct.unpack("<QQ", chosen["dram-base"] + chosen["dram-size"]),
-                         (0xC0000000, pack.DEFAULT_RAM_SIZE))
+                         (0x80000000, 0x40000000 + pack.DEFAULT_RAM_SIZE))  # the DSPs' memory is DRAM as well
         # Without it DTrace's sdt_init asserts in ml_unsafe_kernel_text.
         self.assertEqual(chosen["kernel-ctrr-to-be-enabled"], bytes(4))
         self.assertEqual(set(root["children"]["arm-io"]["children"]), {"gic"})
