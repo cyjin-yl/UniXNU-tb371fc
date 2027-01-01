@@ -33,6 +33,7 @@
 #include "route_a_tb371fc_ufs_gpt_slice.h"
 #include "route_a_owner_ufs_root.h"
 #include "sdcc2.h"
+#include "hash_table.h"
 #include "ram_root.h"
 #include "verified_root.h"
 
@@ -77,6 +78,17 @@ constexpr const char *kClass = "RouteATb371fcUfsBlock";
 struct vr_view gVerifiedView;
 struct route_a_ufs_slice gActiveSlice;
 bool gSdRoot;
+uint64_t gRootBytes;    // the root in the slice: all of it, or what is before the hash table
+
+// The hash table on the card, for a manifest that signs the table (hash_table.h). Groups of it stay in memory.
+struct HashGroup {
+    uint64_t number;    // plus one; 0: nothing here
+    uint8_t bytes[kTbGroup * kTbBlock];
+};
+constexpr uint64_t kHashGroups = 512;   // 8 MiB, the hashes of 1 GiB
+uint64_t gTableAt;      // in the slice; 0: the manifest has the hashes of the root itself
+HashGroup *gHashGroups;
+IOLock *gHashLock;
 
 // Route even incomplete SD requests into the rejecting path before UFS open.
 static bool sdRequested()
@@ -323,8 +335,9 @@ static int copyOwnerManifest(uint64_t capacity, const uint8_t **bytes, size_t *l
         blocks > (SIZE_MAX - prefix) / 32) {
         return EAUTH;
     }
-    const uint64_t expected = prefix + blocks * 32;
-    if (range.length != expected || expected > boot->memSize / 2 ||
+    // As many hashes as the slice has blocks, or fewer: then they are those of the hash table.
+    const uint64_t expected = range.length;
+    if (expected <= prefix || (expected - prefix) % 32 || (expected - prefix) / 32 > blocks || expected > boot->memSize / 2 ||
         expected > SIZE_MAX - 0x3fff || (range.paddr & 0x3fff) ||
         !boot->memSize || boot->physBase > UINT64_MAX - boot->memSize ||
         boot->topOfKernelData <= boot->physBase ||
@@ -353,12 +366,68 @@ static int copyOwnerManifest(uint64_t capacity, const uint8_t **bytes, size_t *l
     return 0;
 }
 
+static int sliceRead(uint64_t offset, void *bytes, size_t length)
+{
+    return gSdRoot
+        ? sdcc2_slice_read(&gActiveSlice, RouteASdcc2Read, nullptr, offset, bytes, length)
+        : route_a_ufs_slice_read(&gActiveSlice, rawUfsRead, nullptr, offset, bytes, length);
+}
+
+static int openHashTable(uint64_t capacity)
+{
+    const uint64_t table = gVerifiedView.image_bytes;
+    auto *head = static_cast<uint8_t *>(IOMalloc(kTbBlock));
+    if (!head) { return ENOMEM; }
+    int error = sliceRead(capacity - table, head, kTbBlock);
+    if (!error && vr_verify_block(&gVerifiedView, 0, head, kTbBlock, &vr_xnu_crypto) != VR_OK) { error = EAUTH; }
+    const uint64_t root = error ? 0 : tb_table_root_bytes(head, table, capacity, gVerifiedView.volume_uuid);
+    IOFree(head, kTbBlock);
+    if (error || !root) { return error ? error : EAUTH; }
+    gHashLock = IOLockAlloc();
+    gHashGroups = static_cast<HashGroup *>(IOMallocZeroData(kHashGroups * sizeof(HashGroup)));
+    if (!gHashLock || !gHashGroups) { return ENOMEM; }
+    gTableAt = capacity - table;
+    gRootBytes = root;
+    IOLog("RouteA: root of %llu B, its hash table of %llu B stays on the card\n", root, table);
+    return 0;
+}
+
+// `data` is not trusted before this returns 0. An error number, or -1 when the bytes are not those of the owner.
+static int verifyRootBlock(uint64_t block, const uint8_t *data)
+{
+    if (!gTableAt) { return vr_verify_block(&gVerifiedView, block, data, VR_BLOCK_BYTES, &vr_xnu_crypto) == VR_OK ? 0 : -1; }
+    uint64_t number, offset;
+    tb_table_place(block, &number, &offset);
+    uint8_t expected[32];
+    int error = 0;
+    IOLockLock(gHashLock);
+    HashGroup *group = &gHashGroups[number % kHashGroups];
+    if (group->number != number + 1) {
+        const uint64_t first = 1 + number * kTbGroup, left = gVerifiedView.block_count - first;
+        const uint64_t count = left < kTbGroup ? left : kTbGroup;
+        group->number = 0;
+        error = sliceRead(gTableAt + first * kTbBlock, group->bytes, count * kTbBlock);
+        for (uint64_t i = 0; !error && i != count; ++i) {
+            if (vr_verify_block(&gVerifiedView, first + i, group->bytes + i * kTbBlock, kTbBlock, &vr_xnu_crypto) != VR_OK) { error = -1; }
+        }
+        if (!error) { group->number = number + 1; }
+    }
+    memcpy(expected, group->bytes + offset, sizeof(expected));
+    IOLockUnlock(gHashLock);
+    if (error) { return error; }
+    struct vr_view one = {};
+    one.hashes = expected;
+    one.image_bytes = VR_BLOCK_BYTES;
+    one.block_count = 1;
+    return vr_verify_block(&one, 0, data, VR_BLOCK_BYTES, &vr_xnu_crypto) == VR_OK ? 0 : -1;
+}
+
 static int openVerifiedManifest(uint64_t capacity)
 {
     uint32_t expected = 0;
     if (!__atomic_compare_exchange_n(&route_a_ufs_normal_verified_state, &expected, 1, false,
             __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-        return expected == 2 && gVerifiedView.image_bytes == capacity ? 0 : EAUTH;
+        return expected == 2 && gActiveSlice.byte_length == capacity ? 0 : EAUTH;
     }
     if (!capacity || (capacity % VR_BLOCK_BYTES) || capacity > static_cast<uint64_t>(INT64_MAX)) {
         return failPolicy(VR_FORMAT);
@@ -377,10 +446,19 @@ static int openVerifiedManifest(uint64_t capacity)
         if (snapshot) { IOFree(snapshot, manifestBytes); }
         return failPolicy(static_cast<uint32_t>(result));
     }
-    if (!gVerifiedView.hashes || gVerifiedView.image_bytes != capacity ||
-        gVerifiedView.block_count != capacity / VR_BLOCK_BYTES) {
+    if (!gVerifiedView.hashes || gVerifiedView.image_bytes % VR_BLOCK_BYTES || gVerifiedView.image_bytes > capacity ||
+        gVerifiedView.block_count != gVerifiedView.image_bytes / VR_BLOCK_BYTES) {
         if (snapshot) { IOFree(snapshot, manifestBytes); }
         return failPolicy(VR_FORMAT);
+    }
+    gRootBytes = capacity;
+    if (gVerifiedView.image_bytes != capacity) {
+        const int error = openHashTable(capacity);
+        if (error) {
+            if (snapshot) { IOFree(snapshot, manifestBytes); }
+            failPolicy(VR_HASH_TABLE);
+            return error;
+        }
     }
     __atomic_store_n(&route_a_ufs_normal_verified_status, VR_OK, __ATOMIC_RELAXED);
     __atomic_store_n(&route_a_ufs_normal_verified_state, 2, __ATOMIC_RELEASE);
@@ -423,29 +501,24 @@ static int verifiedSliceRead(uint64_t offset, size_t bytes, uint8_t *snapshot, s
         return EAUTH;
     }
     if (!snapshot || !bytes || bytes > kReadChunk ||
-        offset >= gVerifiedView.image_bytes || bytes > gVerifiedView.image_bytes - offset) {
+        offset >= gRootBytes || bytes > gRootBytes - offset) {
         return EINVAL;
     }
     const uint64_t begin = offset - offset % VR_BLOCK_BYTES;
     const size_t span = snapshotSpan(offset, bytes);
-    if (span > capacity || span > gVerifiedView.image_bytes - begin) {
+    if (span > capacity || span > gRootBytes - begin) {
         return EINVAL;
     }
-    int error = gSdRoot
-        ? sdcc2_slice_read(&gActiveSlice, RouteASdcc2Read, nullptr, begin, snapshot, span)
-        : route_a_ufs_slice_read(&gActiveSlice, rawUfsRead, nullptr, begin, snapshot, span);
+    int error = sliceRead(begin, snapshot, span);
     if (error) {
         __atomic_fetch_add(&route_a_ufs_normal_io_failures, 1, __ATOMIC_RELAXED);
         failPolicy(VR_BLOCK);
     } else {
         for (size_t pos = 0; pos < span; pos += VR_BLOCK_BYTES) {
-            const int result = vr_verify_block(&gVerifiedView,
-                begin / VR_BLOCK_BYTES + pos / VR_BLOCK_BYTES,
-                snapshot + pos,
-                VR_BLOCK_BYTES, &vr_xnu_crypto);
-            if (result != VR_OK) {
-                __atomic_fetch_add(&route_a_ufs_normal_integrity_failures, 1, __ATOMIC_RELAXED);
-                error = failPolicy(static_cast<uint32_t>(result));
+            const int result = verifyRootBlock((begin + pos) / VR_BLOCK_BYTES, snapshot + pos);
+            if (result) {
+                __atomic_fetch_add(result < 0 ? &route_a_ufs_normal_integrity_failures : &route_a_ufs_normal_io_failures, 1, __ATOMIC_RELAXED);
+                error = failPolicy(VR_BLOCK);
                 break;
             }
             __atomic_fetch_add(&route_a_ufs_normal_verified_blocks, 1, __ATOMIC_RELAXED);
@@ -890,7 +963,7 @@ extern "C" int RouteATb371fcUfsNormalBlockPublish(void **blockService)
         route_a_ufs_normal_stage = 6;
         platform = IOService::getPlatform();
         block = RouteATb371fcUfsNormalBlock::withCapacity(
-            gActiveSlice.byte_length,
+            gRootBytes,
             gActiveSlice.mode != ROUTE_A_UFS_SLICE_MODE_RAW_LUN0);
         if (!platform || !block) {
             error = ENOMEM;

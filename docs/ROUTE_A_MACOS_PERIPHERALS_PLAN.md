@@ -8,7 +8,7 @@ State: 2027-01-01.
 |---|---|---|---|
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. Brightness slider of System Settings sets the KTZ8866 (QEMU, 2027-01-01) | GPU copy of the frame, page flip; brightness on the tablet |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
-| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). With it the pen moves the pointer and drags on the tablet, but at the wrong place: the driver took 20 units a pixel (`novatek,stylus-resol-double`) where the controller has the 10 of `novatek,super-resolution`, which comes first in the Linux driver. So the pointer went half the way. Changed, not yet tried on the tablet; pressure and tilt are not yet looked at there either. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
+| Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). With it the pen moves the pointer and drags on the tablet, but at the wrong place: the driver took 20 units a pixel (`novatek,stylus-resol-double`) where the controller has the 10 of `novatek,super-resolution`, which comes first in the Linux driver. So the pointer went half the way. With the right scale the owner reports the pen as fixed on the tablet (2027-01-02 local time); pressure and tilt have not been looked at there yet. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch. QEMU: a command typed on the test keyboard ran in Terminal | A key on the tablet; touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet | Clock offset; writable data volume; the card at 100 MHz (`sdcc2-uhs=1`, host test only) |
 | USB network | – (gadget) | QEMU: macOS configures it by itself (DHCP, IPv6, name server), TCP answers | Try on the tablet |
@@ -77,7 +77,7 @@ Second start the same evening (image v37):
 
 ## Touch and touchpad
 
-Seen working in QEMU on 2027-01-01 (host tests for the gestures); not yet on the tablet.
+Seen working in QEMU on 2027-01-01 (host tests for the gestures). On the tablet the owner reports on 2027-01-02 (local time) that the pointer no longer springs back.
 
 ![A finger held on the desktop opens the menu, with the wide spacing for fingers](images/tb371fc-macos-direct-touch-qemu-2027-01-01.png)
 

@@ -1,0 +1,59 @@
+--- a/apfs/tar.c
++++ b/apfs/tar.c
+@@ -886,7 +886,10 @@
+ 	uint16_t type;
+ 	apfs_setattr_t a;
+ 	int mask, later;
+-	size_t i;
++	size_t i, nkept = 0;
++	char** kept = NULL;
++	uint8_t** keptv = NULL;
++	size_t* keptn = NULL;
+ 
+ 	if(!e->path[0]) {
+ 		apfs_inode_t root;
+@@ -931,6 +934,28 @@
+ 		if(isdir && type == APFS_S_IFDIR && e->type != '1') {
+ 			/* keep the directory, update its attributes below */
+ 		} else {
++			apfs_inode_t old;
++			/* APFS_UNTAR_KEEP: a regular file gives its owner, mode, flags, times and attributes to the one that replaces it */
++			if(getenv("APFS_UNTAR_KEEP") && type == APFS_S_IFREG && e->type != '1' && !isdir && apfs_inode_read(vol, ino, &old) == APFS_OK) {
++				if((old.mode & APFS_S_IFMT) == APFS_S_IFREG) {
++					e->mode = old.mode & 07777;
++					e->uid = old.uid;
++					e->gid = old.gid;
++					e->mtime = old.mod_time;
++					e->btime = old.create_time;
++					e->flags = old.bsd_flags;
++					e->have |= HAVE_FLAGS | HAVE_BTIME;
++					if(apfs_xattr_list(vol, ino, &kept, &nkept) != APFS_OK)
++						nkept = 0;
++					keptv = (uint8_t**)apfs_calloc(nkept + 1, sizeof(uint8_t*));
++					keptn = (size_t*)apfs_calloc(nkept + 1, sizeof(size_t));
++					for(i = 0; i < nkept; i++)
++						if(strcmp(kept[i], DECMPFS_EA_NAME) && strcmp(kept[i], "com.apple.ResourceFork") &&
++								apfs_xattr_get(vol, ino, kept[i], &keptv[i], &keptn[i]) != APFS_OK)
++							keptv[i] = NULL;
++				}
++				apfs_inode_release(&old);
++			}
+ 			ret = isdir ? apfslib_rm(vol, full, 1, 1) : apfs_unlink(vol, parent, name);
+ 			if(ret < 0) {
+ 				free(name);
+@@ -997,6 +1022,15 @@
+ 	}
+ 
+ apply_metadata:
++	for(i = 0; i < nkept; i++) {
++		if(keptv[i] && (ret = apfs_xattr_set(vol, ino, kept[i], keptv[i], keptn[i], 0)) < 0)
++			return ret;
++		free(keptv[i]);
++		free(kept[i]);
++	}
++	free(kept);
++	free(keptv);
++	free(keptn);
+ 	for(i = 0; i < e->x.n; i++) {
+ 		if(!strcmp(e->x.v[i].name, DECMPFS_EA_NAME) || !strcmp(e->x.v[i].name, SYMLINK_EA_NAME))
+ 			continue;

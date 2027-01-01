@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+"""The whole of macOS as the card's root: Apple's system volume with its programs converted in place.
+
+make_launchd_root.py picks files and makes a small volume of them. This one starts from the system volume of the restore image (an APFS
+image, decrypted) and keeps everything in it: owners, flags, attributes and the files that stay compressed. Three steps, each of which can
+be repeated alone. They keep to disk what they make; a step uses what the one before left in --work.
+
+    code    convert every arm64 and arm64e program of --tree (the volume, unpacked) in parallel
+    data    data.tar for card_data.py: what Apple's installer puts on a new Mac's Data volume, and our own files there
+    image   copy the volume, unseal it, write the programs, the shared cache and our own files, and make the trust cache
+
+The results contain Apple code. Keep them outside the repository and private.
+"""
+import argparse
+import io
+import json
+from multiprocessing import Pool
+import os
+from pathlib import Path, PurePosixPath
+import plistlib
+import re
+import stat
+import struct
+import subprocess
+import sys
+import tarfile
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+import data_seed  # noqa: E402
+import make_launchd_root as small  # noqa: E402
+from route_a_macos_resign_4k import build_trustcache_v1, bundle_trustcaches, resign_macho_bytes  # noqa: E402
+
+TEMPLATE = small.DATA_TEMPLATE
+# Kernel code is part of the kernel collection, and DriverKit has a shared cache of its own, which this root does not have.
+NOT_CONVERTED = ("/System/Library/Extensions/", "/System/Library/DriverExtensions/", "/System/DriverKit/", "/System/Library/Kernels/")
+CPU_ARM64, CPU_X86_64 = 0x100000c, 0x1000007
+
+
+def architectures(path):
+    """The CPU types of a Mach-O file, () for another file."""
+    with path.open("rb") as file:
+        head = file.read(4096)
+    if head[:4] == b"\xcf\xfa\xed\xfe":
+        return (struct.unpack_from("<I", head, 4)[0],)
+    if head[:4] == b"\xca\xfe\xba\xbe" and len(head) >= 8:
+        count = struct.unpack_from(">I", head, 4)[0]
+        if count <= 30:     # a Java class has its version here
+            return tuple(struct.unpack_from(">I", head, 8 + 20 * i)[0] for i in range(count))
+    return ()
+
+
+def programs(tree):
+    """Every file of the unpacked volume with arm64 code, by its path in the volume."""
+    for directory, names, files in os.walk(tree):
+        names.sort()
+        for name in files:
+            path = Path(directory, name)
+            if not path.is_symlink() and path.stat().st_size >= 4096:
+                inside = "/" + str(path.relative_to(tree))
+                if not inside.startswith(NOT_CONVERTED) and CPU_ARM64 in architectures(path):
+                    yield inside
+
+
+def convert(job):
+    """One program to work/code. What Sosetta does not take and has no pointer authentication gets a signature only."""
+    name, tree, work, sosetta, kernel = job
+    target = work / "code" / name[1:]
+    note = target.with_name(target.name + ".route-a.json")
+    if note.exists():
+        return json.loads(note.read_text())
+    data = (tree / name[1:]).read_bytes()
+    thin = small.thin(data)
+    plain = struct.unpack_from("<I", thin, 8)[0] & 0xff != 2
+    record = {"path": name, "original_sha256": small.sha(data)}
+    scratch = work / "scratch" / str(os.getpid())
+    scratch.mkdir(parents=True, exist_ok=True)
+    try:
+        if plain:
+            program, signature = resign_macho_bytes(small.one_directory(thin))
+            record.update(cdhash=signature["cdhash"], converted=False)
+        else:
+            program, cdhash, _ = small.lower(sosetta, kernel, data, scratch)
+            record.update(cdhash=cdhash, converted=True)
+    except (subprocess.CalledProcessError, SystemExit, ValueError, struct.error) as error:
+        record["failed"] = f"{type(error).__name__}: {str(error)[:200]}"
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(program)
+        record.update(bytes=len(program), sha256=small.sha(program))
+    for left in scratch.iterdir():
+        left.unlink()
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text(json.dumps(record))
+    return record
+
+
+def code(args):
+    found = list(programs(args.tree))
+    print(f"{len(found)} programs", flush=True)
+    jobs = [(name, args.tree, args.work, args.sosetta, args.pacga_kernel) for name in found]
+    records = []
+    with Pool(args.jobs) as pool:
+        for record in pool.imap_unordered(convert, jobs, chunksize=4):
+            records.append(record)
+            if len(records) % 500 == 0:
+                print(len(records), flush=True)
+    records.sort(key=lambda record: record["path"])
+    (args.work / "code.json").write_text(json.dumps(records, indent=1))
+    failed = [record for record in records if "failed" in record]
+    print(f"{len(records)} programs, {sum(r.get('converted', False) for r in records)} converted, {len(failed)} failed")
+
+
+def listing(text, top):
+    """(path, mode, user, group, link target) of every line of `apfs-tool IMAGE ls -R TOP`."""
+    directory = None
+    for line in text.splitlines():
+        found = re.fullmatch(r"([0-7]{6}) +(\d+) +(\d+) +\d+ \S+ \S+ (.*)", line)
+        if found:
+            name, _, target = found[4].partition(" -> ") if found[1].startswith("12") else (found[4], "", "")
+            yield f"{directory}/{name}", int(found[1], 8), int(found[2]), int(found[3]), target
+        elif line.startswith(top.rstrip("/")) and line.rstrip().endswith(":"):
+            directory = line.rstrip()[:-1].rstrip("/")
+
+
+def own_files(own, tree):
+    """Our own files: {path: bytes} for the system volume and for Data. A file of Apple's at the same place stays Apple's."""
+    system, data = {}, {}
+    files, records = small.own_tree(own)
+    for name, content in files.items():
+        if name.startswith(TEMPLATE):
+            data[name[len(TEMPLATE):]] = content
+        elif data_seed.on_data(name[1:]):
+            if not (tree / (TEMPLATE + name)[1:].replace("//", "/")).exists():
+                data[name[1:]] = content
+        elif not (tree / name[1:]).exists():
+            system[name] = content
+    used = {"/" + name for name in data} | set(system)
+    return system, data, [record for record in records if record["path"] in used]
+
+
+def data(args):
+    """Apple's Templates/Data with its owners and modes, the directories services do not make themselves, and our own files."""
+    _, own, _ = own_files(args.own_tree, args.tree)
+    code_of = {record["path"] for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record}
+    text = subprocess.run([args.apfs_tool, args.image, "ls", "-R", TEMPLATE.rstrip("/")], capture_output=True, check=True).stdout.decode()
+    args.output.mkdir(exist_ok=True)
+    with tarfile.open(args.output / "data.tar", "w", format=tarfile.PAX_FORMAT) as tar:
+        def add(name, kind, mode, uid, gid, content=None, target=""):
+            item = tarfile.TarInfo(name)
+            item.type, item.mode, item.uid, item.gid, item.linkname = kind, mode & 0o7777, uid, gid, target
+            if content is None:
+                tar.addfile(item)
+            else:
+                item.size = os.fstat(content.fileno()).st_size
+                tar.addfile(item, content)
+        made = set()
+        add("./", tarfile.DIRTYPE, 0o755, 0, 0)
+        for name, mode, uid, gid, target in listing(text, TEMPLATE):
+            path = name[len(TEMPLATE):]
+            if path in own:
+                continue
+            made.add(path)
+            if stat.S_ISDIR(mode):
+                add(path, tarfile.DIRTYPE, mode, uid, gid)
+            elif stat.S_ISLNK(mode):
+                add(path, tarfile.SYMTYPE, mode, uid, gid, target=target)
+            elif stat.S_ISREG(mode):
+                with ((args.work / "code" if name in code_of else args.tree) / name[1:]).open("rb") as content:
+                    add(path, tarfile.REGTYPE, mode, uid, gid, content)
+        directories = {path: owner for path, owner in data_seed.DIRECTORIES.items()}
+        directories.update({path.rstrip("/"): (0o755, 0, 0) for path in args.data_directory})
+        for path in [*own, *directories]:
+            for parent in list(PurePosixPath(path).parents)[:-1]:
+                directories.setdefault(str(parent), (0o755, 0, 0))
+        for path in sorted(directories.keys() - made):
+            add(path, tarfile.DIRTYPE, *directories[path])
+        for path, content in sorted(own.items()):
+            item = tarfile.TarInfo(path)
+            item.size, item.mode = len(content), 0o755 if content[:2] == b"#!" or content[:4] == b"\xcf\xfa\xed\xfe" else 0o644
+            tar.addfile(item, io.BytesIO(content))
+    print(f"data.tar: {len(made)} of Apple's, {len(own)} of our own")
+
+
+def launchd_files(args):
+    """Our jobs, Apple's jobs with one argument or variable more, and launchd's cache of all of them."""
+    jobs = dict(small.own_jobs(args.own_job))
+    if args.shell:
+        jobs["/System/Library/LaunchDaemons/org.route-a.shell.plist"] = small.shell_job()
+    apple = []
+    for directory in ("LaunchDaemons", "LaunchAgents"):
+        for file in sorted((args.tree / "System/Library" / directory).glob("*.plist")):
+            apple.append((f"/System/Library/{directory}/{file.name}", file.read_bytes(), ""))
+    changed = small.job_arguments(apple, small.job_environment(apple, args.job_environment), args.job_argument)
+    cache = plistlib.loads((args.tree / small.SERVICE_CACHE[1:]).read_bytes())
+    for path, value in changed.items():
+        if path in cache["LaunchDaemons"]:
+            cache["LaunchDaemons"][path] = value
+    for path in args.without_job:
+        if cache["LaunchDaemons"].pop(path, None) is None:
+            raise SystemExit(f"--without-job {path}: no such job in the service cache")
+    # the state of Apple's own directories: launchd would read all files again when it differs, and ours always does
+    cache.update(SystemLibraryTreeState={}, Symlinks={})
+    return {**jobs, **{name: plistlib.dumps(value) for name, value in changed.items()},
+            small.SERVICE_CACHE: plistlib.dumps(cache, fmt=plistlib.FMT_BINARY)}, set(jobs)
+
+
+def image(args):
+    tool = args.apfs_tool
+    system, own_data, own_records = own_files(args.own_tree, args.tree)
+    records = [record for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record]
+    shared = json.loads(args.shared_cache_report.read_text())
+    plain, ours = launchd_files(args)
+    for entry in args.replace:
+        name, _, source = entry.partition("=")
+        plain[name] = Path(source).read_bytes()
+    scripts = {name: (HERE / source).read_bytes() for name, source in small.UFS_ROOT_SCRIPTS.items()}
+    seed = data_seed.build(tool, args.work / "seed.raw", 64, data_seed.data_tar({}, {}, {}, TEMPLATE, small.ACCOUNTS, []))
+    links = "".join(line for line in (args.tree / "usr/share/firmlinks").read_text().splitlines(True)
+                    if not line.startswith("/usr/local\t"))     # drivers read firmware there before Data is mounted
+    system["/usr/libexec/route-a/data.seed"], system["/usr/libexec/route-a/firmlinks"] = seed, links.encode()
+    raw = args.output / "root.raw"
+    if raw.exists():
+        raise SystemExit(f"{raw} is there already")
+
+    def run(*command, **more):
+        done = subprocess.run([tool, raw, *command], capture_output=True, check=False, **more)
+        if done.returncode:
+            raise SystemExit(f"apfs-tool {command[0]} failed: {done.stderr.decode()[-500:]}")
+        return done.stdout
+    subprocess.run(["cp", "--reflink=auto", args.image, raw], check=True)
+    raw.chmod(0o600)
+    print("copied", flush=True)
+    run("unseal")
+    run("volume", "role", "none")       # a system volume has a seal and a snapshot to start from; this one has the owner's signature
+    run("grow", str(args.mib << 20))
+    print("unsealed", flush=True)
+    archive = args.work / "root.tar"
+    with tarfile.open(archive, "w", format=tarfile.PAX_FORMAT) as tar:
+        def add(name, content, mode):
+            item = tarfile.TarInfo(name[1:])
+            item.size, item.mode = len(content), mode
+            tar.addfile(item, io.BytesIO(content))
+        for record in records:      # owner, mode, flags and attributes come from the file it replaces (APFS_UNTAR_KEEP)
+            add(record["path"], (args.work / "code" / record["path"][1:]).read_bytes(), 0o755)
+        for name, content in sorted({**system, **plain, **scripts}.items()):
+            add(name, content, 0o755 if content[:2] == b"#!" or content[:4] == b"\xcf\xfa\xed\xfe" else 0o644)
+    print("archive", archive.stat().st_size, flush=True)
+    run("untar", "-c", args.compression, archive, "/", env={**os.environ, "APFS_UNTAR_KEEP": "1"})
+    archive.unlink()
+    print("programs written", flush=True)
+    for item in shared["files"]:
+        name = f"{small.SHARED_CACHE}/{item['file']}"
+        run("mkdir", "-p", small.SHARED_CACHE)
+        run("add", "-s", "-m", "644", args.shared_cache / item["file"], name)
+        run("chown", "0:0", name)
+        run("chflags", "restricted", name)
+    run("chflags", "restricted", small.SHARED_CACHE)
+    run("verify")
+    for name, content in [*system.items(), *plain.items(), *scripts.items()]:
+        if run("cat", name) != content:
+            raise SystemExit(f"{name} read back from the volume differs")
+    for record in records[::max(1, len(records) // 300)]:
+        if small.sha(run("cat", record["path"])) != record["sha256"]:
+            raise SystemExit(f"{record['path']} read back from the volume differs")
+    hashes = sorted({record["cdhash"] for record in (*records, *own_records, *shared["files"])})
+    cache = bundle_trustcaches([build_trustcache_v1(hashes, cache_uuid=small.CACHE_UUID)])
+    (args.output / "TrustCache.bin").write_bytes(cache)
+    report = {"schema": "route-a-tb371fc-full-root-v1", "apple_files": True, "private": True, "programs": len(records),
+              "converted": sum(record["converted"] for record in records), "own_jobs": sorted(ours), "own_files": sorted(system),
+              "own_data": sorted(own_data), "removed_jobs": args.without_job, "trust_cache_entries": len(hashes),
+              "shared_cache_images": len(shared["images"]), "bytes": raw.stat().st_size, "guest_executed": False}
+    (args.output / "report.json").write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=1))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("step", choices=("code", "data", "image"))
+    path = lambda text: Path(text).resolve()
+    parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked by apfs-tool extractall")
+    parser.add_argument("--image", type=path, help="the system volume as an APFS image")
+    parser.add_argument("--apfs-tool", type=path)
+    parser.add_argument("--sosetta", type=path)
+    parser.add_argument("--pacga-kernel", type=path)
+    parser.add_argument("--work", type=path, required=True)
+    parser.add_argument("--output", type=path, required=True)
+    parser.add_argument("--own-tree", type=path)
+    parser.add_argument("--shared-cache", type=path)
+    parser.add_argument("--shared-cache-report", type=path)
+    parser.add_argument("--mib", type=int, default=24 << 10)
+    parser.add_argument("--compression", choices=("lzvn", "lzfse", "zlib"), default="lzvn")
+    parser.add_argument("--jobs", type=int, default=os.cpu_count())
+    parser.add_argument("--shell", action="store_true")
+    parser.add_argument("--own-job", action="append", default=[], metavar="NAME=COMMAND")
+    parser.add_argument("--job-environment", action="append", default=[], metavar="LABEL:NAME=VALUE")
+    parser.add_argument("--job-argument", action="append", default=[], metavar="LABEL:ARGUMENT")
+    parser.add_argument("--without-job", action="append", default=[], metavar="PATH", help="leave this plist of Apple's out of launchd's cache")
+    parser.add_argument("--replace", action="append", default=[], metavar="PATH=FILE", help="our version of a file that is not a program")
+    parser.add_argument("--data-directory", action="append", default=[], metavar="PATH", help="an empty directory on Data")
+    args = parser.parse_args()
+    for directory in (args.work, args.output):
+        if directory.is_relative_to(HERE.parents[1]):
+            raise SystemExit("the root contains Apple code; build it outside the repository")
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(0o700)
+    {"code": code, "data": data, "image": image}[args.step](args)
+
+
+if __name__ == "__main__":
+    main()
