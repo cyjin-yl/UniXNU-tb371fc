@@ -340,6 +340,46 @@ static void receive_msi(void)
 
 static const uint8_t everyone[ETHER_ADDR_LEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
+/* The last TCP packets, without addresses, ports or content: what was lost, what came twice, what waited. */
+enum {TRACE = 128};
+static struct {uint32_t ms, sequence, acknowledged, id; uint16_t size; uint8_t flags, sent;} trace[TRACE];
+static uint32_t traced;
+static void remember(const uint8_t *frame, uint32_t size, bool sent)
+{
+    const uint8_t *ip = frame + ETHER_HDR_LEN;
+    if (size < ETHER_HDR_LEN + 40 || frame[12] != 8 || frame[13] || ip[0] != 0x45 || ip[9] != 6) {
+        return;
+    }
+    const uint32_t at = __atomic_fetch_add(&traced, 1, __ATOMIC_RELAXED) % TRACE, total = ip[2] << 8 | ip[3], header = (ip[32] >> 4) * 4;
+    uint64_t now;
+    absolutetime_to_nanoseconds(mach_absolute_time(), &now);
+    trace[at].ms = (uint32_t)(now / 1000000);
+    trace[at].sequence = (uint32_t)ip[24] << 24 | ip[25] << 16 | ip[26] << 8 | ip[27];
+    trace[at].acknowledged = (uint32_t)ip[28] << 24 | ip[29] << 16 | ip[30] << 8 | ip[31];
+    trace[at].id = ip[4] << 8 | ip[5];
+    trace[at].size = total >= 20 + header ? (uint16_t)(total - 20 - header) : 0;
+    trace[at].flags = ip[33];
+    trace[at].sent = sent;
+}
+
+static int packets SYSCTL_HANDLER_ARGS
+{
+#pragma unused(arg1, arg2, oidp)
+    enum {SIZE = TRACE * 72};
+    char *text = kalloc_data(SIZE, Z_WAITOK | Z_ZERO);
+    size_t used = 0;
+    const uint32_t end = traced;
+    for (uint32_t i = end > TRACE ? end - TRACE : 0; i != end && used < SIZE; i++) {
+        const typeof(trace[0]) *t = &trace[i % TRACE];
+        used += scnprintf(text + used, SIZE - used, "%u %s %08x+%u ack %08x f%02x id %04x\n", t->ms, t->sent ? ">" : "<", t->sequence,
+            t->size, t->acknowledged, t->flags, t->id);
+    }
+    const int error = SYSCTL_OUT(req, text, used + 1);
+    kfree_data(text, SIZE);
+    return error;
+}
+SYSCTL_PROC(_debug, OID_AUTO, tb371fc_wifi_packets, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, NULL, 0, packets, "A", "the last TCP packets");
+
 static errno_t output(ifnet_t interface, mbuf_t packet)
 {
     static uint8_t frame[2048];
@@ -349,6 +389,7 @@ static errno_t output(ifnet_t interface, mbuf_t packet)
         lck_mtx_lock(&sending);
         error = mbuf_copydata(packet, 0, size, frame);
         if (!error) {
+            remember(frame, (uint32_t)size, true);
             tbw_lock();
             error = tbw_send(frame, (uint32_t)size);
             tbw_unlock();
@@ -371,11 +412,15 @@ static errno_t control(ifnet_t interface, unsigned long command, void *data)
     case SIOCGIFMEDIA32:
     case SIOCGIFMEDIA64: {              /* the fields before the list of media are the same in both */
         struct ifmediareq *media = data;
-        media->ifm_current = media->ifm_active = IFM_IEEE80211 | IFM_AUTO;
+        int word = IFM_IEEE80211 | IFM_AUTO;
+        const user_addr_t list = (uint32_t)command == SIOCGIFMEDIA64 ? ((struct ifmediareq64 *)data)->ifmu_ulist :
+            ((struct ifmediareq32 *)data)->ifmu_ulist;
+        const errno_t error = list && media->ifm_count > 0 ? copyout(&word, list, sizeof(word)) : 0;
+        media->ifm_current = media->ifm_active = word;
         media->ifm_mask = 0;
         media->ifm_status = IFM_AVALID | (link_up ? IFM_ACTIVE : 0);
-        media->ifm_count = 0;
-        return 0;
+        media->ifm_count = 1;           /* with none the state counts as unknown, and DHCP waits for a known one on Wi-Fi */
+        return error;
     }
     default:
         return ether_ioctl(interface, (uint32_t)command, data);
@@ -410,6 +455,7 @@ void tbw_receive(const uint8_t *frame, uint32_t size)
     if (!card.interface) {
         return;
     }
+    remember(frame, size, false);
     if (mbuf_allocpacket(MBUF_DONTWAIT, size, NULL, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_DONTWAIT)) {
         if (packet) {
             mbuf_freem(packet);

@@ -4077,8 +4077,8 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 25709,
-      "sha256": "751c0303dd40f54efbb12d7ee446267f393a6f0878d7e5d7554dcd234a90f6cb"
+      "bytes": 25677,
+      "sha256": "0b428f81e4cd52781cc4a4c18b28b53eee08b7cc89c131327c3d396592e14429"
     },
     {
       "path": "scripts/route_a_guest_lab/network.plist",
@@ -7296,8 +7296,8 @@
     },
     {
       "path": "scripts/route_a_native_wifi.py",
-      "sha256": "35be0b7dcc324b9bf5922ee62eee86bebe995f69aadf86148d7beeba383334b6",
-      "bytes": 6346,
+      "sha256": "1f364ea6394fe50ee414f33b8b18f1ee85cfe23a8d74e3a46e8b08dc6ca74012",
+      "bytes": 7755,
       "component": "route-a-macos"
     },
     {
@@ -7656,8 +7656,8 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "cba4567494c5b4d06a4f0159f292ddb1c743854a608bff06df0cd69e0b253980",
-      "bytes": 22065,
+      "sha256": "07d5cd1c811a08750367424ff1957dcaba8ccb4220a36b7d24e9bfb5b495cb34",
+      "bytes": 24466,
       "component": "route-a-macos"
     },
     {
@@ -7674,14 +7674,14 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "c2a222ffc404302b37065a56420b0d43448cfb4f76e2c0487d459a3b5384589e",
-      "bytes": 35534,
+      "sha256": "4de6797226d88ea4137226c2eed900cfa146dc111318a11076e762c91ec58d88",
+      "bytes": 35979,
       "component": "route-a-macos"
     },
     {
       "path": "package/QcaWifi/include/tb_prefix.h",
-      "sha256": "bc682e92fb5ba98bed4d40071ea00e63c9c3b27c7563d8ee6732904ea5f7d8f4",
-      "bytes": 543,
+      "sha256": "cb27af66f8bec704155bbb5db738a2725e926d6189c1e47233ca9769b3c8eb2f",
+      "bytes": 623,
       "component": "route-a-macos"
     },
     {

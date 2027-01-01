@@ -893,10 +893,12 @@ static void (*later)(struct device *);
 void config_mountroot(struct device *self, void (*function)(struct device *)) {later = function;}
 
 extern uint32_t qwx_debug;
+int tbw_trust_reorder;
 /* Bit 31: net80211 tells of every network why it does not take it, and of its states. That has the networks' addresses. */
 void tbw_debug(uint32_t which)
 {
-	qwx_debug = which & 0x7fffffff;
+	qwx_debug = which & 0x3fffffff;
+	tbw_trust_reorder = which >> 30 & 1;
 	if (!card) return;
 	if (which >> 31) card->if_flags |= IFF_DEBUG;
 	else card->if_flags &= ~IFF_DEBUG;
@@ -1022,6 +1024,12 @@ size_t tbw_status(char *text, size_t size)
 	if (!card) return snprintf(text, size, "no card\n");
 	used = snprintf(text, size, "%s, state %s, link %s, memory %zu of %zu KiB\n", card->if_flags & IFF_RUNNING ? "running" : "stopped",
 		ieee80211_state_name[ic->ic_state], card->if_link_state == LINK_STATE_UP ? "up" : "down", arena_used * 4, arena_pages * 4);
+	used += snprintf(text + used, size - used, "errors %llu, counts of struct ieee80211_stats", (unsigned long long)card->if_ierrors);
+	for (size_t i = 0; i < sizeof(ic->ic_stats) / 4; i++) {
+		const uint32_t count = ((const uint32_t *)&ic->ic_stats)[i];
+		if (count) used += snprintf(text + used, size - used, " %zu:%u", i, count);
+	}
+	used += snprintf(text + used, size - used, "\n");
 	RBT_FOREACH(ni, ieee80211_tree, &ic->ic_tree) {
 		if (used + 80 > size) break;
 		used += snprintf(text + used, size - used, "%-32.*s channel %3u  signal %3d  %s\n", ni->ni_esslen, ni->ni_essid,

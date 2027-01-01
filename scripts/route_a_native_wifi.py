@@ -58,6 +58,51 @@ CHANGES = {"dev/ic/qwx.c": [("""
 	if (sc->hw_params.vdev_start_delay)
 		return 0;
 	return qwx_mac_station_add(sc, arvif, pdev->pdev_id, ni);
+"""), ("""
+		link_desc_va = link_desc_banks[desc_bank].vaddr +
+		    (paddr - link_desc_banks[desc_bank].paddr);
+		qwx_hal_rx_msdu_link_info_get(link_desc_va, &num_msdus,
+		    msdu_cookies, &rbm);
+		if (rbm""", """
+		link_desc_va = link_desc_banks[desc_bank].vaddr +
+		    (paddr - link_desc_banks[desc_bank].paddr);
+		qwx_hal_rx_msdu_link_info_get(link_desc_va, &num_msdus,
+		    msdu_cookies, &rbm);
+		DPRINTF("%s: reordering refused mpdu %u, %u msdus, error %lu\\n", sc->sc_dev.dv_xname,
+		    (reo_desc->rx_mpdu_info.info0 >> 8) & 0xfff, num_msdus,
+		    (unsigned long)FIELD_GET(HAL_REO_DEST_RING_INFO0_ERROR_CODE, reo_desc->info0));
+		if (rbm"""), ("""
+	if (drop) {
+		m_freem(msdu->m);
+		msdu->m = NULL;
+		ifp->if_ierrors++;
+		return;
+	}
+
+	qwx_dp_rx_deliver_msdu(sc, msdu);
+	msdu->m = NULL;
+}
+""", """
+	if (drop) {
+		DPRINTF("%s: dropped msdu, source %d, error %d\\n", sc->sc_dev.dv_xname, msdu->err_rel_src, msdu->err_code);
+		m_freem(msdu->m);
+		msdu->m = NULL;
+		ifp->if_ierrors++;
+		return;
+	}
+
+	qwx_dp_rx_deliver_msdu(sc, msdu);
+	msdu->m = NULL;
+}
+""")],
+    "net80211/ieee80211_input.c": [("""
+			if (nrxseq != *orxseq) {
+				/* duplicate, silently discarded */
+""", """
+			if (ifp->if_flags & IFF_DEBUG)
+				printf("%s: a-msdu part, sequence %u after %u, tid %u\\n", ifp->if_xname, nrxseq, *orxseq, tid);
+			if (nrxseq != *orxseq && !tbw_trust_reorder) {
+				/* duplicate, silently discarded */
 """)]}
 # Of the recorded kernel command, what makes the code and not what finds headers.
 FLAGS = ["-nostdlibinc", "-fno-builtin", "-fno-common", "-ftrivial-auto-var-init=zero", "-momit-leaf-frame-pointer", "-fno-strict-aliasing",
