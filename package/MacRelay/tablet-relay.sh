@@ -11,13 +11,25 @@ umask 077
 mkdir -p $D /private/var/root
 cd $D || exit 1
 export HOME=/private/var/root PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
-until [ -s wifi ] || [ -s device.json ] || [ -s code ]; do sleep 5; done
-if [ -s wifi ]; then
-	/usr/sbin/sysctl "debug.tb371fc_wifi_join=$(cat wifi)" >/dev/null 2>&1 || echo "tablet-relay: Wi-Fi join refused"
-	rm -f wifi
-	/usr/sbin/ipconfig set en1 DHCP
-fi
-until [ -s device.json ] || [ -s code ]; do sleep 5; done
-set -- connect --root / --config $D/device.json --name tb371fc-macos --packs minimal --no-auto-update
-if [ ! -s device.json ]; then set -- "$@" --code "$(cat code)"; rm -f code; fi
-exec $B/node $B/cli.cjs "$@"
+# The Wi-Fi card is en0, and en1 behind the network card of the USB cable (package/QcaWifi/Host.c).
+case " $(/usr/sbin/sysctl -n kern.bootargs) " in *" usb-ethernet=1 "*) card=en1;; *) card=en0;; esac
+# The files may come in any order and at any time: Wi-Fi also later, and again after a wrong password.
+join() {
+	while :; do
+		if [ -s wifi ]; then
+			/usr/sbin/sysctl "debug.tb371fc_wifi_join=$(cat wifi)" >/dev/null 2>&1 || echo "tablet-relay: Wi-Fi join refused"
+			rm -f wifi
+			/usr/sbin/ipconfig set $card DHCP
+		fi
+		sleep 5
+	done
+}
+join &
+# The code works once and the network may come later: it stays until the relay has made its device.json.
+while :; do
+	until [ -s device.json ] || [ -s code ]; do sleep 5; done
+	set -- connect --root / --config $D/device.json --name tb371fc-macos --packs minimal --no-auto-update
+	if [ -s device.json ]; then rm -f code; else set -- "$@" --code "$(cat code)"; fi
+	$B/node $B/cli.cjs "$@"
+	sleep 10
+done

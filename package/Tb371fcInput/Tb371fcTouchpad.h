@@ -53,6 +53,8 @@ typedef struct {
     uint64_t heard;
     uint32_t silence;                      /* before the frame that is being handled */
     uint8_t running, known;
+    /* Of every contact number: where an impossible frame said it is, and the silence before that. `last` keeps the place before. */
+    struct {uint8_t set; uint16_t x, y; uint32_t silence;} doubt[16];
     Tb371fcTouchpadCount count;
 } Tb371fcTouchpad;
 
@@ -84,7 +86,7 @@ static inline int tb371fc_touchpad_fresh(Tb371fcTouchpad *p, const Tb371fcTouchp
         if (ahead >= 0x8000) {++p->count.late; p->known = 0; return 0;}        /* never two in a row: the pad may start its clock again */
     }
     p->known = 1;
-    p->silence = (uint32_t)(quiet > 100000 ? 100000 : quiet);
+    p->silence = (uint32_t)(quiet > 100000 ? 100000 : quiet ? quiet : 1);  /* 0: no frame, only time went on */
     p->heard = now;
     return 1;
 }
@@ -103,7 +105,9 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
     Tb371fcTouchpadReport next = {0};
     int32_t dx = 0, dy = 0, farthest = -1, passed = (int32_t)(now - p->then);
     unsigned i, j, same = 0;
-    const uint32_t silence = p->silence;
+    const uint32_t passedSilence = p->silence;
+    Tb371fcTouchpadFrame keep = *frame;
+    uint16_t down = 0;
     p->silence = 0;
     next.buttons = p->buttons;
     if (passed < 1) passed = 1;
@@ -116,10 +120,24 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
         p->sumX = p->sumY = p->speedX = p->speedY = p->partX = p->partY = 0;
     }
     if (count > p->most) {p->most = count; p->sumX = p->sumY = 0;}
+    for (i = 0; i < count; ++i) down |= (uint16_t)(1u << (frame->contacts[i].id & 15));
+    for (i = 0; i < 16; ++i) if (!(down >> i & 1)) p->doubt[i].set = 0;
     for (i = 0; i < count; ++i)
         for (j = 0; j < before; ++j) {
             int32_t x, y, far;
-            if (frame->contacts[i].id != p->last.contacts[j].id) continue;
+            const unsigned id = frame->contacts[i].id & 15;
+            uint32_t silence = passedSilence;
+            if (!silence || frame->contacts[i].id != p->last.contacts[j].id) continue;
+            if (p->doubt[id].set) {
+                /* Two frames in a row say the same: the finger is there. Go on from here, without the way to it. */
+                const int32_t again = tb371fc_touchpad_abs((int32_t)frame->contacts[i].x - p->doubt[id].x) +
+                                      tb371fc_touchpad_abs((int32_t)frame->contacts[i].y - p->doubt[id].y);
+                const int32_t from = tb371fc_touchpad_abs((int32_t)frame->contacts[i].x - p->last.contacts[j].x) +
+                                     tb371fc_touchpad_abs((int32_t)frame->contacts[i].y - p->last.contacts[j].y);
+                p->doubt[id].set = 0;
+                if (again < from) continue;
+                silence += p->doubt[id].silence;
+            }
             x = (int32_t)frame->contacts[i].x - p->last.contacts[j].x;
             y = (int32_t)frame->contacts[i].y - p->last.contacts[j].y;
             far = tb371fc_touchpad_abs(x) + tb371fc_touchpad_abs(y);
@@ -128,6 +146,9 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
             if ((uint32_t)far > TB371FC_TOUCHPAD_FASTEST * (silence < 8 ? 8 : silence > 60 ? 60 : silence)) {
                 ++p->count.jumps; p->count.clock = frame->scan;
                 p->count.zeros += !frame->contacts[i].x || !frame->contacts[i].y || !p->last.contacts[j].x || !p->last.contacts[j].y;
+                p->doubt[id].set = 1; p->doubt[id].silence = silence;
+                p->doubt[id].x = frame->contacts[i].x; p->doubt[id].y = frame->contacts[i].y;
+                keep.contacts[i] = p->last.contacts[j];        /* the next frame is measured from the last place that was possible */
                 continue;
             }
             if (silence > TB371FC_TOUCHPAD_SILENCE_MS && far > TB371FC_TOUCHPAD_JUMP) {++p->count.gaps; continue;}
@@ -183,7 +204,7 @@ static inline int tb371fc_touchpad_step(Tb371fcTouchpad *p, const Tb371fcTouchpa
         p->speedX -= p->speedX * passed / 330; p->speedY -= p->speedY * passed / 330;
         if (tb371fc_touchpad_abs(p->speedX) + tb371fc_touchpad_abs(p->speedY) < 96) p->running = 0;
     }
-    p->last = *frame;
+    p->last = keep;
     *report = next;
     i = next.buttons != p->buttons || next.dx || next.dy || next.wheel || next.pan || next.swipe;
     p->buttons = next.buttons;

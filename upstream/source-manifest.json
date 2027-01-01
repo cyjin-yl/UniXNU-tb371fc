@@ -7284,8 +7284,8 @@
     },
     {
       "path": "package/Tb371fcInput/Tb371fcTouchpad.h",
-      "sha256": "c7820039e17d4ba0fa3b3c5c388d6ab32346c997232f6fa5ad52fae279ab08e6",
-      "bytes": 10286,
+      "sha256": "da1b0386c359d4d853e1e25b35348b1aa8572ee5ff989515f6fa61f587004b9a",
+      "bytes": 11926,
       "component": "route-a-macos"
     },
     {
@@ -7566,8 +7566,8 @@
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "32fc5995cde73c87c45f12b35f0ad4b54f25fd0c34bc917137975eaaa440e776",
-      "bytes": 1257,
+      "sha256": "88f0c64cba3a3abd1100345eb1e15c9c0d6429e46e8205f907402badd5359809",
+      "bytes": 1681,
       "component": "route-a-macos"
     },
     {

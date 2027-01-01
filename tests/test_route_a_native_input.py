@@ -92,6 +92,10 @@ int main(void)
     now += 60; at(0, 1, 300, 500); at(0, 1, 320, 500); at(0, 0, 0, 0); quiet();                /* lifted without a word */
     at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 2400, 1500); at(0, 1, 640, 500); at(0, 1, 660, 500);
     at(0, 0, 0, 0); quiet();                                                                   /* one frame from nowhere */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1100, 500); at(0, 1, 800, 500); at(0, 1, 820, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* and one that is not so far off */
+    at(0, 1, 500, 500); at(0, 1, 600, 500); at(0, 1, 620, 500); at(0, 1, 1700, 500); at(0, 1, 1720, 500); at(0, 1, 1740, 500);
+    at(0, 0, 0, 0); quiet();                                                                   /* the finger is really there */
     return 0;
 }
 """
@@ -124,7 +128,7 @@ class Pointer(unittest.TestCase):
             subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", f"-I{ROOT}/package/Tb371fcInput", str(source), "-o",
                             str(program)], check=True)
             lines = subprocess.run([str(program)], check=True, capture_output=True, text=True).stdout.splitlines()
-        tap, second, move, scroll, stroke, run_out, drag, right, swipe, back, jump = lines
+        tap, second, move, scroll, stroke, run_out, drag, right, swipe, back, jump, near, there = lines
         self.assertEqual(tap.split(), ["1:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(second.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(move.split(), ["0:20,10:0,0:0"])
@@ -137,7 +141,9 @@ class Pointer(unittest.TestCase):
         self.assertEqual(right.split(), ["2:0,0:0,0:0", "0:0,0:0,0:0"])
         self.assertEqual(swipe.split(), ["0:0,0:0,0:3"])
         self.assertEqual(back.split(), ["0:20,0:0,0:0", "old", "0:20,0:0,0:0"])
-        self.assertEqual(jump.split(), ["0:20,0:0,0:0", "0:20,0:0,0:0"])
+        self.assertEqual(jump.split(), ["0:20,0:0,0:0"] * 3)
+        self.assertEqual(near.split(), ["0:20,0:0,0:0", "0:180,0:0,0:0", "0:20,0:0,0:0"])
+        self.assertEqual(there.split(), ["0:20,0:0,0:0"] * 2)
 
 
 if __name__ == "__main__":
