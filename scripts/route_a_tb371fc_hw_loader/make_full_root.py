@@ -94,7 +94,7 @@ def convert(job):
             program, cdhash, _ = small.lower(sosetta, kernel, data, scratch)
             record.update(cdhash=cdhash, converted=True)
     except (subprocess.CalledProcessError, SystemExit, ValueError, struct.error) as error:
-        record["failed"] = f"{type(error).__name__}: {str(error)[:200]}"
+        record["failed"] = f"{type(error).__name__}: {str(error)[-300:]}"
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(program)
@@ -132,6 +132,28 @@ def listing(text, top):
             yield f"{directory}/{name}", int(found[1], 8), int(found[2]), int(found[3]), target
         elif line.startswith(top.rstrip("/")) and line.rstrip().endswith(":"):
             directory = line.rstrip()[:-1].rstrip("/")
+
+
+def files(text):
+    """{path: size} of every regular file in `apfs-tool IMAGE ls -R /`."""
+    found, directory = {}, ""
+    for line in text.splitlines():
+        item = re.fullmatch(r"10\d{4} +\d+ +\d+ +(\d+) \S+ \S+ (.*)", line)
+        if item:
+            found[f"{directory}/{item[2]}"] = int(item[1])
+        elif line.rstrip().endswith(":") and not re.match(r"\d{6} ", line):
+            directory = ("/" + line.rstrip()[:-1].strip("/")).rstrip("/")
+    return found
+
+
+def lost(source, root, changed, prefix=""):
+    """Files of Apple's image that the root lacks, or has in another size though nothing here changed them. An unpacker that cannot read
+    a file can leave it out, or leave it empty without a word (the further names of a hard link)."""
+    return sorted(prefix + name for name, size in source.items() if prefix + name not in changed and root.get(prefix + name) != size)
+
+
+def volume_files(args, image):
+    return files(subprocess.run([args.apfs_tool, image, "ls", "-R", "/"], capture_output=True, check=True).stdout.decode(errors="surrogateescape"))
 
 
 def there(args, name):
@@ -235,7 +257,10 @@ def launchd_files(args):
 def image(args):
     tool = args.apfs_tool
     system, own_data, own_records = own_files(args)
-    records = [record for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record]
+    every = json.loads((args.work / "code.json").read_text())
+    records = [record for record in every if "failed" not in record]
+    if bool(args.cryptex) != bool(args.cryptex_image):
+        raise SystemExit("--cryptex and --cryptex-image go together")
     shared = json.loads(args.shared_cache_report.read_text())
     plain, ours = launchd_files(args)
     for entry in args.replace:
@@ -294,6 +319,17 @@ def image(args):
         run("chflags", "restricted", name)
     run("chflags", "restricted", small.SHARED_CACHE)
     run("verify")
+    changed = {*replaced, *(record["path"] for record in records)}
+    root = volume_files(args, raw)
+    gone = lost(volume_files(args, args.image), root, changed)
+    if args.cryptex:
+        gone += lost(volume_files(args, args.cryptex_image), root, changed, CRYPTEX)
+        gone = [name for name in gone if not name.startswith(CRYPTEX + small.SHARED_CACHE + "/")]     # the converted cache stands in
+    refused = {record["path"]: record["failed"] for record in every if "failed" in record}
+    (args.output / "lost.json").write_text(json.dumps({"lost": gone, "not_converted": refused}, indent=1) + "\n")
+    print(f"{len(gone)} files of Apple's are lost, {len(refused)} programs are not converted: lost.json", flush=True)
+    if len(gone) != args.expect_lost or len(refused) != args.expect_refused:
+        raise SystemExit(f"expected {args.expect_lost} and {args.expect_refused}: look at lost.json before you accept other numbers")
     for name, content in [*system.items(), *plain.items(), *scripts.items()]:
         if run("cat", name) != content:
             raise SystemExit(f"{name} read back from the volume differs")
@@ -305,7 +341,7 @@ def image(args):
     (args.output / "TrustCache.bin").write_bytes(cache)
     report = {"schema": "route-a-tb371fc-full-root-v1", "apple_files": True, "private": True, "programs": len(records),
               "converted": sum(record["converted"] for record in records), "own_jobs": sorted(ours), "own_files": sorted(system),
-              "own_data": sorted(own_data), "removed_jobs": args.without_job, "removed_programs": missing, "trust_cache_entries": len(hashes),
+              "own_data": sorted(own_data), "removed_jobs": args.without_job, "removed_programs": missing, "lost_files": len(gone), "programs_not_converted": len(refused), "trust_cache_entries": len(hashes),
               "shared_cache_images": len(shared["images"]), "bytes": raw.stat().st_size, "guest_executed": False}
     (args.output / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     print(json.dumps({key: value for key, value in report.items() if not isinstance(value, list)}, indent=1))
@@ -317,6 +353,9 @@ def main():
     path = lambda text: Path(text).resolve()
     parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked: at least its programs, launchd's files, usr/share/firmlinks and Templates/Data")
     parser.add_argument("--cryptex", type=path, help="the OS cryptex, unpacked, without its System/Library/dyld")
+    parser.add_argument("--cryptex-image", type=path, help="the same as an APFS image, to count what the unpacker lost")
+    parser.add_argument("--expect-lost", type=int, default=0, help="files of Apple's that are known to be missing; any other number stops the build")
+    parser.add_argument("--expect-refused", type=int, default=0, help="programs that Sosetta is known to refuse")
     parser.add_argument("--image", type=path, help="the system volume as an APFS image")
     parser.add_argument("--apfs-tool", type=path)
     parser.add_argument("--sosetta", type=path)
