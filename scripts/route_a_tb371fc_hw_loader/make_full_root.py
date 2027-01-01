@@ -133,17 +133,18 @@ def listing(text, top):
             directory = line.rstrip()[:-1].rstrip("/")
 
 
-def own_files(own, tree):
+def own_files(args):
     """Our own files: {path: bytes} for the system volume and for Data. A file of Apple's at the same place stays Apple's."""
+    there = lambda name: subprocess.run([args.apfs_tool, args.image, "stat", name], capture_output=True, check=False).returncode == 0
     system, data = {}, {}
-    files, records = small.own_tree(own)
+    files, records = small.own_tree(args.own_tree)
     for name, content in files.items():
         if name.startswith(TEMPLATE):
             data[name[len(TEMPLATE):]] = content
         elif data_seed.on_data(name[1:]):
-            if not (tree / (TEMPLATE + name)[1:].replace("//", "/")).exists():
+            if not there(TEMPLATE + name[1:]):
                 data[name[1:]] = content
-        elif not (tree / name[1:]).exists():
+        elif not there(name):
             system[name] = content
     used = {"/" + name for name in data} | set(system)
     return system, data, [record for record in records if record["path"] in used]
@@ -151,7 +152,7 @@ def own_files(own, tree):
 
 def data(args):
     """Apple's Templates/Data with its owners and modes, the directories services do not make themselves, and our own files."""
-    _, own, _ = own_files(args.own_tree, args.tree)
+    _, own, _ = own_files(args)
     code_of = {record["path"] for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record}
     text = subprocess.run([args.apfs_tool, args.image, "ls", "-R", TEMPLATE.rstrip("/")], capture_output=True, check=True).stdout.decode()
     args.output.mkdir(exist_ok=True)
@@ -217,7 +218,7 @@ def launchd_files(args):
 
 def image(args):
     tool = args.apfs_tool
-    system, own_data, own_records = own_files(args.own_tree, args.tree)
+    system, own_data, own_records = own_files(args)
     records = [record for record in json.loads((args.work / "code.json").read_text()) if "failed" not in record]
     shared = json.loads(args.shared_cache_report.read_text())
     plain, ours = launchd_files(args)
@@ -297,7 +298,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("step", choices=("code", "data", "image"))
     path = lambda text: Path(text).resolve()
-    parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked by apfs-tool extractall")
+    parser.add_argument("--tree", type=path, required=True, help="the system volume, unpacked: at least its programs, launchd's files, usr/share/firmlinks and Templates/Data")
     parser.add_argument("--cryptex", type=path, help="the OS cryptex, unpacked, without its System/Library/dyld")
     parser.add_argument("--image", type=path, help="the system volume as an APFS image")
     parser.add_argument("--apfs-tool", type=path)
