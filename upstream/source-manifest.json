@@ -2465,14 +2465,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host C11 differential test of BGRA/RGhA overlay blending. Copies the frames of the macOS login screen on the tablet (2026-12-30); the SIMD row copy ran there without a login screen yet.",
-      "bytes": 9259,
-      "sha256": "f821adec96ea5b90b141db4da0721b1aaf17c92e59cb9db63543b465b7fdb93f",
+      "bytes": 11172,
+      "sha256": "9ae6506bb8206648aebb51255f9efa039a34dcb072787ef0a304728f82532170",
       "local_revision": {
-        "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
-        "previous_bytes": 2993,
-        "previous_sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b",
-        "reason": "Skip write-combined framebuffer reads for opaque overlays and scale R/B together for partial alpha.",
-        "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+        "derived_from_commit": "3d688be2f38f802c2362bcf3c01f8d1956159f9f",
+        "previous_bytes": 9259,
+        "previous_sha256": "f821adec96ea5b90b141db4da0721b1aaf17c92e59cb9db63543b465b7fdb93f",
+        "reason": "Batch BGRA overlay composition on the private pointer scratch buffer under the existing little-endian AArch64 NEON build guard. Preserve volatile panel access and a scalar tail.",
+        "validation": "Check source manifest and catalog, native display reference regressions and AArch64 execution with SIMD enabled and disabled.",
+        "previous_revision": {
+          "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
+          "previous_bytes": 2993,
+          "previous_sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b",
+          "reason": "Skip write-combined framebuffer reads for opaque overlays and scale R/B together for partial alpha.",
+          "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+        }
       }
     },
     {

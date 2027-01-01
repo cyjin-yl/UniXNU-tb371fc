@@ -66,10 +66,35 @@ static inline uint32_t tb371fc_copy_row(volatile uint32_t *out, const uint8_t *l
     return x;
 }
 
+// Only the pointer patch's private, non-volatile scratch may be read and written in groups.
+static inline uint32_t tb371fc_blend_scratch(uint32_t *out, const uint8_t *line, uint32_t width) {
+    uint32_t x = 0;
+#if defined(__aarch64__) && defined(__ARM_NEON) && defined(__AARCH64EL__)
+    for (; width - x >= 8; x += 8) {
+        const uint8x8x4_t pixel = vld4_u8(line + 4ull * x);
+        const uint8x8_t keep = vmvn_u8(pixel.val[3]);
+        uint8x8x4_t below = vld4_u8((const uint8_t *)(out + x));
+        for (unsigned c = 0; c < 3; ++c) {
+            // Round to nearest on division by 255, just as in tb371fc_over.
+            const uint16x8_t scaled = vmlal_u8(vdupq_n_u16(128), below.val[c], keep);
+            const uint16x8_t background = vshrq_n_u16(vsraq_n_u16(scaled, scaled, 8), 8);
+            // Clamp malformed input without setting the sticky FPSR.QC saturation flag.
+            const uint16x8_t sum = vaddw_u8(background, pixel.val[c]);
+            below.val[c] = vmovn_u16(vminq_u16(sum, vdupq_n_u16(255)));
+        }
+        below.val[3] = vdup_n_u8(0);
+        vst4_u8((uint8_t *)(out + x), below);
+    }
+#else
+    (void)out; (void)line; (void)width;
+#endif
+    return x;
+}
+
 // Refuses what it cannot show as asked: another format, scaling, or rectangles outside the surface or the screen.
-static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen_stride, uint32_t screen_width, uint32_t screen_height,
+static inline bool tb371fc_copy_layer_to(volatile uint32_t *screen, uint32_t screen_stride, uint32_t screen_width, uint32_t screen_height,
     const uint8_t *pixels, uint64_t size, uint32_t stride, uint32_t surface_width, uint32_t surface_height, uint32_t format,
-    const Tb371fcRect *source, const Tb371fcRect *target, bool blend) {
+    const Tb371fcRect *source, const Tb371fcRect *target, bool blend, uint32_t *scratch) {
     const uint32_t width = source->width, height = source->height;
     const uint32_t bytes = format == 0x42475241 /* BGRA */ ? 4 : format == 0x52476841 /* RGhA */ ? 8 : 0;
     if (!bytes || !width || !height || width != target->width || height != target->height ||
@@ -79,8 +104,12 @@ static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen
         (uint64_t)stride * surface_height > size) return false;
     for (uint32_t row = 0; row < height; ++row) {
         const uint8_t *line = pixels + (uint64_t)stride * (source->y + row) + (uint64_t)bytes * source->x;
-        volatile uint32_t *out = screen + (uint64_t)(screen_stride / 4) * (target->y + row) + target->x;
-        for (uint32_t x = blend ? 0 : tb371fc_copy_row(out, line, width, bytes); x < width; ++x) {
+        const uint64_t offset = (uint64_t)(screen_stride / 4) * (target->y + row) + target->x;
+        volatile uint32_t *out = screen + offset;
+        uint32_t x = 0;
+        if (!blend) x = tb371fc_copy_row(out, line, width, bytes);
+        else if (scratch && bytes == 4) x = tb371fc_blend_scratch(scratch + offset, line, width);
+        for (; x < width; ++x) {
             const uint32_t pixel = bytes == 4 ? ((const uint32_t *)(const void *)line)[x] :
                 tb371fc_half_pixel(((const uint64_t *)(const void *)line)[x]);
             // An opaque overlay completely replaces RGB and clears X. Avoid a volatile
@@ -91,6 +120,13 @@ static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen
         }
     }
     return true;
+}
+
+static inline bool tb371fc_copy_layer(volatile uint32_t *screen, uint32_t screen_stride, uint32_t screen_width, uint32_t screen_height,
+    const uint8_t *pixels, uint64_t size, uint32_t stride, uint32_t surface_width, uint32_t surface_height, uint32_t format,
+    const Tb371fcRect *source, const Tb371fcRect *target, bool blend) {
+    return tb371fc_copy_layer_to(screen, screen_stride, screen_width, screen_height, pixels, size, stride, surface_width,
+        surface_height, format, source, target, blend, 0);
 }
 
 // Whether a swap was begun before `newest`. Far behind, the numbers have started anew with another WindowServer.
@@ -142,8 +178,8 @@ static inline bool tb371fc_patch(volatile uint32_t *screen, uint32_t screen_stri
         if (tb371fc_rect_empty(&part)) continue;
         const Tb371fcRect from = {l->source.x + (part.x - l->target.x), l->source.y + (part.y - l->target.y), part.width, part.height};
         const Tb371fcRect to = {part.x - a.x, part.y - a.y, part.width, part.height};
-        if (!tb371fc_copy_layer(scratch, a.width * 4, a.width, a.height, l->pixels, l->size, l->stride, l->width, l->height, l->format,
-                &from, &to, i != 0)) return false;
+        if (!tb371fc_copy_layer_to(scratch, a.width * 4, a.width, a.height, l->pixels, l->size, l->stride, l->width, l->height, l->format,
+                &from, &to, i != 0, scratch)) return false;
     }
     const Tb371fcRect from = {0, 0, a.width, a.height};
     return tb371fc_copy_layer(screen, screen_stride, screen_width, screen_height, (const uint8_t *)scratch, (uint64_t)a.width * a.height * 4,
