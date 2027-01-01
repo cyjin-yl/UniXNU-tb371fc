@@ -5,46 +5,46 @@
  #endif
  
 +#if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
-+/* Dev-only non-GID software performAES override for QEMU bring-up (no silicon GID key). */
++/*
++ * This SoC has no AES engine of Apple's and no UID or GID key. AppleImage4
++ * only waits until an IOAESAccelerator is registered. So one is registered
++ * and it refuses every operation: a caller must never take data for
++ * encrypted or decrypted that is not. The first version of this function,
++ * made for the bring-up in QEMU, XORed the bytes and reported success.
++ *
++ * The first requests are logged with their operation and length, without
++ * key, vector or data, to see who needs a real one.
++ */
 +static IOReturn
 +RouteATb371fcPerformAES(
 +	IOService * /*self*/,
-+	IOMemoryDescriptor *src,
-+	IOMemoryDescriptor *dst,
++	IOMemoryDescriptor * /*src*/,
++	IOMemoryDescriptor * /*dst*/,
 +	uint64_t len,
 +	void * /*iv*/,
-+	uint32_t /*op*/,
++	uint32_t op,
 +	void * /*keyData*/,
-+	uint64_t srcOff,
-+	uint64_t dstOff,
-+	void (*cb)(void *, IOReturn),
-+	void *cbCtx)
++	uint64_t /*srcOff*/,
++	uint64_t /*dstOff*/,
++	void (* /*cb*/)(void *, IOReturn),
++	void * /*cbCtx*/)
 +{
-+	if (src == NULL || dst == NULL) {
-+		return kIOReturnBadArgument;
++	static unsigned sRefused;
++
++	if (sRefused < 16) {
++		++sRefused;
++		IOLog("RouteA: AES operation %x of %llu bytes refused: "
++		    "this SoC has no engine or key of Apple's\n",
++		    op, (unsigned long long)len);
 +	}
-+	uint8_t buf[64];
-+	uint64_t done = 0;
-+	while (done < len) {
-+		uint64_t chunk = (len - done < sizeof(buf)) ? (len - done) : sizeof(buf);
-+		IOByteCount rd = src->readBytes(srcOff + done, buf, (IOByteCount)chunk);
-+		if (rd != chunk) {
-+			return kIOReturnUnderrun;
-+		}
-+		for (uint64_t i = 0; i < chunk; ++i) {
-+			buf[i] ^= (uint8_t)(0x5au ^ ((done + i) & 0xffu));
-+		}
-+		IOByteCount wr = dst->writeBytes(dstOff + done, buf, (IOByteCount)chunk);
-+		if (wr != chunk) {
-+			return kIOReturnOverrun;
-+		}
-+		done += chunk;
-+	}
-+	if (cb != NULL) {
-+		cb(cbCtx, kIOReturnSuccess);
-+	}
-+	return kIOReturnSuccess;
++	/* The callback is for an operation that was accepted. */
++	return kIOReturnUnsupported;
 +}
++
++
++
++
++
 +
 +static uintptr_t sRouteAAesVtable[288];
 +
@@ -69,7 +69,7 @@
 +		if (svc->init((OSDictionary *)NULL) && svc->attach(gRootNub)) {
 +			svc->registerService();
 +			sRegistered = true;
-+			IOLog("RouteA: registered IOAESAccelerator provider natively (sw performAES)\n");
++			IOLog("RouteA: registered IOAESAccelerator provider natively (refuses every operation)\n");
 +		}
 +	}
 +	obj->release();

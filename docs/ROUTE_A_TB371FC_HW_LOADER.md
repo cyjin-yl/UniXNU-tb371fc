@@ -499,8 +499,8 @@ Digests and details: [evidence](evidence/route-a-tb371fc-hw-loader-launchd-20261
 
 ### What is stood in for, and what this does not show
 
-- **AES.** The `IOAESAccelerator` is a software placeholder. It is not AES and holds no device key; nothing
-  encrypted with it is secure.
+- **AES.** In this run the `IOAESAccelerator` was a software placeholder: it XORed the data and reported success; nothing
+  encrypted with it is secure. Since 2027-01-01 the source refuses every operation instead ([list](ROUTE_A_STAND_INS.md)).
 - **Boot policy.** The manifest hash is the digest of a fixed text, not of a manifest. The policy allows an
   unauthenticated root. No Image4 manifest or signature was verified.
 - **Signatures.** The trust cache lists our new hashes and takes the place of Apple's static one. Apple's own

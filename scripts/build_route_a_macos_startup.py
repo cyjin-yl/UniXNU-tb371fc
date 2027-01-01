@@ -799,7 +799,7 @@ def compile_launchd(journal, root, environment, kernel_compiler_sha256, runtime_
         units[name] = dict(compiler=compiler, object=journal.protect(out / object_name),
                            original_object=journal.protect(originals[0]), dependencies=dependencies)
     return dict(overlay=str(out / "overlay"), runtime_report=runtime_record, units=units,
-                stand_in="performAES of the IOAESAccelerator is a software placeholder, not AES and not a GID key",
+                stand_in="the IOAESAccelerator is registered without an engine and refuses every operation",
                 unchanged_objects="VM_KERNEL_STRIP_PTR still masks user pointers to 38 bits elsewhere"), rows
 
 
@@ -1091,7 +1091,7 @@ def main():
                              "the A77/A55 cores need for every user copy")
     parser.add_argument("--with-launchd", action="store_true",
                         help="also apply the reviewed changes Apple's launchd needs: 39-bit user addresses, "
-                             "the public lockdown sysctl and the software IOAESAccelerator stand-in")
+                             "the public lockdown sysctl and the IOAESAccelerator stand-in")
     parser.add_argument("--owner-ram-root-key", type=Path,
                         help="also accept, with rootdev=md0 only, a RAM root signed by the owner of this VerifiedRoot "
                              "public key file (route_a_owner_ram_root); this switches on the development owner policy")
