@@ -26,6 +26,7 @@ import struct
 import subprocess
 import sys
 import tarfile
+from xml.parsers.expat import ExpatError
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent)]
@@ -211,6 +212,11 @@ def launchd_files(args):
     apple = []
     for directory in ("LaunchDaemons", "LaunchAgents"):
         for file in sorted((args.tree / "System/Library" / directory).glob("*.plist")):
+            try:
+                plistlib.loads(file.read_bytes())
+            except (ValueError, ExpatError):
+                print(f"{file.name}: not read, launchd's cache decides")
+                continue
             apple.append((f"/System/Library/{directory}/{file.name}", file.read_bytes(), ""))
     changed = small.job_arguments(apple, small.job_environment(apple, args.job_environment), args.job_argument)
     cache = plistlib.loads((args.tree / small.SERVICE_CACHE[1:]).read_bytes())
