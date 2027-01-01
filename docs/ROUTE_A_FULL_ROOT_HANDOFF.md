@@ -25,8 +25,11 @@
      封印所指的位置在缓存里根本没有映射（`0x181cc0000`），自检本来就读不到。
      补丁 [route-a-sosetta-driverkit-fips.patch](../patches/route-a-sosetta-driverkit-fips.patch) 把两点如实记为"未封印"，其余检查不变；
      Sosetta 的 `cache_translate_admission` 28 项测试通过，没有为"读不到"单独加测试。**还没有提交给 Sosetta 仓库。**
-   - 之后：转换 `/System/Library/DriverExtensions` 里的程序（`make_full_root.py` 的 `NOT_CONVERTED` 现在跳过它们），把缓存和程序放进根卷与
-     trust cache，去掉 `cryptex_links()` 里跳过 DriverKit 缓存的一行，再去掉 `dk=0x1001`。
+   - **转换已完成**：缓存 66/66（`dkcache/`），`/System/Library/DriverExtensions` 的程序 22/22（`dkwork/code`）。还没有在真机上跑过。
+   - `s5.sh` 把两者放进根卷 `out5/root.raw` 和 `out5/TrustCache.bin`（在 `out4` 的基础上，所以也含 Metal 标记），差异在 `delta5/`，
+     `s5.out` 出现 `SIGNED5` 才算好。
+   - 之后：同一个根卷打两个内核，一个带 `dk=0x1001`（先确认画面），一个不带（启动驱动扩展）。确认可用后，把 `s5.sh` 的步骤写进
+     `make_full_root.py`（它的 `NOT_CONVERTED` 和 `cryptex_links()` 现在还跳过 DriverKit）。
 3. 设置助理出来后截图（只在用户建账户之前）；之后当作用户自己的会话，不再截图。
 4. 仍在崩溃：`watchdogd`（缺看门狗服务）、`IOMFB_bics_daemon`、`init_featureflags`。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
    仍然如此，原因未查。无代码 kext `autofs` 的签名被拒绝。41 个程序 Sosetta 不转换。Safari（App cryptex）未装。
