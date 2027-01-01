@@ -39,8 +39,46 @@ static void test_blend(void) {
             }
 }
 
+static void test_patch_blend(void) {
+    /* Padded source and panel rows. Vary both the vector count and the tail.
+       The clipped overlay starts inside the patch and extends beyond its right edge. */
+    enum {BGRA = 0x42475241, STRIDE = 83, WIDTH = 78, HEIGHT = 7, N = STRIDE * HEIGHT};
+    uint32_t base[N], overlay[N], screen[N], scratch[N], expected[N];
+    for (unsigned i = 0; i < N; ++i) {
+        base[i] = 0x99000000u | ((i * 0xc58397u) & 0xffffffu);
+        const uint32_t pixels[] = {0, 0xff123456u, 0x00ffffffu, 0x80800012u,
+            0x01000001u, 0x7f00ffffu, 0xfe808080u, i * 0x319caf25u};
+        overlay[i] = pixels[i % 8];
+    }
+    for (unsigned w = 1; w <= 67; ++w) {
+        for (unsigned i = 0; i < N; ++i) expected[i] = screen[i] = scratch[i] = 0xdeadbeefu;
+        const Tb371fcRect area = {3, 1, w + 2, 4};
+        Tb371fcLayer layers[] = {
+            {(const uint8_t *)base, sizeof base, STRIDE * 4, WIDTH, HEIGHT, BGRA,
+             {0, 0, WIDTH, HEIGHT}, {0, 0, WIDTH, HEIGHT}},
+            {(const uint8_t *)overlay, sizeof overlay, STRIDE * 4, WIDTH, HEIGHT, BGRA,
+             {1, 2, w + 1, 3}, {5, 2, w + 1, 3}}
+        };
+        for (unsigned y = 1; y < 5; ++y)
+            for (unsigned x = 3; x < w + 5; ++x) {
+                unsigned i = STRIDE * y + x;
+                expected[i] = y < 2 || x < 5 ? base[i] : reference_over(base[i], overlay[i - 4]);
+            }
+        unsigned room = area.width * area.height;
+        assert(tb371fc_patch(screen, STRIDE * 4, WIDTH, HEIGHT, scratch, room, layers, 2, &area));
+        for (unsigned i = 0; i < N; ++i) assert(screen[i] == expected[i]);
+        assert(scratch[room] == 0xdeadbeefu);
+        /* Invalid row extent must be rejected before any panel write. */
+        layers[1].size--;
+        screen[STRIDE + 3] = 0xaa;
+        assert(!tb371fc_patch(screen, STRIDE * 4, WIDTH, HEIGHT, scratch, room, layers, 2, &area));
+        assert(screen[STRIDE + 3] == 0xaa);
+    }
+}
+
 int main(void) {
     test_blend();
+    test_patch_blend();
     enum {BGRA = 0x42475241};
     uint32_t screen[4 * 3] = {0}, surface[3 * 2] = {0xff010203, 0x80400000, 0, 4, 5, 6};
     const Tb371fcRect all = {0, 0, 3, 2}, corner = {1, 1, 3, 2}, outside = {2, 1, 3, 2}, one = {1, 0, 1, 1}, scaled = {0, 0, 2, 2};
