@@ -4631,7 +4631,9 @@
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",
       "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
       "bytes": 1812,
-      "component": "route-a-macos"
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Compiled for arm64 macOS. Not run."
     },
     {
       "path": "scripts/route_a_native_metal/window_check.c",
