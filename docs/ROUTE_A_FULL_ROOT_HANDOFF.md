@@ -21,10 +21,10 @@
    - 看结果：`/usr/local/bin/metal_check` 不再 `FAIL device`；`WindowServer` 日志没有 "No suitable Metal devices"；`apsd` 不再崩溃。
 2. **DriverKit（驱动扩展）。** 已答应用户修好后去掉 `dk=0x1001`。专用共享缓存在 cryptex 的
    `/System/DriverKit/System/Library/dyld/`，66 个库，25 MB，已取到 `dkc/`；脚本 `dk.sh`，日志 `dk.out`。
-   - 第一个拒绝（`libcorecrypto` 的 FIPS 封印）：Apple 只给主库重新封印，所以它和已知的两个变体同类。
-     补丁 [route-a-sosetta-driverkit-fips.patch](../patches/route-a-sosetta-driverkit-fips.patch)，其余检查不变。**还没有提交给 Sosetta 仓库。**
-   - **现在停在**：`cache-translate` 报 `0x181cc0000 is not mapped by the cache`。这个缓存的各段之间有空洞
-     （`__AUTH_CONST` 到 `0x1811a4000`，`__DATA` 从 `0x1831a4000` 开始）；是谁读这个地址还没有查。
+   - 66 个库里只有 `libcorecrypto` 被拒绝，因为它的 FIPS 封印：Apple 只给主库重新封印，所以它和已知的两个变体同类；而且这个缓存小，
+     封印所指的位置在缓存里根本没有映射（`0x181cc0000`），自检本来就读不到。
+     补丁 [route-a-sosetta-driverkit-fips.patch](../patches/route-a-sosetta-driverkit-fips.patch) 把两点如实记为"未封印"，其余检查不变；
+     Sosetta 的 `cache_translate_admission` 28 项测试通过，没有为"读不到"单独加测试。**还没有提交给 Sosetta 仓库。**
    - 之后：转换 `/System/Library/DriverExtensions` 里的程序（`make_full_root.py` 的 `NOT_CONVERTED` 现在跳过它们），把缓存和程序放进根卷与
      trust cache，去掉 `cryptex_links()` 里跳过 DriverKit 缓存的一行，再去掉 `dk=0x1001`。
 3. 设置助理出来后截图（只在用户建账户之前）；之后当作用户自己的会话，不再截图。
