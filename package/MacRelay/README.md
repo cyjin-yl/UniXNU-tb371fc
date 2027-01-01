@@ -16,12 +16,13 @@ Files of the own tree, none of them in this repository:
 
 ## State
 
-QEMU, 2027-01-01: the root's own `node` runs JavaScript (`v24.24.0 arm64`). The relay itself and the Wi-Fi join have not run on macOS yet.
+QEMU, 2027-01-01: the root's own `node` runs JavaScript (`v24.24.0 arm64`). `cli.cjs --version` answers 0.1.15. The connection to the relay and the Wi-Fi join have not run on macOS yet.
 
 ## Programs that are not in the root
 
 The trust cache names the root's own files only. For every other program the kernel asks `amfid`. Roots before 2027-01-01 had no `amfid`, and
 each downloaded program was killed in exec ("code signature validation failed fatally"). With `amfid` the unchanged `node` of nodejs.org passes
 the signature check in QEMU. It then hung: `syspolicyd` asked XProtect's scanner (`com.apple.XprotectFramework.AnalysisService`), which the root
-did not have, and its databases' directory was missing. `l1.env` now takes both from Apple's image; that root is not tested yet.
-Nothing of Apple's checks is switched off.
+did not have, and its databases' directory was missing. `l1.env` now takes both from Apple's image. With that root the same `node`, downloaded in
+the running guest, prints `v24.24.0 arm64` and ends with 0; the first start takes 21 s in QEMU. Nothing of Apple's checks is switched off.
+What is installed this way is lost at the next start, as long as the Data volume is in memory.
