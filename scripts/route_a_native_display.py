@@ -43,6 +43,7 @@ METHODS = {
         "int swap_set_color_matrix(void *, unsigned, unsigned)",
     PREFIX + "16swap_begin_gatedEv": "void swap_begin_gated()",
     PREFIX + "11verify_swapEP18IOMFBSwapIORequest": "bool verify_swap(void *)",
+    PREFIX + "11swap_submitEP12IOMFBSwapRecP12IOUserClientPj": "int swap_submit(void *, IOUserClient *, unsigned *)",
     PREFIX + "14swap_layer_mapEP18IOMFBSwapIORequestj": "int swap_layer_map(void *, unsigned)",
     PREFIX + "17surface_layer_mapEPN5IOMFB2AP13DisplayedDataEjP9IOSurface":
         "int surface_layer_map(void *, unsigned, IOSurface *)",
@@ -78,6 +79,7 @@ INHERITED = {
 }
 FUNCTIONS = {
     PREFIX + "19swap_complete_gatedEb": "void legacy_swap_complete(void *, bool)",
+    PREFIX + "11swap_submitEP12IOMFBSwapRecP12IOUserClientPj": "int legacy_swap_submit(void *, void *, IOUserClient *, unsigned *)",
     PREFIX + "26swap_notify_dispatch_gatedEyyy": "void legacy_vsync(void *, uint64_t, uint64_t, uint64_t)",
     "__ZN9IOSurface17deviceLockSurfaceEj": "int surface_lock(IOSurface *, unsigned)",
     "__ZN9IOSurface19deviceUnlockSurfaceEj": "int surface_unlock(IOSurface *, unsigned)",

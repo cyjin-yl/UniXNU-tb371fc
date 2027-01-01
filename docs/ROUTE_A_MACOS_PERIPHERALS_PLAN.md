@@ -2,11 +2,11 @@
 
 The reference is the Linux series of `cyjin-yl/tb371fc-mainline`: everything that works there should work in macOS on UniXNU too. One row per part. "Tablet" and "QEMU" say where it was really seen; a driver that only compiles says so. Boot-args are described in [ROUTE_A_MACOS_METAL_BUNDLE.md](ROUTE_A_MACOS_METAL_BUNDLE.md).
 
-State: 2026-12-31.
+State: 2027-01-01.
 
 | Part | Linux reference | macOS state | Next step |
 |---|---|---|---|
-| Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet | GPU copy of the frame, page flip |
+| Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. Brightness slider of System Settings sets the KTZ8866 (QEMU, 2027-01-01) | GPU copy of the frame, page flip; brightness on the tablet |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
 | Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. Host test only | Try on the tablet |
 | Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch. QEMU: a command typed on the test keyboard ran in Terminal | A key on the tablet; touchpad gestures |
