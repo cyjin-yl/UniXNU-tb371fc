@@ -1201,22 +1201,36 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
-      "bytes": 60011,
+      "sha256": "3ad5e1eb675ddfe143d72cb5b3e8c3b0789f8894aed8ce825da400887ebf6424",
+      "bytes": 60654,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-        "previous_bytes": 48729,
-        "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
-        "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-        "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+        "previous_bytes": 60011,
+        "previous_sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
+        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run.",
+        "previous_revision": {
+          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+          "previous_bytes": 48729,
+          "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
+          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+        }
       }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoScanout.h",
-      "sha256": "00b0f11cf098dab294d06d5df794a62cb346ab8d8a035045a00f1f044425c070",
-      "bytes": 3976,
-      "component": "gpu-backend-v129"
+      "sha256": "47949254c1722bc697ab5125431e8dcd6309cf59772ab9837046e0d4d2069a59",
+      "bytes": 4054,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+        "previous_bytes": 3976,
+        "previous_sha256": "00b0f11cf098dab294d06d5df794a62cb346ab8d8a035045a00f1f044425c070",
+        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPwrup.h",
@@ -2415,8 +2429,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 37447,
-      "sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e"
+      "bytes": 37624,
+      "sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+      "local_revision": {
+        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+        "previous_bytes": 37447,
+        "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
+        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+      }
     },
     {
       "path": "package/Tb371fcDisplay/MobileFramebufferCopy.h",

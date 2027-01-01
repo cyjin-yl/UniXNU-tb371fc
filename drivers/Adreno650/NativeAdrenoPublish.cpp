@@ -879,11 +879,11 @@ extern "C" {
 volatile uint32_t native_adreno_scanout_stats[6];
 }
 /* kIOReturnTimeout: the picture comes later, by itself. Any other error: it has to be copied in another way. */
-extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDescriptor *surface,uint64_t offset,bool written,
-    const NativeAdrenoScanoutBlit *request)
+extern "C" IOReturn native_gpu_scanout_batch(IOMemoryDescriptor *panel,IOMemoryDescriptor *surface,uint64_t offset,bool written,
+    const NativeAdrenoScanoutBlit *requests,unsigned length)
 {
     if(!g.published || gScanout.failed)return kIOReturnNotReady;
-    if(!panel || !surface || !request)return kIOReturnBadArgument;
+    if(!panel || !surface || !requests || !length || length>NativeAdrenoScanoutMaxBlits)return kIOReturnBadArgument;
     const uint64_t began=g.clock.now_us(g.clock.cookie);
     IOReturn status=kIOReturnSuccess;
     if(const uint32_t late=gScanout.late) {
@@ -916,19 +916,27 @@ extern "C" IOReturn native_gpu_scanout_copy(IOMemoryDescriptor *panel,IOMemoryDe
     uint32_t fence=0;
     if(!status) {
         slot->used=++gScanout.turn;
-        NativeAdrenoScanoutBlit blit=*request;
-        blit.source=ScanoutSurfaceIova+ScanoutSurfaceBytes*(uint64_t)(slot-gScanout.surfaces)+offset;
-        blit.target=ScanoutPanelIova;blit.scratch=ScanoutStreamIova+2048;
-        uint32_t words[NativeAdrenoScanoutWords];
-        const size_t count=NativeAdrenoScanoutStream(&blit,words);
-        if(!count || offset>slot->memory.bytes() ||
-            (uint64_t)blit.source_stride*blit.surface_height>slot->memory.bytes()-offset ||
-            (uint64_t)blit.target_stride*(blit.target_y+blit.height)>gScanout.panel.memory.bytes())status=kIOReturnUnsupported;
-        else {
-            memcpy(gScanout.stream.mapping(),words,count*4);   /* the previous copy has completed; submit() cleans the page */
-            const NativeAdrenoSubmitBuffer buffer={gScanout.stream_handle,ScanoutStreamIova,count*4};
-            status=g.submit->submit(&buffer,1,ScanoutQueue,&fence);
+        /* One IB per rectangle, with the same waits and cache flushes as a single copy. Only the ring
+         * prologue, publication and fence are shared. No rectangle is submitted until all pass. */
+        constexpr size_t stride=NativeAdrenoScanoutWords*sizeof(uint32_t),scratch=2048;
+        static_assert(stride*NativeAdrenoScanoutMaxBlits<=scratch,"scanout IB overlaps cache event");
+        NativeAdrenoSubmitBuffer buffers[NativeAdrenoScanoutMaxBlits];
+        for(unsigned i=0;i<length;++i) {
+            NativeAdrenoScanoutBlit blit=requests[i];
+            blit.source=ScanoutSurfaceIova+ScanoutSurfaceBytes*(uint64_t)(slot-gScanout.surfaces)+offset;
+            blit.target=ScanoutPanelIova;blit.scratch=ScanoutStreamIova+scratch;
+            uint32_t words[NativeAdrenoScanoutWords];
+            const size_t count=NativeAdrenoScanoutStream(&blit,words);
+            if(!count || offset>slot->memory.bytes() ||
+                (uint64_t)blit.source_stride*blit.surface_height>slot->memory.bytes()-offset ||
+                (uint64_t)blit.target_stride*(blit.target_y+blit.height)>gScanout.panel.memory.bytes()) {
+                status=kIOReturnUnsupported;
+                break;
+            }
+            memcpy(static_cast<uint8_t *>(gScanout.stream.mapping())+i*stride,words,count*sizeof(uint32_t));
+            buffers[i]={gScanout.stream_handle,ScanoutStreamIova+i*stride,count*sizeof(uint32_t)};
         }
+        if(!status)status=g.submit->submit(buffers,length,ScanoutQueue,&fence);
     }
     IOLockUnlock(g.lock);
     if(status) {
