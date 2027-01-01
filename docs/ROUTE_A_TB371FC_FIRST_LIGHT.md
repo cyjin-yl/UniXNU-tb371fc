@@ -273,6 +273,22 @@ python3 $R/scripts/route_a_first_light/first_light_check.py --qemu $QEMU --recov
 `first_light_check.py` runs the kernel taken out of the finished recovery image. `--hang N` and
 `--corrupt` change one place in the copy in memory; the file stays as it is.
 
+For a root with the desktop the same program gives QEMU the rest of the board:
+
+```sh
+mkdir $W/sock
+python3 $R/scripts/route_a_first_light/first_light_check.py --qemu $QEMU --recovery-image $W/desktop.recovery.img \
+  --output $W/run2 --pcie-gpu --card $W/sdcard.raw --shared-memory --wifi --sockets $W/sock --usb-stick $W/stick.raw \
+  --threads --pause-at-watchdog --seconds 3600 --snapshot 120 480 900
+```
+
+`$W/sock/acm.sock` is the guest's USB console (also in `run2/acm.log`), `mon.sock` QEMU's monitor, and `bt.sock` the UART of
+`bluetooth_model.py`. Use the boot arguments of the tablet's image, so that the same drivers run: a part left out here is
+a part first tried on the tablet. Exceptions are `tb371fc-gpu-model=1`, `tb371fc-gpu-pool=16`, a real
+`tb371fc-cpu-mhz=`, and the small display area. With `--threads` no number is a measurement.
+Checked on 2027-01-01: the desktop with menu bar, Dock and wallpaper is on the panel's picture of 540 s, and the always-on
+processor's model takes the votes for both DSP images.
+
 ### The second image
 
 `sha256 b37c125638a4c4dbb610fac85255a31ce88d9679d77c17970f776209e2aa0456`, 7,610,368 bytes. **Use this
