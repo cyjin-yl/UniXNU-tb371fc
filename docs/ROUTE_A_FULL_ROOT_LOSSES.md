@@ -54,10 +54,12 @@ The root on the card was made before this check existed. The new `image` step ha
 
 ## What is still open
 
-1. **The LZBITMAP files.** Decided by the owner on 2027-01-01: read them with the owner's fork
-   [cyjin-yl/libdmg-apfs](https://github.com/cyjin-yl/libdmg-apfs), which has support for this compression (its own tests: 274 passed). Not done yet;
-   until the root is built again, the files stay listed as lost.
-2. **`apfs-tool extractall`** must remove or report the further names of a hard link that it could not read, and end with an error status.
+1. **The LZBITMAP files: read.** The owner decided on 2027-01-01 to use their fork [cyjin-yl/libdmg-apfs](https://github.com/cyjin-yl/libdmg-apfs). As
+   published it refused all 3551 files as corrupt: Apple leaves bytes after the chunk that ends a stream, and the fork's check did not allow any. With that
+   check corrected (`patches/libdmg-apfs-0002-*.patch`), all 6687 files of the cryptex unpack without an error, each with the size that the image names.
+   60 more programs convert; one more is refused (`libMainThreadChecker.dylib`, a debugging aid). A root with these files is being made.
+2. **`apfs-tool extractall`: fixed** in `patches/libdmg-apfs-0001-*.patch`. It removes a file that it could not read, tries and reports each name of a hard
+   link, and ends with an error. Both patches belong in the fork; they are kept here because this work may not push there yet.
 3. **Sosetta**: one case per message above, starting with "section leaves file", which alone accounts for 25 programs.
 4. **The App cryptex** after item 1. ExclaveOS has no use here, and Rosetta's has not been looked at.
 5. **The login window** and the other crashes of the first starts, see the file named at the top. Whether lost files cause any of them is not known.
