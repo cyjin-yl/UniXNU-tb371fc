@@ -5352,8 +5352,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12806,
-      "sha256": "02819a73af498f5bbe7a559588dae4886877538f140791b1f4579820a4fa073c"
+      "bytes": 12831,
+      "sha256": "31ee9fa06cf281b8201c2a17d893b41cfc749e996478911594fb3a0fc35bab77"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",

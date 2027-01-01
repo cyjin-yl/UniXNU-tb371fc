@@ -165,7 +165,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
                           *([("kern.maxvnodes", u32(min(ram_size // 65536 + 1024, 263168)))] if hardware else [])]),
         # The kernel is built with the iPhone's limit for one interrupt, 625 us here. This is the one XNU has for a Mac, in picoseconds as it
         # wants it from outside. "-b" is the value for after the start, which machine_timeout_bsd_init() otherwise sets back to the built-in one.
-        node("machine-timeouts", [("interrupt-masked", u64(35500000000)), ("interrupt-masked-b", u64(35500000000))]),
+        *([node("machine-timeouts", [("interrupt-masked", u64(35500000000)), ("interrupt-masked-b", u64(35500000000))])] if hardware else []),
         node("options"),
         node("product", [("product-name", b"TB371FC first-light probe\0" if hardware
                           else b"QEMU TB371FC primary CPU probe\0"),
