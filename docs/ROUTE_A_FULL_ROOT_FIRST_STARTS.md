@@ -10,7 +10,8 @@ Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HA
 **Apple's Setup Assistant appears on the tablet (2027-01-01, kernel `v77`, root `out5`).** The owner saw its first page, the Language Chooser. Before it:
 root and Data mount, the services start, Wi-Fi joins without help, `WindowServer` draws with NativeMetal (263 frames in two minutes). `fskitd` runs, now
 that LiveFS is in the collection. The owner chose a language by touch; it is stored (`AppleLanguages` = `zh-Hans`). **Then the chooser comes back:**
-`SetupAssistantSpringboard` ends after one second with "Failed to create SetupUserSession", and `loginwindow` begins again. The cause is not known yet.
+`SetupAssistantSpringboard` ends after one second with "Failed to create SetupUserSession", and `loginwindow` begins again. The cause: `mbsystemadministration` puts the temporary
+home folder into a RAM disk image, and the kernel has no `com.apple.driver.AppleDiskImages2` ("Cannot find IO object of class AppleDiskImagesController").
 
 The Language Chooser's animation is slow: "Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface", and `nextDrawable` returns nil. Its threads
 wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is enough has not been tried.
@@ -43,6 +44,7 @@ wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is 
 | the signed root is larger than the file on the card | `hash_table.py` puts its table behind the volume. A root copied from a signed one already has one | `truncate -s 24G` before signing again |
 | Language Chooser runs, the screen shows the pointer and no window | Its main thread waits for StorageKit, `storagekitd` for FSKit, and `fskitd` ends with "sending mach port to kernel: -536870911": no `com.apple.filesystems.lifs` in the kernel | `com.apple.filesystems.lifs` as a root of the collection (also `autofs` and `hfs.kext`). **Confirmed:** the window appears |
 | `/dev/ttyACM0` on the PC is a plain file, and the tablet's console is silent | Our script wrote with `tee` while the tablet was away, so `tee` made the file, and the kernel could not make the device | Check `-c /dev/ttyACM0` before writing. Repair: delete the file, `mknod -m 660 /dev/ttyACM0 c 166 0` |
+| A language is chosen and the Language Chooser comes back | `SetupAssistantSpringboard`: "Failed to create SetupUserSession", because the RAM disk image for its home folder cannot be attached (error 153) | `com.apple.driver.AppleDiskImages2` as a root of the collection. Not run yet |
 
 ## What to do differently
 
