@@ -958,6 +958,13 @@ extern "C" int RouteATb371fcUfsNormalIokitRoot(char *name, size_t size,
     return 0;
 }
 
+// For the Data volume beside it (data_disk.cpp).
+extern "C" const struct route_a_ufs_slice *RouteASdRootSlice(void);
+extern "C" const struct route_a_ufs_slice *RouteASdRootSlice(void)
+{
+    return gSdRoot && verifiedReady() ? &gActiveSlice : nullptr;
+}
+
 extern "C" int route_a_ufs_root_authorized(dev_t device)
 {
     route_a_ufs_normal_query_device = static_cast<uint32_t>(device);

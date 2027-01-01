@@ -57,10 +57,12 @@ uint64_t clockRate(uint32_t cfg, uint32_t m, uint32_t n) {
     if (mode) {m &= 0xffff; n = ((~n) & 0xffff) + m; if (!n) return 0; hz = hz * m / n;}
     return hz;
 }
+unsigned tb371fc_pen_frames, tb371fc_pen_ids, tb371fc_pen_controls;
 bool stage(unsigned n, int error = 0) {
     tb371fc_touch_stage = n; tb371fc_touch_error = error;
-    printf("TB TOUCH: stage=%u error=%d reads=%u valid=%u bad=%u edges=%u recover=%u\n", n, error,
-           tb371fc_touch_reads, tb371fc_touch_valid, tb371fc_touch_bad, tb371fc_touch_edges, tb371fc_touch_recoveries);
+    printf("TB TOUCH: stage=%u error=%d reads=%u valid=%u bad=%u edges=%u recover=%u pen=%u/%u/%u\n", n, error,
+           tb371fc_touch_reads, tb371fc_touch_valid, tb371fc_touch_bad, tb371fc_touch_edges, tb371fc_touch_recoveries,
+           tb371fc_pen_frames, tb371fc_pen_ids, tb371fc_pen_controls);
     return error == 0;
 }
 int transfer(void *context, const uint8_t *tx, uint8_t *rx, size_t length) {
@@ -161,6 +163,23 @@ void armAttention(Session &s) {
     wr(s.irqPin.va, 8, (1u << 4) | (1u << 2) | (1u << 1));
     wr(s.irqPin.va, 12, 0);
 }
+// The firmware looks for a pen only when it has been told which generation to expect: host command 0x7b, on, generation (1: this tablet's,
+// as tb371fc_pen_version=1 of the Linux driver), taken when its first byte reads 0. Every download makes it forget. No pen is no reason to stop.
+void enablePen(Session &s) {
+    const uint8_t command[] = {0x7b, 1, 1};
+    const uint32_t at = s.chip.map->event_buf | NVT_EVENT_HOST_CMD;
+    int rc = 0;
+    unsigned attempt = 0;
+    for (; attempt < 5; ++attempt) {
+        uint8_t status[sizeof command] = {0xff, 0xff, 0xff};
+        rc = nvt_write(&s.chip, at, command, sizeof command);
+        if (rc) break;
+        IOSleep(20);
+        rc = nvt_read(&s.chip, at, status, sizeof status);
+        if (rc || !status[0]) break;
+    }
+    printf("TB TOUCH: pen command error=%d taken=%u attempts=%u\n", rc, !rc && attempt < 5, attempt + 1);
+}
 bool download(Session &s) {
     int rc = nvt_download_firmware(&s.chip, &s.firmware);
     if (rc) {
@@ -173,6 +192,7 @@ bool download(Session &s) {
            s.info.pid, s.info.abs_x_max, s.info.abs_y_max, s.chip.cascade, rc);
     if (rc || s.info.pid != 0x6068 || s.info.abs_x_max != 18400 || s.info.abs_y_max != 29440)
         return stage(7, rc ? rc : -19);
+    enablePen(s);
     armAttention(s);
     return stage(8);
 }
@@ -194,7 +214,7 @@ void run(void *, wait_result_t) {
     rc = nvt_fw_parse(&s->firmware, native_touch_firmware, native_touch_firmware_size);
     if (rc) {stage(6, rc); return;}
     if (!download(*s)) return;
-    unsigned idle = 0, watchdog = 0, errors = 0, published = 0, ticks = 0; bool writing = false;
+    unsigned idle = 0, watchdog = 0, errors = 0, published = 0, ticks = 0, penMode = 0; bool writing = false;
     uint8_t report[TB371FC_TOUCH_REPORT_BYTES] = {};
     for (;;) {
         bool edge;
@@ -232,10 +252,20 @@ void run(void *, wait_result_t) {
             continue;
         }
         watchdog = 0;
+        // 1: a pen is near, 2: the controller follows it. It gets from 1 to 2 only while the panel runs at 120 Hz or less.
+        uint8_t mode = 0;
+        if (tb371fc_touch_is_pen_control(report, sizeof report, &mode)) {
+            ++tb371fc_pen_controls;
+            if (mode != penMode) printf("TB TOUCH: pen mode %u\n", mode);
+            penMode = mode;
+            continue;
+        }
         Tb371fcStylusState pen = {};
         if (!tb371fc_touch_decode_stylus(report, sizeof report, &pen)) {
             if (pen.present || writing) tb371fc_pen_publish(&pen);
             writing = pen.present;
+            tb371fc_pen_frames += pen.present;
+            tb371fc_pen_ids += report[66] == 0xf0;      // the pen says who it is; no position
         }
         Tb371fcTouchFrame frame = {};
         if (tb371fc_touch_decode(report, sizeof report, &frame)) {(tb371fc_touch_bad = tb371fc_touch_bad + 1); continue;}

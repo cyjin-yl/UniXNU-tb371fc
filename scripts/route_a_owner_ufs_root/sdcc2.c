@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: MIT
  * TB371FC SM8250 SDCC2. SDHC/SDXC only, 4-bit, high speed (3 V, 50 MHz) or SDR50 (1.8 V, 100 MHz).
- * Strictly read-only command whitelist: CMD0/2/3/7/8/9/11/12/13/17/18/41/55 and ACMD6.
+ * Command whitelist: CMD0/2/3/7/8/9/11/12/13/17/18/41/55 and ACMD6, which store nothing, and CMD25 in sdcc2_write(), which
+ * refuses every sector outside the window that the caller has set.
  * ACMD6 sets the bus width, CMD6 the bus speed and CMD11 the signal voltage of this session; they store
  * nothing on the card.
  * Data through ADMA2 where the caller gives an area for it, else through the data port.
- * No card writes (CMD24/25), no erase (CMD38).
+ * No erase (CMD38).
  */
 #include "sdcc2.h"
 #ifdef KERNEL
@@ -29,6 +30,7 @@
 #define TRNMOD_READ_SINGLE 0x0010U
 #define TRNMOD_DMA 1U
 #define TRNMOD_READ_MULTI  0x0032U /* MULTI (0x20) | READ (0x10) | BLK_CNT_EN (0x02) */
+#define TRNMOD_WRITE_MULTI 0x0022U
 
 static void note(struct sdcc2_host *h, const char *step)
 {
@@ -291,7 +293,7 @@ static int read_single(struct sdcc2_host *h, uint32_t lba, uint8_t *out)
 }
 
 /* ADMA2 with one 64-bit descriptor (12 bytes: attributes, length, address), as Linux uses this controller. */
-static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
+static void dma_setup(struct sdcc2_host *h, uint32_t blocks)
 {
     const size_t bytes = (size_t)blocks * 512U, table = SDCC2_MAX_MULTI_BLOCKS * 512U;
     uint8_t *descriptor = h->dma_area + table;
@@ -306,6 +308,12 @@ static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, u
     h->store(HC + 0x58, 4, (uint32_t)(h->dma_physical + table));
     h->store(HC + 0x5c, 4, (uint32_t)((h->dma_physical + table) >> 32));
     h->store(HC + 4, 4, 512U | (blocks << 16));
+}
+
+static int read_multi_dma(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, uint8_t *out)
+{
+    const size_t bytes = (size_t)blocks * 512U;
+    dma_setup(h, blocks);
     if (h->wait_end) h->expect_end(h);
     int err = command_xfer(h, 18, lba, R1 | DATA, TRNMOD_READ_MULTI | TRNMOD_DMA, 3U);
     if (!err) {
@@ -365,7 +373,7 @@ static int read_multi_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks,
 int sdcc2_init(struct sdcc2_host *h)
 {
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
-    h->sectors = 0;
+    h->sectors = h->write_count = 0;
     h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED | SDCC2_HOST_1V8);
     note(h, "sdcc2 clocks");
     h->store(GCC, 4, h->load(GCC, 4) & ~1U);
@@ -431,6 +439,7 @@ int sdcc2_init(struct sdcc2_host *h)
         if (slow_down(h) || command(h, 13, rca, R1)) return EIO;
     }
     note(h, "sdcc2 ready");
+    h->address = rca;
     h->sectors = (size + 1) * 1024;
     return 0;
 }
@@ -473,6 +482,75 @@ int sdcc2_read(struct sdcc2_host *h, uint64_t offset, void *dst, size_t bytes)
         out += 512U;
         lba += 1U;
         rem -= 1U;
+    }
+    return 0;
+}
+
+/* A card may take a quarter of a second (SDXC: half) to store what it got. It holds data line 0 low for so long. */
+static int wait_stored(struct sdcc2_host *h)
+{
+    for (unsigned i = 0; i < 100000; ++i) {
+        const uint32_t v = h->load(PRESENT, 4);
+        if ((v & 0x00100003U) == 0x00100000U) return 0;
+        if (h->sleep_us && i >= 500U) {
+            if (i >= 1500U) break;      /* a second */
+            h->sleep_us(1000);
+        } else {
+            h->delay_us(10);
+        }
+    }
+    return ETIMEDOUT;
+}
+
+static int write_chunk(struct sdcc2_host *h, uint32_t lba, uint32_t blocks, const uint8_t *src)
+{
+    const size_t bytes = (size_t)blocks * 512U;
+    __builtin_memcpy(h->dma_area, src, bytes);
+    dma_setup(h, blocks);
+    if (h->wait_end) h->expect_end(h);
+    int err = command_xfer(h, 25, lba, R1 | DATA, TRNMOD_WRITE_MULTI | TRNMOD_DMA, 3U);
+    if (!err) {
+        if (h->wait_end) h->wait_end(h);
+        for (unsigned i = 0; i < 10; ++i) {     /* each up to 100 ms: the card may store between the blocks too */
+            err = wait_bits(h, STATUS, 4, 2, 2);
+            if (err != ETIMEDOUT) break;
+        }
+    }
+    if (!err) {
+        h->store(STATUS, 2, 2);
+        /* CMD12 as in stop_transmission(), but the card may be busy for longer. */
+        err = command_xfer(h, 12, 0, 0xC0U | R1 | 1U, 0U, 1U);
+        if (!err) err = wait_stored(h);
+        h->store(STATUS, 2, 2);
+    }
+    h->store(HC + 0x28, 1, h->load(HC + 0x28, 1) & ~0x18U);
+    if (err) {
+        abort_multi(h);
+        (void)wait_stored(h);
+        return err;
+    }
+    /* What went wrong while it stored is in the card's status only: no error, state "transfer", ready for data. */
+    err = command(h, 13, h->address, R1);
+    return err ? err : (h->load(HC + 16, 4) & 0x1f00U) == 0x900U ? 0 : EIO;
+}
+
+int sdcc2_write(struct sdcc2_host *h, uint64_t offset, const void *src, size_t bytes)
+{
+    if (!h || !src || !bytes || ((offset | (uint64_t)bytes) & 511U) || h->sectors == 0 || h->sectors > (1ULL << 32)) return EINVAL;
+    uint64_t lba = offset / 512U, rem = (uint64_t)bytes / 512U;
+    if (!h->write_count || h->write_first > h->sectors || h->write_count > h->sectors - h->write_first) return EPERM;
+    if (lba < h->write_first || lba - h->write_first >= h->write_count || rem > h->write_count - (lba - h->write_first)) return EPERM;
+    const uint8_t *from = src;
+    while (rem > 0) {
+        if (!h->dma_area) return ENOTSUP;
+        const uint32_t chunk = rem > SDCC2_MAX_MULTI_BLOCKS ? SDCC2_MAX_MULTI_BLOCKS : (uint32_t)rem;
+        int err = EIO;
+        /* The same data at the same place again does no harm. */
+        for (unsigned tries = 0; err && tries < 3; ++tries) err = write_chunk(h, (uint32_t)lba, chunk, from);
+        if (err) return err;
+        from += (size_t)chunk * 512U;
+        lba += chunk;
+        rem -= chunk;
     }
     return 0;
 }

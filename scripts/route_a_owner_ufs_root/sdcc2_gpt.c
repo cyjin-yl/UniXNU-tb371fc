@@ -129,6 +129,35 @@ int sdcc2_slice_open(route_a_ufs_raw_read_fn read, void *ctx, uint64_t n,
     return 0;
 }
 
+int sdcc2_data_partition(route_a_ufs_raw_read_fn read, void *ctx, const struct route_a_ufs_slice *root, uint8_t scratch[512],
+                         uint64_t *first, uint64_t *count)
+{
+    static const uint8_t apfs[16] = {0xef,0x57,0x34,0x7c,0x00,0x00,0xaa,0x11,0xaa,0x11,0x00,0x30,0x65,0x43,0xec,0xac};
+    if (!read || !root || root->valid != 1 || !scratch || !first || !count) return EINVAL;
+    const uint64_t n = root->lun_block_count, used = root->start_lba;
+    unsigned found = 0;
+    uint64_t start = 0, blocks = 0;
+    for (unsigned i = 0; i < TABLE_SECTORS; i++) {
+        if (read(ctx, (2 + i) * SECTOR, scratch, SECTOR)) return EIO;
+        for (unsigned j = 0; j < 4; j++) {
+            const uint8_t *p = scratch + 128 * j;
+            unsigned k = 0;
+            while (k < sizeof(SDCC2_DATA_NAME) && p[56 + 2 * k] == (uint8_t)SDCC2_DATA_NAME[k] && !p[57 + 2 * k]) k++;
+            if (k != sizeof(SDCC2_DATA_NAME) || memcmp(p, apfs, 16)) continue;
+            const uint64_t from = le64(p + 32), to = le64(p + 40);
+            if (from < 34 || from > to || to > n - 34 || from % FILE_ALIGN_LBA || (to + 1) % FILE_ALIGN_LBA) return EINVAL;
+            if (from < used + root->block_count && used <= to) return EINVAL;
+            start = from;
+            blocks = to - from + 1;
+            found++;
+        }
+    }
+    if (found != 1) return found ? EINVAL : ENOENT;
+    *first = start;
+    *count = blocks;
+    return 0;
+}
+
 int sdcc2_slice_read(const struct route_a_ufs_slice *s, route_a_ufs_raw_read_fn read,
                      void *ctx, uint64_t offset, void *dst, size_t bytes)
 {
