@@ -1,14 +1,17 @@
 # The first starts of the full macOS root on the tablet: pitfalls
 
 State: 2027-01-01, macOS 27.3 (26C5035r), new 256 GB card without Linux. How the root is made:
-[ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md). What it lacks: [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
+[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md) (Chinese), [ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md). What it lacks: [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
 
 ## How far it gets
 
-Root and Data mount, `launchd` ends its boot tasks ("Early boot complete"), the services start, `en0` is up, the touch screen and the card answer, and
-there is a root shell on the USB console. **The login window does not come: `loginwindow` crashes and is started again.** Its crash report names the reason: `/usr/lib/libLaunchServicesSupport.dylib`
-is missing, one of the files lost in unpacking. `watchdogd`, `apsd` and `IOMFB_bics_daemon` crash again and again too, and `init_featureflags` once. Their
-causes are open. No Setup Assistant yet.
+Root and Data mount, `launchd` ends its boot tasks, the services start, and there is a root shell on the USB console. With the kernel `v75`
+(2027-01-01) the cards are named `en0` and `en1`, Wi-Fi joins without help and the clock services are there. `loginwindow` stays up. `WindowServer`
+ends its initialization and hands one frame to the display driver, then finds no Metal device, waits 30 s, ends and is started again. **No picture of
+the desktop or of Setup Assistant has been seen yet.**
+
+Next to run, built but not started on the tablet when this was written: our Metal bundle with the `restricted` flag, and a device tree model that
+macOS can read. `watchdogd`, `apsd` and `IOMFB_bics_daemon` still crash again and again, `init_featureflags` once.
 
 ## The pitfalls, in the order met
 
@@ -27,6 +30,12 @@ causes are open. No Setup Assistant yet.
 | a file sent over the USB console arrives broken right after the tablet came up | ModemManager's `AT` went into the middle of it | Compare the SHA-256 on the tablet before the file is used, and send it again |
 | every file of the cryptex belonged to user 1000 | Unpacked as a normal user and copied back with those owners | `chown -R 0:0` on the cryptex. `make_full_root.py` had it right (`-O 0:0`); the repair by hand had not |
 | the boot menu does not start an image named in `bootmenu.once` | Not looked into. The name of an entry (`macos`) works | Change `bootimg` in `entries/macos.conf` and write `macos` to `bootmenu.once` |
+| `WindowServer` waits for `clocksyncd` without an end, no `IOTimeSync` service in the registry | Only a kext named as a root of the collection keeps its personalities. As a mere dependency it is there and never starts | Name `IOTimeSyncFamily`, `IOgPTPPlugin` and `IONetworkingFamily` as roots (`scripts/route_a_native_network.py`) |
+| `IOTimeSyncClockManager` is there but never registers | It wants an `IOEthernetInterface` with a BSD name. Our cards were attached to the network stack only | `package/Tb371fcInput/EthernetPort.cpp` |
+| `ifconfig -l` shows only `lo0`; `configd` logs "waiting for quiet"; `IOUserResources` stays busy | A driver extension of Apple's wants `com.apple.driver.driverkit.serial`. The kernel waits for a missing kext and does not give up (watched for 4 minutes). `dk=0x1001` (no start of driver extensions) did not help | The kext as a root |
+| `WindowServer`: "No suitable Metal devices present after 30 seconds", then abort. `metal_check` can open the kernel service and gets no device | Our bundle in `/System/Library/Extensions` lacked the `restricted` flag, which the small root sets. Metal loads a bundle only from a place the Sandbox protects. **Read from the flags and from the earlier analysis of Metal; the repaired root has not been started yet** | `protected_own()` in `make_full_root.py` |
+| `apsd` ends with "object cannot be nil (key: ProductType)" | The device tree's `model` was no name of the form `NAMEn,n`, so MobileGestalt has no ProductType. **The link is an inference, not tested yet** | `TB371FC1,1` in `route_a_tb371fc_boot.py`, a name of our own |
+| the signed root is larger than the file on the card | `hash_table.py` puts its table behind the volume. A root copied from a signed one already has one | `truncate -s 24G` before signing again |
 
 ## What to do differently
 

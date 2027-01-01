@@ -42,6 +42,11 @@ class Lost(unittest.TestCase):
         self.assertEqual(full.cryptex_links(listing), {
             f"/usr/lib/{name}": f"../../System/Cryptexes/OS/usr/lib/{name}" for name in ("libA.dylib", "libB.dylib", "new")})
 
+    def test_our_bundle_among_the_extensions_is_protected(self):
+        place = "/System/Library/Extensions/"
+        self.assertEqual(full.protected_own({place + "N.bundle/Contents/MacOS/N": b"", "/usr/local/bin/tool": b"", place + "N.publish": b""}),
+                         [place + name for name in ("N.bundle", "N.bundle/Contents", "N.bundle/Contents/MacOS", "N.bundle/Contents/MacOS/N", "N.publish")])
+
 
 if __name__ == "__main__":
     unittest.main()

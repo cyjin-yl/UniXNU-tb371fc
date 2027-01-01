@@ -8,7 +8,10 @@ import route_a_native_usb as usb
 
 # The family as a root: only a root keeps its personalities, and IONetworkStack is where configd names the interfaces.
 # IOTimeSync*: WindowServer waits at its start for clocksyncd, and that for these two and for the first interface.
-KEXTS = ("com.apple.iokit.IONetworkingFamily", "com.apple.iokit.IOTimeSyncFamily", "com.apple.plugin.IOgPTPPlugin")
+# driverkit.serial: configd names the interfaces only when IOKit is quiet. A driver extension of Apple's for IOUserResources wants this kext,
+# and the kernel waits for a missing kext without an end.
+KEXTS = ("com.apple.iokit.IONetworkingFamily", "com.apple.iokit.IOTimeSyncFamily", "com.apple.plugin.IOgPTPPlugin",
+         "com.apple.driver.driverkit.serial")
 SOURCE = "package/Tb371fcInput/EthernetPort.cpp"
 OWN, BASE = "20IOEthernetController", "19IONetworkController"
 

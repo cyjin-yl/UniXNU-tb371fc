@@ -93,13 +93,20 @@ python3 scripts/route_a_owner_ram_root/hash_table.py --private $OWNER_KEY --imag
 ## 7. 内核集合与启动镜像
 
 内核集合用 `scripts/build_route_a_macos_fileset.py` 组装，逐个用 `--root` 指明驱动（[例子](ROUTE_A_MACOS_SECURITY_REGISTRATION.md)）。
-**完整系统比小根卷要求更多驱动**：`WindowServer` 启动时等 `clocksyncd`，后者又等内核里的时钟服务。查到三层，缺一不可：
+**完整系统比小根卷要求更多驱动**：`WindowServer` 启动时等 `clocksyncd`，后者又等内核里的时钟服务。查到四层，缺一不可：
   1. 集合里要有 `IOTimeSyncFamily` 和 `IOgPTPPlugin`；
   2. 两者和 `IONetworkingFamily` 都要作为**根**列出。只被依赖带进来的 kext 会丢掉启动条件（personalities），服务不会出现；
   3. I/O registry 里要有一块 `IOEthernetInterface`，时钟管理器用它的地址做编号。只接在网络栈上的网卡不算
      （`package/Tb371fcInput/EthernetPort.cpp`）。
 
-  前两层在真机上看到了效果（服务出现了）；第三层是从反汇编读出来的，**写这段时还没有在真机上验证，第一帧也还没出现**。
+  4. 集合里要有 `com.apple.driver.driverkit.serial`。Apple 的一个驱动扩展匹配 `IOUserResources` 并要求这个 kext；缺了它，内核一直等，
+     `IOUserResources` 一直是 busy，而 `configd` 要等 IOKit 安静下来才给网卡起名 `en0`、`en1`。
+
+  四层齐了以后，真机上（2027-01-01）：网卡有了名字，`IOTimeSyncClockManager` 和 `IOTimeSyncgPTPManager` 出现，`clocksyncd` 在运行，
+  `WindowServer` 完成初始化并向显示驱动提交了一次画面。**屏幕上还没有确认看到图形界面。**
+
+**自己的 Metal 插件要有 `restricted` 标记**：没有它，`WindowServer` 等 30 秒后以 "No suitable Metal devices present" 退出，反复重启。
+`make_full_root.py` 现在会设这个标记；带标记的根卷**还没有在真机上启动过**。
 
 ```sh
 python3 $T/pack.py --kernel kernelcache.macos.plain.macho --seed-file seed.bin --ram-size 0x120000000 --owner-manifest $W/out/root.vroot \

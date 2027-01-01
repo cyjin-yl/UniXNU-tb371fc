@@ -192,6 +192,17 @@ def firmlinks(args):
     return [(name, path) for name, path in pairs if name != "/usr/local" and there(args, name)]
 
 
+def protected_own(files):
+    """Our bundles among Apple's extensions, with their directories. Metal loads a GPU's bundle only if the Sandbox refuses to write
+    there, which it does for this flag. Without it WindowServer finds no Metal device, waits 30 s and ends."""
+    place, chosen = "/System/Library/Extensions", set()
+    for name in files:
+        while name.startswith(place + "/"):
+            chosen.add(name)
+            name = name.rpartition("/")[0]
+    return sorted(chosen)
+
+
 def own_files(args):
     """Our own files: {path: bytes} for the system volume and for Data. A file of Apple's at the same place stays Apple's."""
     system, data = {}, {}
@@ -345,6 +356,8 @@ def image(args):
         run("chown", "0:0", name)
         run("chflags", "restricted", name)
     run("chflags", "restricted", small.SHARED_CACHE)
+    for name in protected_own(system):
+        run("chflags", "restricted", name)
     run("verify")
     changed = {*replaced, *(record["path"] for record in records)}
     root = volume_files(args, raw)
