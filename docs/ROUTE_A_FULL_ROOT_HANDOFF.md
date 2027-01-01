@@ -13,10 +13,10 @@
 
 ## 下一步（按顺序）
 
-1. **设置助理回到语言页的原因已查清**：`mbsystemadministration` 要把临时用户目录放进内存磁盘映像，`diskimagescontroller` 报
-   "Cannot find IO object of class AppleDiskImagesController"（153），内核集合缺 `com.apple.driver.AppleDiskImages2`。`v78` 加上它，并一次补齐纯软件模块
-   （`smbfs`、`cd9660`、`udf`、`webdav`、`SCSITaskUserClient`、`IOUserEthernet`、`Compression`、`AppleEncryptedArchive`；`nfs` 因缺六个 `_MALLOC` 类内核入口的映射被拒绝，未加）。**`v78` 已构建**，配根卷 `out6`（`s6.sh`、`k6.sh`，差异 `delta6/`），等上卡：`bash dkwait.sh xnu-macos-v78 <full-root>/delta6`。
-   **显存**：全屏 RGBA16F 纹理分配失败，推测是 256 MiB 的程序窗口满了（未证实）；`v78` 前 8 个高位窗口改为 512 MiB，并有 `sysctl kern.tb_gpu_clients` 可直接看。
+1. **现在卡在：选完语言后闪一下登录窗口，然后系统自己重启**（真机，`v78` + `out6`；不是崩溃）。磁盘映像已好，临时目录和账户 `_mbsetupuser` 都建成了，
+   自动登录时 `pam_start failed: 4`（`no pam_krb5.so found`）：`/usr/lib/pam` 有 18 个模块没有转换，因为解包时按可执行权限挑文件，它们没有这个权限。
+   工作站 `full-root/miss.py`、`miss2.py` 在全根卷里按文件头找所有漏掉的代码（`miss2.json`），转换后做 `out7` 和差异 `delta7/`。
+   **显存**：全屏 RGBA16F 纹理分配失败，原因是 256 MiB 的程序窗口满了（`v78` 真机证实：语言页用到 432 MiB，窗口改为 512 MiB 后没有一次失败）。用量看 `sysctl kern.tb_gpu_clients`。
    **正确做法（用户要求自适应）**：像 Linux 一样每个程序一张 GPU 页表（`CP_SMMU_TABLE_UPDATE`），各有 16 GiB 地址，就不需要固定窗口。未做。
    **换内核的步骤**：`kern/k1.json` 改名存档（不然拒绝覆盖）；`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-vNN`；
    重启平板，用户在启动菜单点"诊断终端"；工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-vNN <空目录或差异目录>` 自动完成（只换内核用 `kput.sh`）。

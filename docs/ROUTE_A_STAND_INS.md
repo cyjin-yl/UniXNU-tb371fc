@@ -14,7 +14,7 @@
 | `IOAESAccelerator` 的 `performAES`（`build_route_a_macos_startup.py`） | 苹果的硬件 AES | **到 `v78` 为止：只做异或，却返回成功。** 源码已改为拒绝每一个操作（`kIOReturnUnsupported`），并记下前 16 个请求的操作和长度；苹果的 `AppleImage4` 只等这个服务存在。**改后的还没有启动过** | 先在 QEMU、再在真机启动，看日志里谁来请求；有人需要时再做真正的 AES（CPU 指令或高通 QCE）。GID/UID 密钥永远返回不支持 |
 | 启动清单哈希 `PLACEHOLDER_MANIFEST_HASH`（`pack.py`） | 苹果签名的启动清单 | 一个可认出的固定值，内容是 "route-a: no boot manifest" | 我们自己的启动签名链；不会是苹果的签名 |
 
-`unixnu-absentd` 在 `out6` 里才能用（系统服务必须在信任清单里），还没有在真机上跑成功过。
+`unixnu-absentd` 在 `out6` 里（系统服务必须在信任清单里），真机 `v78` 上两个都在运行。
 
 ## 二、有意停用（3 组）
 
