@@ -1,47 +1,98 @@
-# Prototype patch for xnu-12377.121.6:
-# Wire verified unencrypted arm64e hook sites for authenticated SOSP page-patch
-# transparent translation behind CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH (default 0)
-# and boot-arg "sosetta-page-patch=1".
-#
-# NOT applied by default; requires QEMU validation and Rust no_std FFI link-in.
---- a/bsd/kern/mach_loader.c
-+++ b/bsd/kern/mach_loader.c
-@@ -2862,7 +2862,19 @@ load_segment(
- 			DEBUG4K_ERROR("unprotect 0x%llx 0x%llx ret %d \n", (uint64_t)vm_start, (uint64_t)vm_end, ret);
- 			return ret;
- 		}
- 	} else {
+# Optional XNU 12377.121.6 signed-vnode SOSP v1 cache consumer.
+# Stage sosetta_page_patch{,_cache}.h and sosetta_page_patch_cache.c in
+# bsd/kern. See scripts/route_a_page_patch/README.md for the build gates.
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -472,6 +472,7 @@
+ bsd/kern/tty_subr.c			standard
+ bsd/kern/tty_tty.c			standard
+ bsd/kern/ubc_subr.c			standard
++bsd/kern/sosetta_page_patch_cache.c	standard
+ bsd/kern/uipc_domain.c			optional sockets bound-checks
+ bsd/kern/uipc_mbuf.c			optional sockets bound-checks
+ bsd/kern/uipc_mbuf_mcache.c		optional sockets config_mbuf_mcache
+--- a/bsd/kern/ubc_subr.c
++++ b/bsd/kern/ubc_subr.c
+@@ -6072,6 +6072,68 @@
+ 	return all_subranges_validated;
+ }
+ 
 +#if CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH
-+		if ((scp->initprot & VM_PROT_EXECUTE) && sosetta_page_patch_enabled()) {
-+			int sp_ret = sosetta_page_patch_attach_exec(
-+			    vp,
-+			    pager_offset,
-+			    map,
-+			    vm_start,
-+			    vm_end - vm_start);
-+			if (sp_ret != 0) {
-+				DEBUG4K_ERROR("sosetta_page_patch 0x%llx 0x%llx ret %d\n", (uint64_t)vm_start, (uint64_t)vm_end, sp_ret);
-+			}
++#include <kern/startup.h>
++#include <mach/machine.h>
++#include "sosetta_page_patch_cache.h"
++
++static TUNABLE(uint32_t, sosetta_page_patch_mode, SOSETTA_PAGE_PATCH_BOOT_ARG, 0);
++static uint64_t sosetta_page_patch_hits;
++static uint64_t sosetta_page_patch_mismatches;
++
++/* The caller holds the paging reference used by cs_validate_hash(). Do not
++ * fault in data, take vnode locks or change a VM page or its CS results. */
++static void
++sosetta_page_patch_check_vnode(struct vnode *vp, memory_object_t pager,
++    const struct cs_blob *blobs, uint64_t file_offset, const void *data)
++{
++	if (blobs == NULL || !UBCINFOEXISTS(vp) || vp->v_ubcinfo->ui_pager != pager ||
++	    vp->v_ubcinfo->cs_blobs != blobs || (file_offset & PAGE_MASK) != 0 ||
++	    (os_atomic_load(&vp->v_ubcinfo->ui_flags, relaxed) & UI_CSBLOBINVALID) ||
++	    os_atomic_load(&vp->v_ubcinfo->cs_add_gen, relaxed) != os_atomic_load(&cs_blob_generation_count, relaxed)) {
++		return;
++	}
++	for (const struct cs_blob *blob = blobs; blob != NULL; blob = blob->csb_next) {
++		if (blob->csb_base_offset < 0 || file_offset < (uint64_t)blob->csb_base_offset) {
++			continue;
 +		}
-+#endif
- 		ret = LOAD_SUCCESS;
++		uint64_t offset = file_offset - (uint64_t)blob->csb_base_offset;
++		if (blob->csb_end_offset <= 0 || offset >= (uint64_t)blob->csb_end_offset) {
++			continue;
++		}
++		const CS_CodeDirectory *cd = blob->csb_cd;
++		if (blob->csb_vnode != vp || blob->csb_mem_kaddr == NULL || cd == NULL ||
++		    (blob->csb_flags & (CS_VALID | CS_PLATFORM_BINARY | CS_PLATFORM_PATH)) != CS_VALID ||
++		    blob->csb_platform_binary || blob->csb_platform_path ||
++		    blob->csb_cpu_type != CPU_TYPE_ARM64 || blob->csb_cpu_subtype != CPU_SUBTYPE_ARM64E ||
++		    blob->csb_start_offset != 0 || (offset & PAGE_MASK) != 0 ||
++		    (uint64_t)blob->csb_end_offset - offset < PAGE_SIZE) {
++			return;
++		}
++		/* Limit this first consumer to contiguous, fully signed pages in a
++		 * zero-based executable segment. XNU 12377 hashes codeLimit bytes. */
++		uint32_t version = ntohl(cd->version);
++		uint64_t limit = ntohl(cd->codeLimit);
++		if (version < CS_SUPPORTSEXECSEG || cd->scatterOffset != 0 ||
++		    (cd->codeLimit64 != 0 && ntohll(cd->codeLimit64) != limit) ||
++		    (version >= CS_SUPPORTSRUNTIME && cd->preEncryptOffset != 0) ||
++		    cd->execSegBase != 0 || ntohll(cd->execSegLimit) > limit ||
++		    offset + PAGE_SIZE > ntohll(cd->execSegLimit)) {
++			return;
++		}
++		const uint8_t *candidate = NULL;
++		int32_t result = sosetta_page_patch_cache_validate_hit(blob->csb_cdhash,
++		    (uint64_t)blob->csb_base_offset, limit, file_offset, data, PAGE_SIZE, &candidate);
++		if (result == SOSETTA_PP_OK) {
++			os_atomic_inc(&sosetta_page_patch_hits, relaxed);
++		} else if (result == SOSETTA_PP_ERR_PAGE_MISMATCH || result == SOSETTA_PP_ERR_ORIG_WORD_MISMATCH) {
++			os_atomic_inc(&sosetta_page_patch_mismatches, relaxed);
++		}
++		return;
++	}
++}
++#endif /* CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH */
++
+ void
+ cs_validate_page(
+ 	struct vnode            *vp,
+@@ -6172,6 +6234,13 @@
+ 		/* go to next 4k chunk */
+ 		offset_in_page += FOURK_PAGE_SIZE;
  	}
- 
---- a/bsd/kern/kern_mman.c
-+++ b/bsd/kern/kern_mman.c
-@@ -831,6 +831,15 @@ mmap(proc_t p, struct mmap_args *uap, user_addr_t *retval)
- 			}
- 		} else {
- 			control = ubc_getobject(vp, UBC_FLAGS_NONE);
++
 +#if CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH
-+			if (control != NULL && (prot & PROT_EXEC) && sosetta_page_patch_enabled()) {
-+				void *wrapped = sosetta_page_patch_wrap_mmap_control(
-+				    vp, control, prot, (uint64_t)pos, (uint64_t)size);
-+				if (wrapped != NULL) {
-+					control = (memory_object_control_t)wrapped;
-+				}
-+			}
++	if (sosetta_page_patch_mode == 1 && *validated_p == VMP_CS_ALL_TRUE &&
++	    *tainted_p == VMP_CS_ALL_FALSE && *nx_p == VMP_CS_ALL_FALSE) {
++		sosetta_page_patch_check_vnode(vp, pager, blobs, page_offset, data);
++	}
 +#endif
- 		}
  
- 		if (control == NULL) {
+ 	return;
+ }
