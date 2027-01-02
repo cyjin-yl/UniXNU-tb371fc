@@ -7932,7 +7932,25 @@
       "sha256": "6e4dcc00c93e38489f5258803b9b304ebe302c1535264581e32c1b5d685da388",
       "bytes": 2533,
       "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_page_patch/sosetta_page_patch_cache.h",
+      "sha256": "e1e5f57d646ebb8b720d18662c1e42880da0febfd01939b3ce33fa85166fa986",
+      "bytes": 2935,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_page_patch/sosetta_page_patch_cache.c",
+      "sha256": "2da21996fcc405740fe5e1d51d1b51bed06a5089fda1e8af244203c29eb574d3",
+      "bytes": 3279,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_page_patch/test_cache_glue.c",
+      "sha256": "05d2a9936498d43b4f3fd7a7f073a42c12221f66b5be04fc424125b7f1889c7b",
+      "bytes": 8515,
+      "component": "route-a-macos"
     }
   ],
-  "file_count": 977
+  "file_count": 980
 }
