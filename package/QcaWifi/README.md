@@ -66,6 +66,9 @@ Wi-Fi card when all of this holds:
    form the library asks `SIOCGIFTYPE` instead: type 6 (Ethernet), sub-family 3 (Wi-Fi).
 2. The IORegistry node that has the property `IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure`.
 
-So the list needs no `IO80211Family` of Apple's. After it comes `Apple80211BindToInterface`, then the get and set requests (`Apple80211RawGet`,
-`Apple80211RawSet`), scans and events. Their form in 27.3 is **not read yet**. That is the next step: then answer power, scan, scan results,
-current network, join and leave from the OpenBSD stack, and refuse every other request.
+So the list needs no `IO80211Family` of Apple's. After it comes `Apple80211BindToInterface`. It asks for a sample value first ("Sanity test passed"),
+and then opens a user client of the same node where it can ("useIOUCWhenPossible"). Its other way, also for `Apple80211RawGet`, is an old ioctl on a
+socket: number 0xc9 of group `i` (get), with the interface's name, a request number, a value, a length and a pointer. That is the way for a driver without Apple's classes.
+Whether all of `airportd` is content without the user client is **not known yet**.
+
+Next: answer power, scan, scan results, current network, join and leave from the OpenBSD stack, and refuse every other request.
