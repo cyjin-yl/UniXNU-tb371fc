@@ -13,6 +13,9 @@ typedef void (*PenDeviceCallback)(void *, int, void *, PenDevice);
 typedef void (*PenReportCallback)(void *, int, void *, uint32_t, uint32_t, uint8_t *, CFIndex, uint64_t);
 static struct {
     PenManager (*IOHIDManagerCreate)(CFAllocatorRef, uint32_t);
+    int (*IOHIDManagerOpen)(PenManager, uint32_t);
+    int (*IOHIDManagerClose)(PenManager, uint32_t);
+    CFSetRef (*IOHIDManagerCopyDevices)(PenManager);
     void (*IOHIDManagerSetDeviceMatching)(PenManager, CFDictionaryRef);
     void (*IOHIDManagerRegisterDeviceMatchingCallback)(PenManager, PenDeviceCallback, void *);
     void (*IOHIDManagerRegisterDeviceRemovalCallback)(PenManager, PenDeviceCallback, void *);
@@ -41,6 +44,9 @@ static bool loadHID(void) {
     if (!framework) return false;
 #define LOAD(name) do { hid.name = dlsym(framework, #name); if (!hid.name) return false; } while (0)
     LOAD(IOHIDManagerCreate);
+    LOAD(IOHIDManagerOpen);
+    LOAD(IOHIDManagerClose);
+    LOAD(IOHIDManagerCopyDevices);
     LOAD(IOHIDManagerSetDeviceMatching);
     LOAD(IOHIDManagerRegisterDeviceMatchingCallback);
     LOAD(IOHIDManagerRegisterDeviceRemovalCallback);
@@ -80,18 +86,19 @@ static void penRemoved(void *context, int result, void *sender, PenDevice device
     if (logging) fprintf(stderr, "penpad hid closed\n");
 }
 
-static NSDictionary *penIdentity(void) {
-    return @{@"VendorID": @0x17ef, @"ProductID": @3, @"PrimaryUsagePage": @13, @"PrimaryUsage": @2};
+static NSDictionary *penProducts(void) {
+    return @{@"VendorID": @0x17ef, @"ProductID": @3};
 }
 
-static void penAdded(void *context, int result, void *sender, PenDevice device) {
-    if (result || !device || sender != penInput.manager || penInput.device) return;
+static void openPen(const void *candidate, void *manager) {
+    PenDevice device = (PenDevice)candidate;
+    if (!device || manager != penInput.manager || penInput.device) return;
     // Recheck the matched device itself before requesting shared access. A similar
     // device with different field offsets must never be decoded as a TB371FC pen.
-    NSDictionary *identity = penIdentity();
-    NSDictionary *layout = @{@"Built-In": @YES, @"Transport": @"SPI", @"Product": @"TB371FC pen", @"VersionNumber": @1,
+    NSDictionary *layout = @{@"PrimaryUsagePage": @13, @"PrimaryUsage": @2,
+        @"Built-In": @YES, @"Transport": @"SPI", @"Product": @"TB371FC pen", @"VersionNumber": @1,
         @"MaxInputReportSize": @(PenReportBytes), @"ReportDescriptor": [NSData dataWithBytes:penDescriptor length:sizeof(penDescriptor)]};
-    for (NSDictionary *properties in @[identity, layout]) {
+    for (NSDictionary *properties in @[penProducts(), layout]) {
         for (NSString *key in properties) {
             CFTypeRef actual = hid.IOHIDDeviceGetProperty(device, (__bridge CFStringRef)key);
             if (!actual || !CFEqual(actual, (__bridge CFTypeRef)properties[key])) {
@@ -100,13 +107,18 @@ static void penAdded(void *context, int result, void *sender, PenDevice device) 
             }
         }
     }
-    result = hid.IOHIDDeviceOpen(device, 0);
+    int result = hid.IOHIDDeviceOpen(device, 0);
     if (logging) fprintf(stderr, "penpad hid matched open=%#x\n", (unsigned)result);
     if (result) return;
     CFRetain(device);
     penInput.device = device;
     hid.IOHIDDeviceRegisterInputReportWithTimeStampCallback(device, penInput.buffer, sizeof(penInput.buffer), penReport, NULL);
     hid.IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetMain(), kCFRunLoopCommonModes);
+}
+
+static void penAdded(void *manager, int result, void *sender, PenDevice device) {
+    if (logging) fprintf(stderr, "penpad hid callback result=%#x device=%d\n", (unsigned)result, device != NULL);
+    if (!result) openPen(device, manager);
 }
 
 static void startPen(void) {
@@ -125,11 +137,25 @@ static void startPen(void) {
         return;
     }
     penInput.tickSeconds = (double)base.numer / base.denom / 1e9;
-    hid.IOHIDManagerRegisterDeviceMatchingCallback(penInput.manager, penAdded, NULL);
-    hid.IOHIDManagerRegisterDeviceRemovalCallback(penInput.manager, penRemoved, NULL);
-    hid.IOHIDManagerSetDeviceMatching(penInput.manager, (__bridge CFDictionaryRef)penIdentity());
-    hid.IOHIDManagerScheduleWithRunLoop(penInput.manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
-    if (logging) fprintf(stderr, "penpad hid matching\n");
+    PenManager manager = penInput.manager;
+    hid.IOHIDManagerRegisterDeviceMatchingCallback(manager, penAdded, manager);
+    hid.IOHIDManagerRegisterDeviceRemovalCallback(manager, penRemoved, manager);
+    hid.IOHIDManagerSetDeviceMatching(manager, (__bridge CFDictionaryRef)penProducts());
+    int result = hid.IOHIDManagerOpen(manager, 0);
+    if (logging) fprintf(stderr, "penpad hid manager open=%#x\n", (unsigned)result);
+    if (result) {
+        penInput.manager = NULL;
+        hid.IOHIDManagerClose(manager, 0);
+        CFRelease(manager);
+        return;
+    }
+    hid.IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
+    CFSetRef devices = hid.IOHIDManagerCopyDevices(manager);
+    if (logging) fprintf(stderr, "penpad hid snapshot count=%ld\n", devices ? (long)CFSetGetCount(devices) : 0L);
+    if (devices) {
+        CFSetApplyFunction(devices, openPen, manager);
+        CFRelease(devices);
+    }
 }
 
 static void stopPen(void) {
@@ -138,5 +164,6 @@ static void stopPen(void) {
     penInput.manager = NULL;
     hid.IOHIDManagerUnscheduleFromRunLoop(manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
     penRemoved(NULL, 0, manager, penInput.device);
+    hid.IOHIDManagerClose(manager, 0);
     CFRelease(manager);
 }

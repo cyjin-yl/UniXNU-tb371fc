@@ -8127,8 +8127,15 @@
       "component": "route-a-macos",
       "source": "Project-owned IOHIDManager reader. Public IOKit API signatures checked against apple-oss-distributions/IOKitUser 323ead896d04424f87184d8f6ff0cce811aab106, hid.subproj.",
       "validation": "Crater CPU Clang 18 arm64 macOS 27 build with local SDK declarations. Chained fixups and all 19 ad hoc 4 KiB pages checked. Tablet IOHID access and event timing pending.",
-      "bytes": 7014,
-      "sha256": "cb3704405c8657d5127f8c7a418cf42242656a5121aba4acedbf20498189ea31"
+      "bytes": 8047,
+      "sha256": "9ef575103e72b33d367f8aebac3324d351690f8cfc94c139146b70feaba97c5b",
+      "local_revision": {
+        "derived_from_commit": "8a82decb63e5a661c5c95f9e2fb99e2e0c672369",
+        "previous_bytes": 7014,
+        "previous_sha256": "cb3704405c8657d5127f8c7a418cf42242656a5121aba4acedbf20498189ea31",
+        "reason": "Open IOHIDManager explicitly and enumerate the current VID/PID matches before waiting for notifications. Verify the complete identity and layout before shared device access.",
+        "validation": "Crater CPU arm64 build and 19 verified 4 KiB pages. Mocked manager failure, empty set, initial snapshot without a callback, attach, duplicate notification and removal. Hardware delivery pending."
+      }
     },
     {
       "path": "package/MacPenPad/PenReport.h",
@@ -8172,21 +8179,28 @@
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "a0ede0649eca66ee54db642c7f2f91c71801646e6b0162052defedf60be727db",
-      "bytes": 5650,
+      "sha256": "a430053bb316c70ce7c5b9d9c673344f3cdce794856f34e0cb6c7394317f7ea5",
+      "bytes": 6363,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
-        "previous_bytes": 1918,
-        "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
-        "reason": "Record the smc8 AppKit observation, the published event conversion path and how to check the optional HID reader.",
-        "validation": "Checked against the application log messages and the driver replay in tests/test_route_a_penpad.py.",
+        "derived_from_commit": "8a82decb63e5a661c5c95f9e2fb99e2e0c672369",
+        "previous_bytes": 5650,
+        "previous_sha256": "a0ede0649eca66ee54db642c7f2f91c71801646e6b0162052defedf60be727db",
+        "reason": "Distinguish manager access, initial device count and match notifications after the smc9 callback-only trial.",
+        "validation": "Check the log examples against the manager replay and the application source.",
         "previous_revision": {
-          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-          "previous_bytes": 932,
-          "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
-          "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
-          "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+          "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+          "previous_bytes": 1918,
+          "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
+          "reason": "Record the smc8 AppKit observation, the published event conversion path and how to check the optional HID reader.",
+          "validation": "Checked against the application log messages and the driver replay in tests/test_route_a_penpad.py.",
+          "previous_revision": {
+            "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+            "previous_bytes": 932,
+            "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+            "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
+            "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+          }
         }
       }
     },

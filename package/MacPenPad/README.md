@@ -8,8 +8,9 @@ for an SDK without AppKit. `PenHID.h` loads public IOHID functions from the syst
 
 ## TB371FC pen
 
-While the app is active, IOHIDManager looks for the built-in pen. The owner confirmed `VendorID=6127`, `ProductID=3`,
-`PrimaryUsagePage=13` and `PrimaryUsage=2` on smc8. Pen Pad checks these values again on the device, along with
+While the app is active, IOHIDManager discovers candidates by `VendorID=6127` and `ProductID=3`. Pen Pad opens
+the manager in independent-device mode, checks the current device set immediately and listens for later arrivals.
+The owner confirmed both IDs, `PrimaryUsagePage=13` and `PrimaryUsage=2` on smc8. Pen Pad checks all four on the device, along with
 `Built-In`, SPI transport, the product name `TB371FC pen`, version 1, the maximum input size of 9 bytes and the full
 [driver report descriptor](../Tb371fcInput/MacHidInput.cpp). Only this device gets a shared `IOHIDDeviceOpen` with
 options zero. Access follows macOS permissions. Deactivation or removal closes the device and clears pending samples.
@@ -37,7 +38,9 @@ HID matches. Repeat with `PENPAD_HID=0` to compare AppKit delivery.
 
 | Log | Meaning |
 | --- | --- |
-| `hid matching` | The discovery callback is scheduled. |
+| `hid manager open=0` | IOHIDManager opened successfully. |
+| `hid snapshot count=…` | Number of current VID/PID matches before checking the layout. Zero locates the problem before device open. |
+| `hid callback result=… device=…` | A matching callback arrived. A device already opened from the snapshot is used once. |
 | `hid rejected property=…` | The named property was missing or differed. |
 | `hid matched open=0` | The system allowed shared access. A nonzero result is the IOKit error. |
 | `hid tip=… range=… pressure=… tilt=…` | First 12 valid reports, with raw pressure and signed degrees. |
@@ -68,6 +71,10 @@ can select a single-transducer path that reads those values. In that path the pu
 [IOHIDEventService](https://github.com/apple-oss-distributions/IOHIDFamily/blob/777ccd9698845aadf711e32d843c8c9b777431d9/IOHIDFamily/IOHIDEventService.cpp#L1609-L1725)
 leaves tablet dispatch commented out and sends an absolute pointer with buttons and coordinates. This explains the
 observed pattern if the installed system takes that path. The exact macOS 27 dispatch branch remains unconfirmed.
+
+On smc9 the first HID build logged `hid matching` and zero paired samples. That build relied solely on the
+initial matching callback and logged only candidates that reached the property checks. The explicit manager
+open, device snapshot and callback entry logs distinguish those stages even before drawing a stroke.
 
 `python3 -m unittest tests.test_route_a_penpad` replays the project's synthetic pen producer, report decoder, timestamp
 pairing and AppKit trace classifier on a host. System authorization, event order and screen alignment need a tablet run.
