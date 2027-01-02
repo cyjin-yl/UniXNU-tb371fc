@@ -11,6 +11,7 @@ struct tbw_radio {
     int (*join)(const uint8_t *name, uint32_t length, const uint8_t key[32]);
     uint32_t (*channel)(uint32_t index, int *five_ghz, int *passive);
 };
+extern const struct tbw_radio tbw_test_radio;        /* AirportTest.c */
 /* Makes an attached card one that macOS takes for its Wi-Fi card. Waits until configd has named the interface. Without a radio it says
  * that it is switched off. */
 void tbw_airport(struct tb371fc_ethernet *card, const struct tbw_radio *radio);
