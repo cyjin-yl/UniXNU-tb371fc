@@ -8,8 +8,10 @@ fails, and the module then drops the whole change: the account exists and has no
 
   no_sep_credential.py PLISTFILE OUTPUT     PLISTFILE: /System/Library/OpenDirectory/Modules/PlistFile.bundle/Contents/MacOS/PlistFile
 
-The output is the arm64e part alone, not signed. Convert it as any other program of the root.
+The output is the arm64e part alone. Its page hashes are renewed, for the translator's check; Apple's signature over them is no longer valid.
+Convert it as any other program of the root.
 """
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -28,21 +30,42 @@ def arm64e(data):
     raise ValueError("no arm64e part")
 
 
+def renew(data, signature, place):
+    """The hash of the page with PLACE, in every code directory of the signature."""
+    blobs = struct.unpack_from(">I", data, signature + 8)[0]
+    done = 0
+    for i in range(blobs):
+        start = signature + struct.unpack_from(">I", data, signature + 16 + 8 * i)[0]
+        if struct.unpack_from(">I", data, start)[0] != 0xFADE0C02:
+            continue
+        hashes, = struct.unpack_from(">I", data, start + 16)
+        limit, length, kind, _, shift = struct.unpack_from(">I4B", data, start + 32)
+        page = place >> shift
+        digest = hashlib.new({1: "sha1", 2: "sha256", 3: "sha256", 4: "sha384"}[kind], data[page << shift:min((page + 1) << shift, limit)]).digest()
+        at = start + hashes + page * length
+        data[at:at + length] = digest[:length]
+        done += 1
+    if not done:
+        raise ValueError("no code directory")
+
+
 def change(data):
     data = bytearray(arm64e(data))
     magic, count = struct.unpack_from("<I12xI", data, 0)
     if magic != 0xFEEDFACF:
         raise ValueError("not a 64-bit Mach-O")
-    at, text, table = 32, None, None
+    at, text, table, signature = 32, None, None, None
     for _ in range(count):
         command, size = struct.unpack_from("<II", data, at)
         if command == 0x19 and data[at + 8:at + 24].rstrip(b"\0") == b"__TEXT":
             text = struct.unpack_from("<QQQQ", data, at + 24)
         elif command == 2:
             table = struct.unpack_from("<4I", data, at + 8)
+        elif command == 0x1D:
+            signature = struct.unpack_from("<I", data, at + 8)[0]
         at += size
-    if not text or not table:
-        raise ValueError("no __TEXT or no symbols")
+    if not text or not table or not signature:
+        raise ValueError("no __TEXT, symbols or signature")
     symbols, number, strings, _ = table
     found = set()
     for i in range(number):
@@ -56,6 +79,7 @@ def change(data):
     if struct.unpack_from("<I", data, place)[0] != PACIBSP:
         raise ValueError("the function does not begin as expected")
     struct.pack_into("<II", data, place, NO, RETURN)
+    renew(data, signature, place)
     return bytes(data)
 
 
