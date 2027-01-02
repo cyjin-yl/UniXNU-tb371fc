@@ -7,7 +7,7 @@
 #include <kern/locks.h>
 #include <kern/startup.h>
 #include <kern/thread.h>
-#include <libkern/OSAtomic.h>
+#include <os/atomic_private.h>
 #include <net/if.h>
 #include <net/kpi_interface.h>
 #include <net/kpi_interfacefilter.h>
@@ -150,7 +150,7 @@ static void wait_for_scan(__unused void *unused, __unused wait_result_t result)
         radio->unlock();
     }
     next_result = 0;
-    OSAtomicDecrement(&scans);
+    os_atomic_dec(&scans, relaxed);
     tell(EVENT_SCAN_DONE);
 }
 
@@ -336,9 +336,9 @@ static int set(struct request *request)
         if ((error = radio->scan())) {
             return error;
         }
-        OSAtomicIncrement(&scans);
+        os_atomic_inc(&scans, relaxed);
         if (kernel_thread_start(wait_for_scan, NULL, &thread) != KERN_SUCCESS) {
-            OSAtomicDecrement(&scans);
+            os_atomic_dec(&scans, relaxed);
             return ENOMEM;
         }
         thread_deallocate(thread);
