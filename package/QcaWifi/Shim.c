@@ -1047,9 +1047,11 @@ static void describe(struct ieee80211com *ic, struct ieee80211_node *ni, struct 
 
 int tbw_network(uint32_t index, struct tbw_network *network)
 {
+	if (!tbw_powered()) return ENXIO;
+	if (tbw_scanning()) return EBUSY;
 	struct ieee80211com *ic = (struct ieee80211com *)card;
 	struct ieee80211_node *ni;
-	if (card) RBT_FOREACH(ni, ieee80211_tree, &ic->ic_tree) {
+	RBT_FOREACH(ni, ieee80211_tree, &ic->ic_tree) {
 		if (!ni->ni_chan || ni->ni_chan == IEEE80211_CHAN_ANYC || index--) continue;
 		describe(ic, ni, network);
 		return 0;

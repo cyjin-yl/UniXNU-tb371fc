@@ -54,7 +54,9 @@ struct tbw_network {
     int8_t signal;                                                      /* dBm */
     uint16_t beacon_interval, capabilities;
 };
-int tbw_network(uint32_t index, struct tbw_network *network);          /* of those in range; ENOENT after the last */
+/* Cached results of those in range; ENXIO when unavailable, EBUSY while the requested scan is pending,
+ * ENOENT only when the requested index is exhausted. Caller holds the driver lock. */
+int tbw_network(uint32_t index, struct tbw_network *network);
 int tbw_current(struct tbw_network *network);                          /* ENXIO without a network */
 int tbw_state(void);                                                   /* 0 to 4: stopped, scan, authenticate, associate, run */
 int tbw_powered(void);
