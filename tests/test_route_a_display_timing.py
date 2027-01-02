@@ -185,6 +185,11 @@ class DisplayTiming(unittest.TestCase):
             log = subprocess.check_output([program], text=True)
         rows = windows(log.splitlines())
         self.assertEqual([row["swaps"] for row in rows], [0, 0, 1])
+        self.assertNotIn("layers", rows[0])
+        self.assertEqual(rows[2]["layers"]["candidates"], 1)
+        self.assertEqual(rows[2]["copies"]["candidate"],
+                         dict(attempts=1, total_us=2000, over_budget=0, mean_us=2000))
+        self.assertIsNone(rows[2]["copies"]["pointer"]["mean_us"])
         end = rows[2]["end_us"]
         self.assertEqual([line for line in log.splitlines() if line.startswith(("TB FB: layers", "TB FB: copy"))], [
             f"TB FB: layers end {end} us, single 1 multi 0 pointer 0, BGRA 1 RGhA 0 full 1 "
@@ -210,6 +215,29 @@ class DisplayTiming(unittest.TestCase):
         self.assertIsNone(rows[1]["vsync_dispatches"])
         self.assertIsNone(rows[1]["frame_timer_fires"])
         self.assertNotIn("changes_per_second", rows[1])
+        self.assertEqual(rows[1]["swaps_per_second"], 72)
+        self.assertNotIn("copies", rows[1])
+
+    def test_layer_and_copy_samples_belong_to_one_window(self):
+        header = window(1200, end=10_000_000)
+        layers = ("TB FB: layers end 10000000 us, single 20 multi 700 pointer 700, BGRA 0 RGhA 720 "
+                  "full 720 offset 0 badOffset 0 badLength 0 candidates 0")
+        copies = ("TB FB: copy end 10000000 us, attempts/us/over candidate 0/0/0 RGhA 10/1000/0 "
+                  "pointer 700/70000/4 multi 0/0/0 other 0/0/0")
+        row, = windows([header, layers, "other device output", copies])
+        self.assertEqual(row["copies"]["pointer"]["mean_us"], 100)
+        self.assertEqual(row["copies"]["RGhA"]["attempts"], 10)
+        for bad in ([layers], [header, copies], [header, layers], [header, layers, layers, copies],
+                    [header, layers, copies, copies], [header, layers, window(0), copies],
+                    [header, layers.replace("10000000", "10000001"), copies],
+                    [header, layers.replace("candidates 0", "candidates 1"), copies],
+                    [header, layers, copies.replace("10000000", "10000001")],
+                    [header, layers, copies.replace("700/70000/4", "700/70000/5")],
+                    [header, layers, copies.replace("10/1000", "11/1000")],
+                    [header, layers, copies.replace("70000", "71001")],
+                    [header, layers, copies[:-1]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                windows(bad)
 
     def test_bad_log(self):
         for bad in ["noise", window(0)[:-5], window(0).replace("720 swaps", "2 swaps"),

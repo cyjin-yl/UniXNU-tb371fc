@@ -3923,14 +3923,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Framebuffer serial window and external scanout analysis.",
       "local_revision": {
-        "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
-        "previous_bytes": 4978,
-        "previous_sha256": "71d3d2315825ffcf7a556cc061f5444a8f159fa5eb89d44a16bd8898fcca2f6b",
-        "reason": "Read optional frame timer and vsync counts and reject incomplete or inconsistent new records. Preserve old logs.",
-        "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
+        "derived_from_commit": "e1b74a370ad9d3faf980d7c800db73dc3e140281",
+        "previous_bytes": 5209,
+        "previous_sha256": "8e132282d58e8d8b0c6eb4ad052cfbefa8f51be5e845db8385e8cfb94749b91f",
+        "reason": "Join surface metadata and timed copy costs by framebuffer window endpoint and report the observed swap rate.",
+        "validation": "VM100 ran all ten tests in tests/test_route_a_display_timing.py. The reader also parsed the first live owner-smc-08 windows including the startup copy records.",
+        "previous_revision": {
+          "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
+          "previous_bytes": 4978,
+          "previous_sha256": "71d3d2315825ffcf7a556cc061f5444a8f159fa5eb89d44a16bd8898fcca2f6b",
+          "reason": "Read optional frame timer and vsync counts and reject incomplete or inconsistent new records. Preserve old logs.",
+          "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
+        }
       },
-      "bytes": 5209,
-      "sha256": "8e132282d58e8d8b0c6eb4ad052cfbefa8f51be5e845db8385e8cfb94749b91f",
+      "bytes": 8323,
+      "sha256": "1dbdbe3f9fcf00eba96613148ad71dd59b7cea988c3420ddec2ae9d66c40d118",
       "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
     },
     {
@@ -6880,14 +6887,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Run the extracted work-loop callbacks with synthetic timestamps and serial capture on a Crater CPU.",
-      "bytes": 12049,
-      "sha256": "6236f845ee6306675d59dd4c8fe52a4af3d4efd82705fb446730156435367f31",
+      "bytes": 13938,
+      "sha256": "382b9a39ba636e43ef42a202c0c01d1177c1d9af788d090acfb1274101678dc2",
       "local_revision": {
-        "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
-        "previous_bytes": 11299,
-        "previous_sha256": "c4ac9165e1f124ba3701f7005cba936b5fa90c6e2e26e21c133e4fba3798429b",
-        "reason": "Check layer and copy records against the window timestamp, idle suppression and reset.",
-        "validation": "Run the extracted work-loop callbacks with synthetic timestamps and serial capture on a Crater CPU."
+        "derived_from_commit": "e1b74a370ad9d3faf980d7c800db73dc3e140281",
+        "previous_bytes": 12049,
+        "previous_sha256": "6236f845ee6306675d59dd4c8fe52a4af3d4efd82705fb446730156435367f31",
+        "reason": "Exercise the CPU timer replay and detect truncated, duplicated or misattributed layer and copy measurements.",
+        "validation": "VM100 ran all ten tests in tests/test_route_a_display_timing.py. The reader also parsed the first live owner-smc-08 windows including the startup copy records.",
+        "previous_revision": {
+          "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
+          "previous_bytes": 11299,
+          "previous_sha256": "c4ac9165e1f124ba3701f7005cba936b5fa90c6e2e26e21c133e4fba3798429b",
+          "reason": "Check layer and copy records against the window timestamp, idle suppression and reset.",
+          "validation": "Run the extracted work-loop callbacks with synthetic timestamps and serial capture on a Crater CPU."
+        }
       }
     },
     {

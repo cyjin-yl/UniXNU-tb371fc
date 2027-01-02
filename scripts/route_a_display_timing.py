@@ -16,12 +16,67 @@ WINDOW = re.compile(
     r"(\d+) swaps, (\d+) unchanged, (\d+) late, (\d+) over budget, "
     r"present total (\d+) us max (\d+) us\b(?:, (\d+) fires (\d+) vsync\b|(?!,))"
 )
+LAYERS = re.compile(
+    r"TB FB: layers end (?P<end>\d+) us, single (?P<single>\d+) multi (?P<multi>\d+) "
+    r"pointer (?P<pointer>\d+), BGRA (?P<BGRA>\d+) RGhA (?P<RGhA>\d+) full (?P<full>\d+) "
+    r"offset (?P<offset>\d+) badOffset (?P<bad_offset>\d+) badLength (?P<bad_length>\d+) "
+    r"candidates (?P<candidates>\d+)\b"
+)
+COPY_CLASSES = ("candidate", "RGhA", "pointer", "multi", "other")
+COPY = re.compile(
+    r"TB FB: copy end (\d+) us, attempts/us/over"
+    + "".join(fr" {name} (\d+)/(\d+)/(\d+)" for name in COPY_CLASSES) + r"\b"
+)
+
+
+def attach_layers(row, line):
+    match = LAYERS.search(line)
+    if not match or "layers" in row or int(match["end"]) != row["end_us"]:
+        raise ValueError("missing, duplicate or mismatched framebuffer layer data")
+    layers = {key: int(value) for key, value in match.groupdict().items() if key != "end"}
+    swaps = row["swaps"]
+    if (not swaps or max(layers.values()) > swaps or layers["single"] + layers["multi"] > swaps
+            or layers["BGRA"] + layers["RGhA"] > swaps
+            or layers["bad_offset"] + layers["bad_length"] > swaps
+            or layers["candidates"] > min(layers["single"], layers["BGRA"], layers["full"])):
+        raise ValueError("inconsistent framebuffer layer counts")
+    row["layers"] = layers
+
+
+def attach_copies(row, line):
+    match = COPY.search(line)
+    if not match or "layers" not in row or "copies" in row or int(match[1]) != row["end_us"]:
+        raise ValueError("missing, duplicate or mismatched framebuffer copy data")
+    layers = row["layers"]
+    limits = (layers["candidates"], min(layers["single"], layers["RGhA"]),
+              layers["pointer"], layers["multi"], row["swaps"])
+    numbers = iter(map(int, match.groups()[1:]))
+    costs = {}
+    for name, limit in zip(COPY_CLASSES, limits):
+        attempts, total, over = next(numbers), next(numbers), next(numbers)
+        if over > attempts or attempts > limit or (not attempts and total):
+            raise ValueError("inconsistent framebuffer copy counts")
+        costs[name] = dict(attempts=attempts, total_us=total, over_budget=over,
+                           mean_us=total / attempts if attempts else None)
+    if (sum(cost["attempts"] for cost in costs.values()) > row["swaps"] - row["unchanged"]
+            or sum(cost["over_budget"] for cost in costs.values()) > row["over_budget"]
+            or sum(cost["total_us"] for cost in costs.values()) > row["present_total_us"]):
+        raise ValueError("copy costs exceed framebuffer window")
+    row["copies"] = costs
 
 
 def windows(lines):
     result = []
     previous = None
     for line in lines:
+        if "TB FB: layers " in line or "TB FB: copy end " in line:
+            if not result:
+                raise ValueError("orphan framebuffer statistics")
+            if "TB FB: layers " in line:
+                attach_layers(result[-1], line)
+            else:
+                attach_copies(result[-1], line)
+            continue
         if "TB FB: window " not in line:
             continue
         match = WINDOW.search(line)
@@ -48,10 +103,13 @@ def windows(lines):
         previous = count if valid else None
         result.append(dict(window_us=us, end_us=end, contiguous=contiguous, end_tick_hz=tick, dpu_counter_hz=hz,
                            frame_timer_fires=fires, vsync_dispatches=dispatches,
-                           swaps=swaps, unchanged=same, late=late, over_budget=over,
+                           swaps=swaps, swaps_per_second=swaps * 1_000_000 / us,
+                           unchanged=same, late=late, over_budget=over, present_total_us=total,
                            present_mean_us=total / swaps if swaps else None, present_max_us=maximum))
     if not result:
         raise ValueError("no framebuffer windows")
+    if any("layers" in row and "copies" not in row for row in result):
+        raise ValueError("incomplete framebuffer copy statistics")
     return result
 
 

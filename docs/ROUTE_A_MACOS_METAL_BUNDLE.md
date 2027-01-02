@@ -430,6 +430,18 @@ present. Both values are null for older logs. Divide by the actual window length
 in seconds to compare with display-link callbacks. A 120 Hz `tick` with zero
 dispatches is possible even while swaps are arriving.
 
+With `owner-smc-08` and later, keep the `layers end` and `copy end` lines
+with their `window` record. The reader checks their common end time and
+rejects incomplete pairs and inconsistent totals. `swaps_per_second` uses
+the actual window duration. `layers` counts the surfaces present before
+the unchanged-frame check. A candidate meets the single-layer BGRA
+geometry and length checks. Its physical layout still needs checking
+before a flip. `copies` groups timed attempts including timeouts. A
+pointer takes precedence over the general multi-layer class. An unchanged
+frame contributes a swap and zero copy attempts. Divide total microseconds
+by total attempts when combining windows. A missing class measurement
+has a null mean. Older windows have neither companion record.
+
 For a matching external trace, add `--scanout scans.csv` with header `timestamp_ns,frame_id`,
 one sample per physical scan and a stable ID for each displayed image. Record a moving test
 pattern with a visible sequence number. A buffer address or a submitted swap ID cannot identify
