@@ -300,3 +300,20 @@ raised the total to 19. All five first probes and full reference reads
 passed with the same settings and zero CRC errors or timeouts. The
 three `owner-smc-04` startups counted 1, 1 and 0 commands without the
 completion bit. The following `owner-smc-05` startup counted 1.
+
+### Reading the final SDCC2 result
+
+In builds with the shutdown diagnostics, look for `RouteA SDCC2: shutdown`
+between `MACH Reboot` and USB detach. The driver uses the first-light
+console, whose poll and lock waits are bounded. A missing line leaves
+the outcome unknown. The panic path skips the transport.
+
+| Message | Observed operation |
+|---|---|
+| `shutdown busy, keeping power` | A request was still active at the end of the drain wait. |
+| `shutdown incomplete` | The controller or rail-release step failed. Check for a missing RPMh mapping and individual `ldoc9` or `ldoc6` release errors. |
+| `shutdown isolated, ldoc9 and ldoc6 votes released` | The driver gated the SD clock, issued isolation writes and received completion for both RPMh requests. Other power clients and the voltage at the pins require separate observation. |
+
+The host test exercises each release failure, both together, missing
+mapping, a late request, timeout and a repeated shutdown. The images
+through `owner-smc-06` predate these diagnostics.

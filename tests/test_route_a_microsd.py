@@ -95,16 +95,25 @@ class MicroSD(unittest.TestCase):
 #include <cassert>
 #include <cerrno>
 #include <cstdint>
+#include <cstring>
 static uintptr_t railBase = 1;
 static uint32_t railAddress[] = {0x100, 0x200};
 static unsigned calls, failAt, delays, finishAt, shutdowns, slept;
+static constexpr unsigned failBoth = ~0u;
 static uint32_t addresses[10], values[10];
 static int sdcc2Host;
+static const char *messages[3];
+static unsigned count;
+static void boot_progress_stage(const char *text) {
+    assert(count < 3);
+    messages[count++] = text;
+}
 static int rpmh_amc_write(uintptr_t base, uint32_t addr, uint32_t value) {
     assert(base == 1 && calls < 10);
     addresses[calls] = addr;
     values[calls] = value;
-    return ++calls == failAt ? EIO : 0;
+    ++calls;
+    return calls == failAt || failAt == failBoth ? EIO : 0;
 }
 static void IOSleep(unsigned ms) { slept += ms; }
 """ + rails + gate + r"""
@@ -120,14 +129,16 @@ static int sdcc2_shutdown(int *host, int (*release)()) {
 """ + halt + r"""
 int main() {
     assert(!beginOperation() && !RouteASdcc2Shutdown());
-    assert(!publishTransport() && !calls); // late open cannot revive the host
+    assert(!publishTransport() && !calls && !count); // late open cannot revive the host
     transportState = 0;
     assert(publishTransport() && beginOperation() && !beginOperation());
     assert(RouteASdcc2Shutdown() == EBUSY && delays == 10000 && !calls);
     endOperation();
     assert(!beginOperation() && !RouteASdcc2Shutdown() && !calls);
-    for (unsigned failure = 0; failure <= 2; ++failure) {
-        calls = delays = transportState = 0;
+    assert(count == 1 && strstr(messages[0], "shutdown busy"));
+    const unsigned failures[] = {0, 1, 2, failBoth};
+    for (unsigned failure : failures) {
+        calls = delays = transportState = count = 0;
         failAt = failure;
         finishAt = 3;
         assert(publishTransport() && beginOperation());
@@ -135,8 +146,14 @@ int main() {
         assert(delays == 3 && !beginOperation() && !RouteASdcc2Shutdown());
         assert(calls == 2 && addresses[0] == 0x104 && addresses[1] == 0x204);
         assert(!values[0] && !values[1] && !slept);
+        unsigned expected = 0;
+        if (failure == 1 || failure == failBoth) assert(strstr(messages[expected++], "ldoc9 release failed"));
+        if (failure == 2 || failure == failBoth) assert(strstr(messages[expected++], "ldoc6 release failed"));
+        assert(count == expected + 1);
+        assert(strstr(messages[expected], failure ? "shutdown incomplete" : "shutdown isolated"));
     }
-    assert(shutdowns == 3);
+    assert(shutdowns == 4);
+    count = 0;
     for (failAt = 1; failAt <= 6; ++failAt) {
         calls = 0;
         assert(enableRails() == EIO && !slept && calls == failAt + 2);
@@ -148,6 +165,7 @@ int main() {
     assert(values[0] == 2960 && values[3] == 2960 && values[2] == 1 && values[5] == 1);
     railBase = 0;
     assert(releaseRails() == ENODEV && calls == 6);
+    assert(count == 1 && strstr(messages[0], "no RPMh mapping"));
 }
 """
         binary = self.path / "halt"

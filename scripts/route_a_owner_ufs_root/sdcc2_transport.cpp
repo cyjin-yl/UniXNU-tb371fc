@@ -271,11 +271,16 @@ static uintptr_t railBase;
 
 static int releaseRails()
 {
-    if (!railBase) return ENODEV;
+    if (!railBase) {
+        boot_progress_stage("RouteA SDCC2: no RPMh mapping for release\n");
+        return ENODEV;
+    }
     // Remove the card supply and then the I/O supply, as sdhci-msm does.
     // Even when the first vote fails, try the other one with the bus isolated.
     const int card = rpmh_amc_write(railBase, railAddress[0] + 4u, 0u);
     const int io = rpmh_amc_write(railBase, railAddress[1] + 4u, 0u);
+    if (card) boot_progress_stage("RouteA SDCC2: ldoc9 release failed\n");
+    if (io) boot_progress_stage("RouteA SDCC2: ldoc6 release failed\n");
     return card ? card : io;
 }
 
@@ -484,9 +489,16 @@ extern "C" int RouteASdcc2Shutdown(void)
     const unsigned previous = __atomic_fetch_or(&transportState, kStopping, __ATOMIC_ACQ_REL);
     if (!(previous & kReady) || (previous & kStopping)) return 0;
     for (unsigned i = 0; i < 10000; ++i) {
-        if (!(__atomic_load_n(&transportState, __ATOMIC_ACQUIRE) & kInFlight))
-            return sdcc2_shutdown(&sdcc2Host, releaseRails);
+        if (!(__atomic_load_n(&transportState, __ATOMIC_ACQUIRE) & kInFlight)) {
+            const int error = sdcc2_shutdown(&sdcc2Host, releaseRails);
+            // The normal logging queues may have stopped. Use the bounded
+            // first-light console after the controller's power acknowledgement.
+            boot_progress_stage(error ? "RouteA SDCC2: shutdown incomplete\n" :
+                                        "RouteA SDCC2: shutdown isolated, ldoc9 and ldoc6 votes released\n");
+            return error;
+        }
         IODelay(10);
     }
+    boot_progress_stage("RouteA SDCC2: shutdown busy, keeping power\n");
     return EBUSY;  // leave a transfer on a halted CPU powered
 }

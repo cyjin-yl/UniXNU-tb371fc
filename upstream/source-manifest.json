@@ -4905,17 +4905,24 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 19844,
-      "sha256": "267a7192d04c42fa1d889f0ec31f3d9ffb31a9103a46f4689f140760b8054e01",
+      "bytes": 20552,
+      "sha256": "fe0f7daeeb41b6f9f5c0b9529fee6385cd6e0bfd6b1b092f10d0aeb6b15805f0",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
       "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim.",
       "local_revision": {
-        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
-        "previous_bytes": 17036,
-        "previous_sha256": "51e928bbe1b2cf121dafc658bb79f610bfdee1d088006d2eac887a06af48a05a",
-        "reason": "Close admission before halt, drain active I/O and use pre-mapped RPMh votes across power cycles.",
-        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+        "derived_from_commit": "06db2cf6c8a38d5d9014870ba0bd7203123ac43e",
+        "previous_bytes": 19844,
+        "previous_sha256": "267a7192d04c42fa1d889f0ec31f3d9ffb31a9103a46f4689f140760b8054e01",
+        "reason": "Report late SDCC2 shutdown and individual RPMh release failures through the bounded first-light console.",
+        "validation": "VM100 ran test_route_a_microsd.py with nine passes and two board-emulator skips. The SDCC2 first-light case also passed with GCC and Clang. Target serial verification pending.",
+        "previous_revision": {
+          "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+          "previous_bytes": 17036,
+          "previous_sha256": "51e928bbe1b2cf121dafc658bb79f610bfdee1d088006d2eac887a06af48a05a",
+          "reason": "Close admission before halt, drain active I/O and use pre-mapped RPMh votes across power cycles.",
+          "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+        }
       }
     },
     {
@@ -6879,14 +6886,21 @@
       "component": "route-a-macos",
       "source": "Project-owned host tests of the first-light image contracts.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
-      "bytes": 100941,
-      "sha256": "3136aab94ae8fe320b78ddb56b593905ad713227b9617a91d1d466cda52875a3",
+      "bytes": 101163,
+      "sha256": "51bfbcdd3478f3802e5d1b44ce0b7864d47c995100b718a1af3a47e7e155b5d2",
       "local_revision": {
-        "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
-        "previous_bytes": 90734,
-        "previous_sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d",
-        "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
-        "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+        "derived_from_commit": "06db2cf6c8a38d5d9014870ba0bd7203123ac43e",
+        "previous_bytes": 100941,
+        "previous_sha256": "3136aab94ae8fe320b78ddb56b593905ad713227b9617a91d1d466cda52875a3",
+        "reason": "Assert the RPMh polling delay and timeout bound on both GCC and Clang, including immediate busy and success paths.",
+        "validation": "VM100 ran test_route_a_microsd.py with nine passes and two board-emulator skips. The SDCC2 first-light case also passed with GCC and Clang. Target serial verification pending.",
+        "previous_revision": {
+          "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
+          "previous_bytes": 90734,
+          "previous_sha256": "f60e26539a9f8a0d032d1cb393fcaa48f0f7f9d06c2410c03ed420eff573384d",
+          "reason": "Separate AON and GX telemetry, gate board GMU and polled SQE startup, and capture the watchdog event.",
+          "validation": "C11 gate tests, verified relink and QEMU boot to WATCHDOG. No host reset or hardware claim."
+        }
       }
     },
     {
