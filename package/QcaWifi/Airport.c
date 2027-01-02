@@ -385,7 +385,11 @@ void tbw_airport(struct tb371fc_ethernet *card, const struct tbw_radio *with)
     }
     radio = with;
     strlcpy(interface_name, name, sizeof(interface_name));
-    const errno_t error = iflt_attach(interface, &filter, &attached);
+    errno_t error;
+    /* It has its name shortly before it is attached. */
+    for (int i = 0; (error = iflt_attach(interface, &filter, &attached)) == ENXIO && i < 100; i++) {
+        delay_for_interval(100, NSEC_PER_MSEC);
+    }
     ifnet_release(interface);
     printf("WiFi: %s takes macOS's Wi-Fi requests, error %d\n", name, error);
 }
