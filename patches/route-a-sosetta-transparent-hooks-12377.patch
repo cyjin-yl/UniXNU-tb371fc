@@ -1,0 +1,47 @@
+# Prototype patch for xnu-12377.121.6:
+# Wire verified unencrypted arm64e hook sites for authenticated SOSP page-patch
+# transparent translation behind CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH (default 0)
+# and boot-arg "sosetta-page-patch=1".
+#
+# NOT applied by default; requires QEMU validation and Rust no_std FFI link-in.
+--- a/bsd/kern/mach_loader.c
++++ b/bsd/kern/mach_loader.c
+@@ -2862,7 +2862,19 @@ load_segment(
+ 			DEBUG4K_ERROR("unprotect 0x%llx 0x%llx ret %d \n", (uint64_t)vm_start, (uint64_t)vm_end, ret);
+ 			return ret;
+ 		}
+ 	} else {
++#if CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH
++		if ((scp->initprot & VM_PROT_EXECUTE) && sosetta_page_patch_enabled()) {
++			int sp_ret = sosetta_page_patch_attach_exec(
++			    vp,
++			    pager_offset,
++			    map,
++			    vm_start,
++			    vm_end - vm_start);
++			if (sp_ret != 0) {
++				DEBUG4K_ERROR("sosetta_page_patch 0x%llx 0x%llx ret %d\n", (uint64_t)vm_start, (uint64_t)vm_end, sp_ret);
++			}
++		}
++#endif
+ 		ret = LOAD_SUCCESS;
+ 	}
+ 
+--- a/bsd/kern/kern_mman.c
++++ b/bsd/kern/kern_mman.c
+@@ -831,6 +831,15 @@ mmap(proc_t p, struct mmap_args *uap, user_addr_t *retval)
+ 			}
+ 		} else {
+ 			control = ubc_getobject(vp, UBC_FLAGS_NONE);
++#if CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH
++			if (control != NULL && (prot & PROT_EXEC) && sosetta_page_patch_enabled()) {
++				void *wrapped = sosetta_page_patch_wrap_mmap_control(
++				    vp, control, prot, (uint64_t)pos, (uint64_t)size);
++				if (wrapped != NULL) {
++					control = (memory_object_control_t)wrapped;
++				}
++			}
++#endif
+ 		}
+ 
+ 		if (control == NULL) {
