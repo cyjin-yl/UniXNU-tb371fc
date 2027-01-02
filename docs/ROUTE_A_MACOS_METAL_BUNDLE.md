@@ -653,6 +653,52 @@ It checks every line and bounds the time with preemption disabled to 64
 pages per batch. Compare bytes and time on the device because `SUBT` now
 counts batches for imported pages.
 
+### Six 120 Hz trials on owner-smc-08
+
+On 2027-01-03 (UTC+8) the tablet completed all six visible tests in
+the same order. The display API returned 2944 × 1840 at 2× and 120 Hz.
+The independent probe recorded 1,186 callback intervals between
+216343176 and 226344008 µs with 118.699 Hz, 47.623 Hz for the slowest
+1%, p99 9.351 ms and maximum 66.167 ms. All six application exits were 0.
+
+| Mode | Intervals | Callback Hz | Low Hz | p50 ms | p99 ms | Max ms | Past |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Grouped | 1779 | 118.600 | 49.376 | 8.333 | 13.721 | 37.993 | 4 |
+| Separate | 1795 | 119.600 | 75.443 | 8.334 | 9.395 | 19.876 | 0 |
+| Plain | 1798 | 119.800 | 82.558 | 8.333 | 8.894 | 17.820 | 1 |
+| Plain | 1785 | 119.000 | 56.547 | 8.334 | 12.069 | 28.734 | 3 |
+| Separate | 1800 | 119.933 | 104.056 | 8.333 | 8.400 | 16.636 | 0 |
+| Grouped | 1801 | 120.000 | 115.530 | 8.333 | 8.387 | 13.358 | 0 |
+
+For a matched comparison, take complete driver windows between the
+first launch marker after the independent probe and the fourth result.
+Discard the window crossing the start. Both runs then contribute nine
+windows, including application startup, teardown and gaps. Use sums
+of time and count before dividing. The most recent `SUBT` record at
+each boundary supplies cumulative GPU maintenance counters.
+
+| Refresh build | Duration s | Swaps | Mean present ms | Max ms | Over budget | Peak swaps/s | Maintenance MiB / ms | µs per MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 06 | 90.651259 | 3399 | 6.043 | 13.231 | 453 | 57.55 | 73591 / 5048 | 68.595 |
+| 08 | 90.280824 | 4099 | 2.216 | 4.980 | 0 | 76.10 | 89037 / 2791 | 31.347 |
+
+The maintenance cost per logged submission fell from 716.944 to
+324.648 µs over 7,041 and 8,597 submissions. The sample covers all
+GPU clients and the two builds also differ in Bluetooth and diagnostics.
+It cannot isolate the contribution of batching alone.
+
+Across all six trials, the 14 complete windows ending at 242185402
+through 372755850 µs contained 6,521 swaps and 6,521 timer fires over
+140.574878 s. All had a single full-screen BGRA candidate, zero bad
+offsets and zero short surfaces. Copy attempts took 14,044,522 µs of
+14,059,873 µs inside `present()`. No swap counted as unchanged, late
+or over budget. The peak window held 761 swaps in 10.000069 s.
+The boot framebuffer remained the destination. The startup window
+ending at 130721229 µs had a 1,082,469 µs outlier before these tests.
+The next measurement needs to cover the time between ready surface
+submissions, timer arming and GPU fence completion. Distinct visible
+frames still require an independent capture.
+
 ## Touch and the keyboard cover
 
 `package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
