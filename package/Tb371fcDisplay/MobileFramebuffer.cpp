@@ -90,11 +90,30 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     uint32_t rateLimit, frameRegister;
     uint64_t windowStart, maxPresent, presentTotal;
     uint32_t windowSwaps, windowOver, windowUnchanged, windowLate, windowFires, windowVsyncs;
+    struct CopyCost {
+        uint64_t ticks;
+        uint32_t attempts, over;
+        void add(uint64_t elapsed, uint64_t budget) {
+            ticks += elapsed;
+            ++attempts;
+            if (elapsed > budget) ++over;
+        }
+        uint64_t us() const {
+            uint64_t ns = 0;
+            absolutetime_to_nanoseconds(ticks, &ns);
+            return ns / 1000;
+        }
+    };
+    struct LayerStats {
+        uint32_t single, multi, pointer, bgra, rgha, full, offset, badOffset, badLength, candidates;
+        CopyCost candidateCopy, halfCopy, pointerCopy, multiCopy, otherCopy;
+    } windowLayers;
     void resetWindow(uint64_t startNs) {
         windowStart = startNs;
         maxPresent = presentTotal = 0;
         windowSwaps = windowOver = windowUnchanged = windowLate = 0;
         windowFires = windowVsyncs = 0;
+        windowLayers = {};
     }
     void sampleCadence() {
         uint64_t nowNs = 0;
@@ -126,6 +145,20 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                 "%u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us, %u fires %u vsync\n",
                 endUs - windowStart / 1000, endUs, hz, frames, unsigned(valid), windowSwaps, windowUnchanged, windowLate,
                 windowOver, totalNs / 1000, maxNs / 1000, windowFires, windowVsyncs);
+            if (windowSwaps) {
+                const auto &layers = windowLayers;
+                IOLog("TB FB: layers end %llu us, single %u multi %u pointer %u, BGRA %u RGhA %u full %u "
+                    "offset %u badOffset %u badLength %u candidates %u\n", endUs, layers.single, layers.multi,
+                    layers.pointer, layers.bgra, layers.rgha, layers.full, layers.offset, layers.badOffset,
+                    layers.badLength, layers.candidates);
+                IOLog("TB FB: copy end %llu us, attempts/us/over candidate %u/%llu/%u RGhA %u/%llu/%u "
+                    "pointer %u/%llu/%u multi %u/%llu/%u other %u/%llu/%u\n", endUs,
+                    layers.candidateCopy.attempts, layers.candidateCopy.us(), layers.candidateCopy.over,
+                    layers.halfCopy.attempts, layers.halfCopy.us(), layers.halfCopy.over,
+                    layers.pointerCopy.attempts, layers.pointerCopy.us(), layers.pointerCopy.over,
+                    layers.multiCopy.attempts, layers.multiCopy.us(), layers.multiCopy.over,
+                    layers.otherCopy.attempts, layers.otherCopy.us(), layers.otherCopy.over);
+            }
             resetWindow(nowNs);
         }
     }
@@ -363,21 +396,53 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         for (unsigned layer = 0; layer < kLayers; ++layer) {
             if (load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer)) activeMask |= 1u << layer;
         }
-        // Only issue a new hardware page flip when no prior retired scanout surface is still pending
-        // CTL_FLUSH latch in DPU hardware, avoiding any early unprepare/release while scanning out.
-        if (dpu.active && activeMask == 1u && !hasPendingRetiredDpuSurface()) {
+        // Count displayed layers, including a stationary pointer on a background-only update.
+        CopyCost *cost = nullptr;
+        if (rateLimit && activeMask) {
+            const bool multi = (activeMask & (activeMask - 1u)) != 0;
+            windowLayers.single += activeMask == 1u;
+            windowLayers.multi += multi;
+            windowLayers.pointer += (activeMask & 2u) != 0;
+            if (activeMask & 2u) cost = &windowLayers.pointerCopy;
+            else if (multi) cost = &windowLayers.multiCopy;
+            else cost = &windowLayers.otherCopy;
+        }
+        const bool tryFlip = dpu.active && activeMask == 1u && !hasPendingRetiredDpuSurface();
+        if (tryFlip || (rateLimit && (activeMask & 1u))) {
             auto *surface = load<IOSurface *>(this, kDisplayedSurfaces);
             const auto source = load<Tb371fcRect>(this, kDisplayedSourceRects);
             const auto target = load<Tb371fcRect>(this, kDisplayedTargetRects);
             const uint32_t format = surface_format(surface), stride = surface_stride(surface);
+            const uint32_t sw = surface_width(surface), sh = surface_height(surface);
             const uint64_t size = surface_size(surface), offset = surface_offset(surface);
             IOMemoryDescriptor *memory = surface_memory(surface);
-            // XNU IOKit requires IOMemoryDescriptor::prepare() before getPhysicalSegment().
-            if (memory && size >= offset && memory->prepare() == kIOReturnSuccess) {
+            const uint64_t length = memory ? memory->getLength() : 0;
+            const bool badOffset = offset > size || offset > length || (offset & 3u);
+            // A physical segment can extend beyond the surface allocation. Check both before wiring.
+            const bool fits = !badOffset && memory && size <= length && uint64_t(stride) * sh <= size - offset;
+            const Tb371fcRect whole = {0, 0, width, height};
+            const bool full = sw >= width && sh >= height && !memcmp(&source, &whole, sizeof whole) &&
+                !memcmp(&target, &whole, sizeof whole);
+            const bool bgra = format == 0x42475241u, half = format == 0x52476841u;
+            const bool candidate = activeMask == 1u && bgra && full && fits &&
+                stride >= width * 4u && stride <= 0xffffu && !(stride & 3u);
+            if (rateLimit) {
+                windowLayers.bgra += bgra;
+                windowLayers.rgha += half;
+                windowLayers.full += full;
+                windowLayers.offset += offset != 0;
+                windowLayers.badOffset += badOffset;
+                windowLayers.badLength += !badOffset && !fits;
+                windowLayers.candidates += candidate;
+                if (candidate) cost = &windowLayers.candidateCopy;
+                else if (activeMask == 1u && half) cost = &windowLayers.halfCopy;
+            }
+            // Statistics stop at metadata. Only a real flip request may wire and inspect the segment.
+            if (tryFlip && candidate && memory->prepare() == kIOReturnSuccess) {
                 IOByteCount segLen = 0;
                 const addr64_t segPa = memory->getPhysicalSegment(
                     static_cast<IOByteCount>(offset), &segLen, kIOMemoryMapperNone);
-                if (tb371fc_dpu_can_flip(&dpu, activeMask, format, surface_width(surface), surface_height(surface),
+                if (tb371fc_dpu_can_flip(&dpu, activeMask, format, sw, sh,
                                          stride, static_cast<uint64_t>(segPa), static_cast<uint64_t>(segLen),
                                          &source, &target) &&
                     tb371fc_dpu_commit_flip(&dpu, &dpuOps(), this, static_cast<uint64_t>(segPa), stride)) {
@@ -394,10 +459,8 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                 }
                 memory->complete();
             }
-            dpu.cpu_fallbacks++;
-        } else if (dpu.active && activeMask == 1u) {
-            dpu.cpu_fallbacks++;
         }
+        if (dpu.active && activeMask == 1u) ++dpu.cpu_fallbacks;
         // When falling back to CPU copy, restore DPU scanout to the boot framebuffer and keep
         // dpuActiveMem (and any prior in-flight retired descriptor) wired until CTL_FLUSH clears.
         if (dpu.active && dpuActiveMem) {
@@ -425,6 +488,13 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             return lastShown;
         }
         const uint64_t begin = mach_absolute_time();
+        auto timedOut = [&]() {
+            // The GPU still draws this frame. Include the wait in the cost of the attempt.
+            if (cost) cost->add(mach_absolute_time() - begin, interval);
+            ++late;
+            lastShown = 0;
+            return 1u;
+        };
         unsigned shown = 0;
         // CPU fallback and an all-patch frame can advance last without publishing
         // the new seed. Keep the clean pending until a real batch succeeds.
@@ -432,7 +502,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             basePublished = false;
         const bool publishBase = !basePublished;
         const IOReturn pointer = pointerFrame(frame, enabled, publishBase, shown);
-        if (pointer == kIOReturnTimeout) {++late; lastShown = 0; return 1u;}
+        if (pointer == kIOReturnTimeout) return timedOut();
         if (pointer != kIOReturnSuccess) {shown = 0; drawn = {0, 0, 0, 0};}
         for (unsigned layer = 0; pointer != kIOReturnSuccess && layer < kLayers; ++layer) {
             auto *surface = load<IOSurface *>(this, kDisplayedSurfaces + 8 * layer);
@@ -444,12 +514,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             IOMemoryDescriptor *memory = surface_memory(surface);
             const IOReturn engine = layer ? kIOReturnUnsupported : engineCopy(memory, size, offset, stride, surface_width(surface),
                 surface_height(surface), format, source, target, publishBase);
-            if (engine == kIOReturnTimeout) {
-                // The GPU still draws this frame. The last picture stays until its copy, or a later one, comes.
-                ++late;
-                lastShown = 0;
-                return 1u;
-            }
+            if (engine == kIOReturnTimeout) return timedOut();
             if (engine == kIOReturnSuccess) {
                 shown |= 1u;
                 if (reported < 8) IOLog("TB FB: layer 0 surface %ux%u format %08x stride %u copied by the GPU\n",
@@ -472,6 +537,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         last = frame;
         lastShown = shown;
         const uint64_t end = mach_absolute_time();
+        if (cost) cost->add(end - begin, interval);
         copyTime += end - begin;
         uint64_t since = 0, copied = 0;
         absolutetime_to_nanoseconds(end - statsAt, &since);
