@@ -18,8 +18,9 @@
 
 ## 办法：在"读入代码页"时转译
 
-XNU 自己就有这样的机制。`osfmk/vm/vm_apple_protect.c` 是给加密程序用的分页器：读入一页时，先按文件的签名验证**原始**页面，再交给回调 `page_decrypt`，
-由它写出进程真正看到的页面。磁盘上的文件不变。把"解密"换成"转译"，就是要的东西：
+XNU 里有可以**借鉴**的同类机制，但它本身**不是**通用的已签名代码缺页钩子。已对照 `apple-oss-distributions/xnu` `xnu-12377.121.6` 核实：`osfmk/vm/vm_apple_protect.c` 在缺页时确实先对源页做 `vm_page_validate_cs_mapped()`（并把 `vmp_cs_validated` / `vmp_cs_tainted` / `vmp_cs_nx` 传给目标 UPL），再调用 `pager->crypt_info->page_decrypt()`；但 `bsd/kern/mach_loader.c` 只在 `set_code_unprotect()`（`LC_ENCRYPTION_INFO` / `LC_ENCRYPTION_INFO_64`）和 `unprotect_dsmos_segment()`（`SG_PROTECTED_VERSION_1`，且要求 `blob->csb_platform_binary && !blob->csb_platform_path`）两处调用 `vm_map_apple_protected()`。`bsd/kern/kern_mman.c` 的 `mmap` 路径不经过 `apple_protect`。
+
+因此 `page_decrypt` **覆盖不到**普通的未加密 Mach-O（如 `/Library/Apple/XProtect.app`），也**覆盖不到**通过 `mmap` 载入的动态库/框架。在声称支持全系统原文件保留之前，需要在 Mach-O 装入路径（`exec`）**以及** `mmap` 的已签名 vnode 分页器路径上显式接入转译分页器，并在 QEMU 中分别验证这两条路径。设计目标流程如下（磁盘文件保持不变）：
 
 ```text
 磁盘上的原文件（原签名不变）
@@ -35,8 +36,8 @@ XNU 自己就有这样的机制。`osfmk/vm/vm_apple_protect.c` 是给加密程�
 
 | 部分 | 在哪里 | 做什么 |
 |---|---|---|
-| 翻译服务 `sosettad` | 用户态，常驻，只有它能写缓存 | 读原文件，跑现有的 Rust 转换器，得出**改动清单**（页号、偏移、新指令、跳岛），不存整个程序 |
-| AOT 缓存 | `/var/db/sosetta/<aa>/<bb>/<hash>.aot`（路径规则 Sosetta 已有） | 按原程序的 cdhash 查找 |
+| 翻译服务 `sosettad` | 用户态，常驻，只有它能写缓存 | 读原文件，跑现有的 Rust 转换器。起步方案是输出**改动清单**（页号、偏移、新指令、跳岛）；也不永久限于原位页补丁，后续可做完整的 Rosetta 式 AOT 优化并生成缓存的转译后 AOT 镜像，原苹果签名文件在磁盘上保持不动 |
+| AOT 缓存 | `/var/db/sosetta/<aa>/<bb>/<hash>.aot`（路径规则 Sosetta 已有） | 按原程序的 cdhash 查找；可存放最小改动清单或完整 AOT 镜像，两者都适用同一套鉴权契约 |
 | 内核部分 | 程序装入时和上面的分页器 | 找到清单就接上分页器；没有就请 `sosettad` 翻译，再继续启动 |
 | Tier 1 陷阱仿真 | 内核，已有 | 清单里没有覆盖到的指令 |
 
@@ -63,8 +64,8 @@ XNU 自己就有这样的机制。`osfmk/vm/vm_apple_protect.c` 是给加密程�
 ## 必须守住的
 
 - **先验证，后转译。** 原签名无效的程序照样不让运行。转译不是绕过 Gatekeeper 的路。
-- 清单等于代码，信任它就是信任代码：只接受 `sosettad` 写的，绑定原 cdhash、切片、目标 CPU 和转换器版本，并带内核能验证的校验值。任何一项不符就丢掉重做。
-- 清单只能改它声明的位置，不能越出代码段，也不能给页面加写权限。
+- 缓存产物等于代码（无论最小改动清单还是完整转译后 AOT 镜像），**普通校验值不能防篡改**——攻击者若能替换缓存，就能同时替换内容和校验值，让内核在原签名依然有效的情况下执行任意代码页。必须使用**已鉴权的缓存产物**：由内核可验证的签名/HMAC（绑定原 cdhash、切片、目标 CPU 和转换器版本）保护，或存放在 root/内核独占的不可变存储中并由受控发布流程原子写入。未通过鉴权（而不仅是过期或格式错误）的条目一律拒绝并丢弃重做。
+- 清单模式只能改它声明的位置，不能越出代码段，也不能给页面加写权限；完整 AOT 镜像模式同样必须保持原文件只读且执行映射不可写。
 - 转换不了的程序要给出明确的原因，不静默换成别的东西。
 
 ## 还没有答案的问题
@@ -73,10 +74,10 @@ XNU 自己就有这样的机制。`osfmk/vm/vm_apple_protect.c` 是给加密程�
 2. ~~数据页也要清单吗？~~ **不用**，见上面的测量。签名指针由转换过的 `dyld` 处理。
 3. 我们的内核能不能验证苹果和开发者的完整签名链（`amfid`），还是只认信任清单。
 4. 内核 `exec` 途中等用户态服务时怎样避免死锁：`sosettad` 自己和它依赖的库必须是事先转换好的。
-5. 库文件（`dlopen`、框架）走 `mmap`，不走 `exec`，要在同样的地方接上。
+5. 库文件（`dlopen`、框架）走 `mmap`，不走 `exec`。已核实 `xnu-12377.121.6` 的 `bsd/kern/kern_mman.c` 不调用 `apple_protect`，因此要在 `mmap` / 已签名 vnode 分页器路径显式接入并在 QEMU 验证后，才能宣称覆盖全系统未加密文件与动态库。
 6. 程序检查自己在内存里的代码时会看到转译后的内容（已知的例子是 `libcorecrypto` 的 FIPS 自检）。
 7. 这个分页器的代码假定这类程序很少，用的是简单链表；几百个程序时要换成散列表。
-8. 本内核是否编入了 `CONFIG_CODE_DECRYPTION`，要在构建里确认。
+8. ~~本内核是否编入了 `CONFIG_CODE_DECRYPTION`？~~ **已确认编入**：构建参数含 `-D CONFIG_CODE_DECRYPTION`，`docs/evidence/route-a-platform-20261124/link-attempt-004/inputs/link.filelist` 含 `osfmk/DEVELOPMENT/page_decrypt.o` 与 `osfmk/DEVELOPMENT/vm_apple_protect.o`。
 
 ## 顺序
 
