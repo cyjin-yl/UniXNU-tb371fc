@@ -7568,14 +7568,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay.",
-      "bytes": 5900,
-      "sha256": "061b244dc8ec8cef09e43ab1720f96de4b907039699447a41e74467d506ba6b6",
+      "bytes": 7148,
+      "sha256": "c03044e49b05b2c7a1f42a029a03d19af216c2f8dceed7834a1109ff12a62548",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 1974,
-        "previous_sha256": "d8ac28c3d772217c24f885cd676f64629855f3f1693029e12c4500487f01ff7d",
-        "reason": "Reproduce nonzero input before RESET completion and check timeout, retry and busy cases.",
-        "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay."
+        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+        "previous_bytes": 5900,
+        "previous_sha256": "061b244dc8ec8cef09e43ab1720f96de4b907039699447a41e74467d506ba6b6",
+        "reason": "Replay a full and partial aborted RX FIFO, stuck or refilling data, invalid depth and non-idle master or TX states.",
+        "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 1974,
+          "previous_sha256": "d8ac28c3d772217c24f885cd676f64629855f3f1693029e12c4500487f01ff7d",
+          "reason": "Reproduce nonzero input before RESET completion and check timeout, retry and busy cases.",
+          "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay."
+        }
       }
     },
     {
@@ -7738,15 +7745,22 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
-      "bytes": 39321,
+      "sha256": "2ca1e3a3334edfead5598810b7db09b7bdf20f0000717ec82d1b0382ff60e3a5",
+      "bytes": 40197,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 37989,
-        "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
-        "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
-        "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+        "previous_bytes": 39321,
+        "previous_sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
+        "reason": "Handle an idle SE13 with unread RX words after a timed-out report descriptor, as observed on the second owner-smc-09 boot. Verify the word count after every pop before permitting a full retry.",
+        "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 37989,
+          "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
+          "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
+          "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+        }
       }
     },
     {
