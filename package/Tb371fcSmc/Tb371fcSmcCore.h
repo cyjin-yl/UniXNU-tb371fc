@@ -122,6 +122,10 @@ typedef struct {
     tb371fc_smc_entry_t entries[TB371FC_SMC_MAX_KEYS];
 } tb371fc_smc_table_t;
 
+/* Copy the poller's latest sampled key table into *out. Returns false (and zeroes *out)
+ * when sampling has not started or produced a table yet. Defined in Tb371fcSmc.cpp. */
+bool tb371fc_smc_copy_live_table(tb371fc_smc_table_t *out);
+
 static inline void tb371fc_smc_put_be16(uint8_t out[2], uint16_t value) {
     out[0] = (uint8_t)(value >> 8);
     out[1] = (uint8_t)(value & 0xffu);

@@ -23,7 +23,7 @@
 | 停用的 | 为什么 | 以后 |
 |---|---|---|
 | DriverKit 驱动扩展（`dk=0x1001`） | 原来的 DriverKit 共享缓存没有转换，扩展反复崩溃 | 转换好的缓存已在 `out5`，下一步去掉开关试 |
-| `PerfPowerServices`（只在用户的平板上，`launchctl disable`） | 没有 SMC 时它不停地数下去，占满一个核 | 提供 SMC 的键表，然后 `launchctl enable` |
+| `PerfPowerServices`（只在用户的平板上，`launchctl disable`） | 没有 SMC 时它不停地数下去，占满一个核 | PR-2A 键表 + PR-2B `LateMetaClass` 子类 `Tb371fcAppleSMC` 已实现并通过主机测试（`tb371fc-applesmc=1` 门控，默认关闭；先加载苹果 `com.apple.driver.AppleSMC` 再派生，不注册同名 `AppleSMC` 元类）；尚未在真机验证，需先在真机确认 `IOUSBHostFamily` 正常加载且 `PerfPowerServices` 在 `0xb8` 停止枚举不再占满单核，然后再 `launchctl enable` |
 | 启动任务：`make_full_root.py` 的 `BOOT_TASKS_LEFT_OUT`（本次根卷里实际去掉了 `init_exclavekit`、`endpointsecurityd`、`mobile_obliterator`、`sysstatuscheck`） | launchd 在它们失败时会重启机器；它们要 Exclave、安全芯片等 | `endpointsecurityd` 要内核的 `EndpointSecurity` 模块，可以补；其余要的硬件本板没有 |
 | 苹果的启动约束多数只记录、不强制（日志 `Launch Constraint Violation (not enforcing)`） | 我们转换过的程序不满足苹果清单里的约束 | 给转换后的程序写自己的约束 |
 

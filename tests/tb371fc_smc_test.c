@@ -290,10 +290,51 @@ static void test_sp78_and_smc_table(void) {
     assert(out.result == TB371FC_SMC_RES_BAD_CMD);
 }
 
+static void test_perfpower_enumeration_terminates(void) {
+    /* Simulate PerfPowerServices' kKeyAtIndex loop: must stop at the first kPastTheEnd (0xb8)
+     * without spinning, and REV must never claim an Apple SMC generation/revision. */
+    tb371fc_smc_table_t tables[2];
+    tb371fc_smc_build_table(&tables[0], NULL, NULL); /* no hardware readings yet */
+    tb371fc_thermal_snapshot_t thermal = {0};
+    thermal.has_cpu_max = true;
+    thermal.cpu_max_milli_c = 42000;
+    tb371fc_smc_build_table(&tables[1], &thermal, NULL); /* partial hardware only */
+
+    for (int t = 0; t < 2; ++t) {
+        const tb371fc_smc_table_t *table = &tables[t];
+        uint32_t seen = 0;
+        int terminated = 0;
+        for (uint32_t index = 0; index < 100000u; ++index) {
+            tb371fc_smc_exchange_t in = {0}, out = {0};
+            in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
+            in.index = index;
+            tb371fc_smc_dispatch(table, &in, &out);
+            if (out.result == TB371FC_SMC_RES_PAST_THE_END) {
+                assert(out.result == 0xb8u);
+                terminated = 1;
+                break;
+            }
+            assert(out.result == TB371FC_SMC_RES_OK);
+            assert(out.key != 0u);
+            ++seen;
+        }
+        assert(terminated && seen == table->count);
+
+        tb371fc_smc_exchange_t rev_in = {0}, rev_out = {0};
+        rev_in.command = TB371FC_SMC_CMD_READ;
+        rev_in.key = TB371FC_SMC_KEY_REV;
+        tb371fc_smc_dispatch(table, &rev_in, &rev_out);
+        assert(rev_out.result == TB371FC_SMC_RES_OK && rev_out.size == 6u);
+        assert(rev_out.type == TB371FC_SMC_TYPE_REV);
+        assert(rev_out.value[0] == 0u && rev_out.value[1] == 0u); /* 0.00f0001: non-Apple marker */
+    }
+}
+
 int main(void) {
     test_tsens_decode();
     test_tsens_sampling_and_fail_closed();
     test_sp78_and_smc_table();
+    test_perfpower_enumeration_terminates();
     puts("PASS: TB371FC TSENS v2 and SMC core host tests");
     return 0;
 }

@@ -7501,8 +7501,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "dc5ba953ea2e7dee69b22b77c0d70d060d63ca7e2541ab23b55978d386b30268",
-      "bytes": 20915,
+      "sha256": "d73a8021b9614a62dd1a98bd0a444b851df22c769db8ecce21b1d78cc98c6714",
+      "bytes": 21463,
       "component": "route-a-macos"
     },
     {
@@ -8071,20 +8071,20 @@
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcSmcCore.h",
-      "sha256": "4ff1988ef654fb78779853e8a5a9344a74fae8076a66cd38996f66d34517b408",
-      "bytes": 11629,
+      "sha256": "81a7fd423bccc1a48093511af4f0aff12f3209791ac16a4187a2b7b4a68c5708",
+      "bytes": 11867,
       "component": "route-a-macos"
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcSmc.cpp",
-      "sha256": "ccd5c7232a7def15eb8d34a3020836e5c78c2075098efa37c8f5adde8c47be15",
-      "bytes": 9672,
+      "sha256": "9eec899a6466afae2885434c86c386a6ce339231040fb97d0f623fe260f476ba",
+      "bytes": 10300,
       "component": "route-a-macos"
     },
     {
       "path": "tests/tb371fc_smc_test.c",
-      "sha256": "07f1cf19c26e27051e5774aab2a3d3744122f3bc5b1802a8b89f6375130bed27",
-      "bytes": 12386,
+      "sha256": "65951f41b23415a43341d7beeae1109864fa01a009be2ca2903e0077c2eb3c5d",
+      "bytes": 14181,
       "component": "route-a-macos"
     },
     {
@@ -8142,7 +8142,19 @@
       },
       "sha256": "51814933709dc607575ba516850290d7493b298104e6f55eeb813a0948231b36",
       "bytes": 8422
+    },
+    {
+      "path": "package/Tb371fcSmc/Tb371fcAppleSmc.cpp",
+      "sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
+      "bytes": 12930,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "scripts/route_a_native_smc.py",
+      "sha256": "d2500959282ba65715fdf0d2b15d864b1ecaf740b2059228f376d4451c7c160a",
+      "bytes": 11512,
+      "component": "route-a-macos"
     }
   ],
-  "file_count": 992
+  "file_count": 994
 }

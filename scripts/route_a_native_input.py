@@ -241,13 +241,15 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     out.mkdir()
     for path in (Path(__file__), *(crypto.ROOT / name for name in HEADERS)):
         journal.protect(path)
-    import route_a_native_network as network        # these two build on this module
+    import route_a_native_network as network        # these build on this module
+    import route_a_native_smc as smc
     import route_a_native_usb as usb
     raw = Path(journal.protect(kernelcache.resolve())["path"]).read_bytes()
-    family, bridge, cards = Family(raw), usb.Family(raw), network.Family(raw)
-    declaration, bridged, carded = (out / f"{name}.generated.h" for name in ("HidDevice", "PciHostBridge", "EthernetController"))
-    for path, text in ((Path(usb.__file__), None), (Path(network.__file__), None), (declaration, family.declaration()),
-                       (bridged, bridge.declaration()), (carded, cards.declaration())):
+    family, bridge, cards, apple = Family(raw), usb.Family(raw), network.Family(raw), smc.Family(raw)
+    declaration, bridged, carded, appled = (out / f"{name}.generated.h" for name in ("HidDevice", "PciHostBridge", "EthernetController", "AppleSMC"))
+    for path, text in ((Path(usb.__file__), None), (Path(network.__file__), None), (Path(smc.__file__), None),
+                       (declaration, family.declaration()), (bridged, bridge.declaration()),
+                       (carded, cards.declaration()), (appled, apple.declaration())):
         if text:
             path.write_text(text)
         journal.protect(path)
@@ -257,7 +259,7 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         journal.protect(recipe)
         records[suffix] = json.JSONDecoder().raw_decode(recipe.read_text())[0]
     units, defined, undefined, replaced, foreign = {}, set(), set(), {}, {}
-    for name, includes in {SOURCE: (), **UNITS, usb.SOURCE: ("package/Tb371fcCpu",), network.SOURCE: ()}.items():
+    for name, includes in {SOURCE: (), **UNITS, usb.SOURCE: ("package/Tb371fcCpu",), network.SOURCE: (), smc.SOURCE: ()}.items():
         source, output = crypto.ROOT / name, out / (Path(name).stem + ".input.o")
         record = records[source.suffix]
         argv = adreno.unit_command(record, source, output, [out, source.parent, *(crypto.ROOT / path for path in includes)])
@@ -268,10 +270,10 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
         data = output.read_bytes()
         defined |= display.external_names(data, True)
         units[name] = journal.protect(output)
-        for owner in (family, bridge, cards):
+        for owner in (family, bridge, cards, apple):
             if name == owner.SOURCE:
                 replaced[name] = owner.check_vtable(data)
-        if name in (usb.SOURCE, network.SOURCE):
+        if name in (usb.SOURCE, network.SOURCE, smc.SOURCE):
             foreign[name] = display.external_names(data, False)
         else:
             undefined |= display.external_names(data, False)
@@ -293,6 +295,7 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     known = defined | display.external_names(kernel, True)
     contract = imports.merged(family.contract(undefined, known), bridge.contract(foreign[usb.SOURCE], known))
     contract = imports.merged(contract, cards.contract(foreign[network.SOURCE], known))
+    contract = imports.merged(contract, apple.contract(foreign[smc.SOURCE], known))
     own = len(json.loads(contract)["bindings"])
     contract = imports.merged(contract, Path(shown["contract"]["path"]).read_bytes())
     require(rows.count(shown["imports"]["path"]) == 1, "the display's import object is not linked once")
@@ -306,6 +309,9 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
     return dict(units=units, declaration=journal.protect(declaration), vtable_slots=len(family.slots), replaced_slots=replaced[SOURCE],
                 usb_host=dict(declaration=journal.protect(bridged), vtable_slots=len(bridge.slots), replaced_slots=replaced[usb.SOURCE]),
                 network=dict(declaration=journal.protect(carded), vtable_slots=len(cards.slots), replaced_slots=replaced[network.SOURCE]),
+                apple_smc=dict(declaration=journal.protect(appled), vtable_slots=len(apple.slots),
+                               class_size=apple.size(), replaced_slots=replaced[smc.SOURCE],
+                               runs_only_with="tb371fc-applesmc=1 boot-arg"),
                 bindings=own, touch_firmware=firmware is not None, runs_only_with="tb371fc-touch and tb371fc-keyboard boot-args",
                 guest_execution_verified=False), [*rows, *(unit["path"] for unit in units.values()), str(cells)]
 
