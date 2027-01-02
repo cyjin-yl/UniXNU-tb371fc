@@ -8125,9 +8125,16 @@
     },
     {
       "path": "tests/mac_sensors_test.c",
-      "sha256": "88d84d8aa8f9b170c4fc0531e9454be123c6ee6eca52e2c4dd8abc3323eba1b9",
-      "bytes": 5366,
-      "component": "route-a-macos"
+      "sha256": "ee6a76d18d1a131da8e89d05a4d30a43bb4f9c35bc4f24f5f80bc15b3933248b",
+      "bytes": 6010,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d63d1f7d5aafc797a8f55e4f5fdffc98ede4697b",
+        "previous_bytes": 5366,
+        "previous_sha256": "88d84d8aa8f9b170c4fc0531e9454be123c6ee6eca52e2c4dd8abc3323eba1b9",
+        "reason": "Replay a failed subscription and malformed hall reports while the cover is closed.",
+        "validation": "VM100 passed all eight QcomDsp tests with CC=clang, including host ASan/UBSan replays for the hall subscription, display commands, service loss and child failures. Manual display sleep previously worked on owner-smc-07. The new automatic sequence awaits real lid cycles."
+      }
     },
     {
       "path": "tests/qcom_amplifier_test.c",
@@ -8357,9 +8364,16 @@
     },
     {
       "path": "package/MacSensors/README.md",
-      "sha256": "1a595b9a74d29279556b4adeacb8ae57c1073d30f9a27531e2bdffbcacd6e71a",
-      "bytes": 1874,
-      "component": "route-a-macos"
+      "sha256": "2ade904b241fe833e9d61fd69f01f1b73961ba75fc433706d6c7058b61e50ea4",
+      "bytes": 2807,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d63d1f7d5aafc797a8f55e4f5fdffc98ede4697b",
+        "previous_bytes": 1874,
+        "previous_sha256": "1a595b9a74d29279556b4adeacb8ae57c1073d30f9a27531e2bdffbcacd6e71a",
+        "reason": "Record lid event handling, previous device evidence and the limits of the host display tests.",
+        "validation": "VM100 passed all eight QcomDsp tests with CC=clang, including host ASan/UBSan replays for the hall subscription, display commands, service loss and child failures. Manual display sleep previously worked on owner-smc-07. The new automatic sequence awaits real lid cycles."
+      }
     },
     {
       "path": "package/MacSensors/serve.sh",
@@ -8375,9 +8389,16 @@
     },
     {
       "path": "package/MacSensors/main.c",
-      "sha256": "7314682738709dd91c4557dc416f0bb1cc5bd4a47db206a1c825a70252fe22dc",
-      "bytes": 2142,
-      "component": "route-a-macos"
+      "sha256": "a7b3333600786c0224d7ca3b6f9a49b228e21ad919d130c981b596b6943e9420",
+      "bytes": 4641,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d63d1f7d5aafc797a8f55e4f5fdffc98ede4697b",
+        "previous_bytes": 2142,
+        "previous_sha256": "7314682738709dd91c4557dc416f0bb1cc5bd4a47db206a1c825a70252fe22dc",
+        "reason": "Coordinate lid transitions with macOS display idle and wake on a bounded worker outside the sensor router lock. Close the router on exec and handle an interrupted read.",
+        "validation": "VM100 passed all eight QcomDsp tests with CC=clang, including host ASan/UBSan replays for the hall subscription, display commands, service loss and child failures. Manual display sleep previously worked on owner-smc-07. The new automatic sequence awaits real lid cycles."
+      }
     },
     {
       "path": "package/MacSensors/Hub.h",
@@ -8387,9 +8408,16 @@
     },
     {
       "path": "package/MacSensors/Hub.c",
-      "sha256": "dc4db506277015ee2687cd4220206880d7f635c74e480c5c15892c7ad60fdb0d",
-      "bytes": 10940,
-      "component": "route-a-macos"
+      "sha256": "3f4824f054211ab16aed7df8d53bf408c956c2c0a4e85015ad0ea7e055f6369a",
+      "bytes": 11380,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d63d1f7d5aafc797a8f55e4f5fdffc98ede4697b",
+        "previous_bytes": 10940,
+        "previous_sha256": "dc4db506277015ee2687cd4220206880d7f635c74e480c5c15892c7ad60fdb0d",
+        "reason": "Validate the hall state and wire type before changing display power. Permit rediscovery after a failed subscription.",
+        "validation": "VM100 passed all eight QcomDsp tests with CC=clang, including host ASan/UBSan replays for the hall subscription, display commands, service loss and child failures. Manual display sleep previously worked on owner-smc-07. The new automatic sequence awaits real lid cycles."
+      }
     },
     {
       "path": "tests/qca_bluetooth_test.c",

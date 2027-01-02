@@ -11,8 +11,18 @@ All sensors hang on the sensor DSP (`../QcomDsp`, boot-arg `tb371fc-dsp=2` or `3
 `Hub.c` has the three layers of the messages: QRTR, QMI, the sensor core's protobuf. Linux has the first in the kernel (`net/qrtr`), but here one
 program talks to one DSP, so the kernel passes only whole messages.
 
-When the cover closes the panel's light goes off, and on again when it opens; the power key does the same. The machine does not sleep yet, so
-macOS is not told: its own answer to a closed lid is to sleep.
+On a settled close, `kern.tb_cover` turns the backlight off immediately.
+A separate thread asks macOS to idle the display with `pmset displaysleepnow`.
+On the subsequent settled open, the daemon clears the backlight override
+and requests one second of user activity with `caffeinate -u -t 1`.
+macOS controls the lock screen. System suspend still needs platform support.
+
+The thread waits for changes, serializes the two requests and checks the
+latest sensor state after each command. The QRTR receiver continues to
+acknowledge messages while the command runs. Each child has a three-second
+poll budget. An initial open sample and loss of the DSP service leave
+the system display policy alone. A lost subscription request can be retried
+by the discovery timer.
 
 The DSP's files are Lenovo's, with this unit's calibration, and never in this repository. In the root they are under
 `/usr/local/share/qcom/sm8250/Lenovo/tb371fc`, laid out as by tb371fc-mainline's `settings/sensors/install.sh files`. Its rule holds here as well:
@@ -23,5 +33,12 @@ does it is not known yet.
 
 ## State
 
-`tests/mac_sensors_test.c` runs `Hub.c` against a made-up DSP. Nothing has run with the real one, and QEMU has no model of it. The light sensor,
-accelerometer and the others would come the same way; macOS has no use for rotation, and brightness by the light sensor is not written.
+The earlier daemon [read the cover position on the tablet](../../docs/ROUTE_A_MACOS_PERIPHERALS_PLAN.md#on-the-tablet-2027-01-01).
+The `owner-smc-07` [display sleep test](../../docs/ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-07)
+used a manual `pmset` command. The automatic pair of requests awaits a
+tablet run. Check the command exit, display power change, video decoder
+CPU usage, screen lock and Wi-Fi and Bluetooth continuity across each cycle.
+
+`CC=clang python3 tests/test_route_a_qcom_dsp.py` exercises the protocol,
+the display worker with substituted process calls, failures and timeouts.
+Ambient brightness and accelerometer-driven changes remain open.

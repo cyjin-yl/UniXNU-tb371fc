@@ -53,12 +53,13 @@ static void put_bytes(struct out *o, uint8_t field, const void *p, uint32_t n)  
 }
 
 struct in {const uint8_t *at, *end;};
-struct value {uint32_t field; uint64_t number; struct in bytes;};
+struct value {uint32_t field, type; uint64_t number; struct in bytes;};
 static bool varint(struct in *in, uint64_t *value)
 {
     *value = 0;
     for (unsigned shift = 0; shift < 64 && in->at < in->end; shift += 7) {
         const uint8_t b = *in->at++;
+        if (shift == 63 && b > 1) return false;
         *value |= (uint64_t)(b & 0x7f) << shift;
         if (!(b & 0x80)) {
             return true;
@@ -70,11 +71,12 @@ static bool next(struct in *in, struct value *v)
 {
     uint64_t key, n;
     memset(v, 0, sizeof(*v));
-    if (!varint(in, &key)) {
+    if (!varint(in, &key) || key < 8 || key > UINT32_MAX) {
         return false;
     }
     v->field = (uint32_t)(key >> 3);
-    switch (key & 7) {
+    v->type = key & 7;
+    switch (v->type) {
     case 0: return varint(in, &v->number);
     case 1: n = 8; break;
     case 5: n = 4; break;
@@ -84,7 +86,7 @@ static bool next(struct in *in, struct value *v)
     if (n > (uint64_t)(in->end - in->at)) {
         return false;
     }
-    if ((key & 7) == 2) {
+    if (v->type == 2) {
         v->bytes = (struct in){in->at, in->at + n};
     } else {
         for (unsigned i = 0; i < n; ++i) {
@@ -165,29 +167,33 @@ static int event(struct hub *hub, const uint64_t id[2], uint32_t what, struct in
         bool hall = false, any = false;
         uint64_t found[2] = {0, 0};
         while (next(&payload, &v)) {
-            if (v.field == 1) {
+            if (v.field == 1 && v.type == 2) {
                 hall = v.bytes.end - v.bytes.at == 4 && !memcmp(v.bytes.at, "hall", 4);
-            } else if (v.field == 2 && !any) {
+            } else if (v.field == 2 && v.type == 2 && !any) {
                 read_id(v.bytes, found);
-                any = true;
+                any = found[0] || found[1];
             }
         }
         if (!hall || !any || (hub->found && !memcmp(found, hub->hall, sizeof(found)))) {
             return 0;
         }
-        memcpy(hub->hall, found, sizeof(found));
-        hub->found = true;
         const struct out nothing = {.size = 0};
-        return request(hub, hub->hall, ON_CHANGE, &nothing);
+        const int error = request(hub, found, ON_CHANGE, &nothing);
+        hub->found = !error;                            /* hub_ask retries a failed subscription */
+        if (!error) memcpy(hub->hall, found, sizeof(found));
+        return error;
     }
     if (what == HALL && hub->found && !memcmp(id, hub->hall, sizeof(hub->hall))) {
         bool said = false, closed = false;
         uint64_t settled = 0;
-        while (next(&payload, &v)) {
+        while (payload.at != payload.end) {
+            if (!next(&payload, &v)) return EBADMSG;
             if (v.field == 1) {
+                if (v.type != 0 || v.number > 1) return EBADMSG;
                 said = true;
                 closed = v.number == 1;                 /* a magnet is near */
             } else if (v.field == 2) {
+                if (v.type != 0) return EBADMSG;
                 settled = v.number;                     /* 0: from before the part had settled */
             }
         }

@@ -11,6 +11,7 @@ static size_t sizes[8];
 static unsigned count, covers;
 static bool closed;
 static int post(const void *m, size_t n) {assert(count < 8 && n <= 512 && n % 4 == 0); memcpy(sent[count], m, n); sizes[count++] = n; return 0;}
+static int offline(const void *m, size_t n) {(void)m; (void)n; return EPIPE;}
 static void cover(bool c) {++covers; closed = c;}
 static struct hub hub = {.send = post, .cover = cover};
 static uint32_t word(unsigned i, unsigned at) {uint32_t v; memcpy(&v, sent[i] + at, 4); return v;}
@@ -74,6 +75,10 @@ int main(void)
     assert(!event(0xababababababababull, 0xababababababababull, 768, none, 6, false) && count == 3 && !hub.found);
     assert(!hub_ask(&hub) && count == 4);                               /* it asks until there is one */
     uint8_t one[6 + 20] = {10, 4, 'h', 'a', 'l', 'l', 18, 18, 9, 5, 0, 0, 0, 0, 0, 0, 0, 17, 6};
+    hub.send = offline;
+    assert(event(0xababababababababull, 0xababababababababull, 768, one, 26, false) == EPIPE);
+    assert(!hub.found && hub_ask(&hub) == EPIPE);
+    hub.send = post;
     assert(!event(0xababababababababull, 0xababababababababull, 768, one, 26, true) && count == 6 && hub.found);
     assert(word(4, 4) == 1 && sent[4][32 + 12 + 21] == 2 && sent[4][32 + 12 + 22] == 2 && sent[4][32 + 12 + 3] == 5);  /* 514, for sensor 5:6 */
     assert(word(5, 4) == 7 && word(5, 32) == 7 && word(5, 36) == 1 && word(5, 40) == 0x4000 && word(5, 28) == 77);      /* go on */
@@ -82,6 +87,11 @@ int main(void)
     hall(0, 3); assert(covers == 1 && !closed);
     hall(0, 3); assert(covers == 1);
     hall(1, 3); assert(covers == 2 && closed);
+    const uint8_t invalid[] = {8, 2, 16, 3}, wrong_type[] = {10, 0, 16, 3}, truncated[] = {8, 0, 16, 3, 24};
+    assert(event(5, 6, 770, invalid, sizeof(invalid), false) == EBADMSG);
+    assert(event(5, 6, 770, wrong_type, sizeof(wrong_type), false) == EBADMSG);
+    assert(event(5, 6, 770, truncated, sizeof(truncated), false) == EBADMSG);
+    assert(covers == 2 && closed);
     const uint8_t other[] = {8, 0, 16, 3};
     assert(!event(5, 7, 770, other, 4, false) && covers == 2);          /* another sensor */
     service(5, 400);
