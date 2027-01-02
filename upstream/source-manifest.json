@@ -4784,6 +4784,14 @@
       "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
     },
     {
+      "path": "scripts/route_a_volume_check.m",
+      "component": "route-a-macos",
+      "source": "Project-owned standalone probe using Darwin filesystem APIs and Foundation in-memory bookmarks. Attribute layout checked against apple-oss-distributions/xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f.",
+      "validation": "arm64 macOS 27. Two identical builds, SHA-256 ab7d6b5cce699b07353d590b978adb5fe313a4bc4da798528ca0065f14d1b9fa. All 13 CodeDirectory pages verified. Tablet runs returned 0 for identity, paths and A through F on TB371FC owner-smc-05.",
+      "bytes": 14336,
+      "sha256": "22ff43115f8c07bccc3aebe57e3ab42ab66bd63c22a6c3337542c740ad809df7"
+    },
+    {
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",
       "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
       "bytes": 1812,
@@ -8477,5 +8485,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1001
+  "file_count": 1002
 }

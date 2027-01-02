@@ -125,6 +125,44 @@ their respective Data paths by device and inode. Following `..` from
 each returned the corresponding parent on the system volume.
 The user `ctkd` job still reported signal 6 at run 16.
 
+### Volume registration and bookmarks
+
+Build the [read-only probe](../scripts/route_a_volume_check.m) with the
+macOS SDK and run each case in a new process in the local user session.
+It checks fixed system paths and creates bookmarks in memory.
+
+```sh
+probe_dir=$(mktemp -d)
+xcrun clang -arch arm64 -mmacosx-version-min=27.0 -O2 -Wall -Wextra -Werror \
+  -fobjc-arc scripts/route_a_volume_check.m -framework Foundation \
+  -o "$probe_dir/volume_check"
+codesign --verify --strict "$probe_dir/volume_check"
+for mode in identity B C A D E F paths; do
+  "$probe_dir/volume_check" "$mode"
+  printf 'case=%s exit=%d\n' "$mode" "$?"
+done
+```
+
+On `owner-smc-05` all eight processes exited 0. The arm64 executable
+had SHA-256 `ab7d6b5cce699b07353d590b978adb5fe313a4bc4da798528ca0065f14d1b9fa`.
+The probe saw `rosp=2`, `statfs_no_data=0` and distinct System and Data
+FSIDs as above. With both `MNT_WAIT` and `MNT_NOWAIT` each mount point,
+device and FSID occurred exactly once. Both volumes returned `groups=0`,
+`ext=0` and `root_data=0`. Data also set `nobrowse=1`. `fsgetpath` and
+descriptor path lookups preserved the object identities.
+
+| Case | Operation | Result |
+|---|---|---|
+| A, B, C | Resolve root twice, root then Data, Data then root | All fresh |
+| D | Resolve `/private` and `/System/Volumes/Data/private` | Both stale, both resolved to `/private` with the expected device and inode |
+| E, F | Enumerate volumes with and without hidden volumes before B | All fresh |
+
+The probe did not reproduce the abort. In the `owner-smc-06` control,
+`launchctl print user/501/com.apple.ctkd` reported 14 runs and signal 6.
+The system job was still in its first run. A verified HTTPS request to
+`idmsa.apple.com` returned HTTP 200. Native Apple Account sign-in remains
+unresolved.
+
 ### Planned
 
 1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.
