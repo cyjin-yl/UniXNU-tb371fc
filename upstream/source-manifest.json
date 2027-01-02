@@ -7455,8 +7455,8 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "788a8de579c86fd81a81b771698dd3fc98e5169cdb4112c12646f0cc3c47f091",
-      "bytes": 11076,
+      "sha256": "b9021606493b97c010e06efdd3c5bece911affb37c3f5d51857e6ed202f3f2a8",
+      "bytes": 11267,
       "component": "route-a-macos"
     },
     {
