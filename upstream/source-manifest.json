@@ -3930,22 +3930,30 @@
       "component": "route-a-macos",
       "source": "Project-owned source. Framebuffer serial window and external scanout analysis.",
       "local_revision": {
-        "derived_from_commit": "e1b74a370ad9d3faf980d7c800db73dc3e140281",
-        "previous_bytes": 5209,
-        "previous_sha256": "8e132282d58e8d8b0c6eb4ad052cfbefa8f51be5e845db8385e8cfb94749b91f",
-        "reason": "Join surface metadata and timed copy costs by framebuffer window endpoint and report the observed swap rate.",
-        "validation": "VM100 ran all ten tests in tests/test_route_a_display_timing.py. The reader also parsed the first live owner-smc-08 windows including the startup copy records.",
+        "derived_from_commit": "1ebfcfad159bda819d896864a2faa7b645a2bbf5",
+        "previous_bytes": 8323,
+        "previous_sha256": "1dbdbe3f9fcf00eba96613148ad71dd59b7cea988c3420ddec2ae9d66c40d118",
+        "reason": "Join the optional no-vsync latency and delay records to their stamped framebuffer window and check the driver accounting, including independently truncated microsecond sums and maxima.",
+        "validation": "VM100 host CLI on extracted driver output and malformed pairs. Legacy, timestamped, cadence and trace-off logs produced byte-identical JSON to 1ebfcfa with and without a scanout CSV.",
+        "previous_validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py.",
         "previous_revision": {
-          "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
-          "previous_bytes": 4978,
-          "previous_sha256": "71d3d2315825ffcf7a556cc061f5444a8f159fa5eb89d44a16bd8898fcca2f6b",
-          "reason": "Read optional frame timer and vsync counts and reject incomplete or inconsistent new records. Preserve old logs.",
-          "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
+          "derived_from_commit": "e1b74a370ad9d3faf980d7c800db73dc3e140281",
+          "previous_bytes": 5209,
+          "previous_sha256": "8e132282d58e8d8b0c6eb4ad052cfbefa8f51be5e845db8385e8cfb94749b91f",
+          "reason": "Join surface metadata and timed copy costs by framebuffer window endpoint and report the observed swap rate.",
+          "validation": "VM100 ran all ten tests in tests/test_route_a_display_timing.py. The reader also parsed the first live owner-smc-08 windows including the startup copy records.",
+          "previous_revision": {
+            "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
+            "previous_bytes": 4978,
+            "previous_sha256": "71d3d2315825ffcf7a556cc061f5444a8f159fa5eb89d44a16bd8898fcca2f6b",
+            "reason": "Read optional frame timer and vsync counts and reject incomplete or inconsistent new records. Preserve old logs.",
+            "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
+          }
         }
       },
-      "bytes": 8323,
-      "sha256": "1dbdbe3f9fcf00eba96613148ad71dd59b7cea988c3420ddec2ae9d66c40d118",
-      "validation": "Crater host timer replay, malformed logs, legacy windows, monotonic gap detection and scanout statistics in tests/test_route_a_display_timing.py."
+      "bytes": 11847,
+      "sha256": "83a5da992fdb242dc2b492ced01eab232ca11e3d26fa8c88c5f95ad6fee27678",
+      "validation": "VM100 host CLI on extracted driver output and malformed pairs. Legacy, timestamped, cadence and trace-off logs produced byte-identical JSON to 1ebfcfa with and without a scanout CSV."
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
@@ -6908,9 +6916,17 @@
       "path": "tests/test_route_a_display_latency.py",
       "component": "route-a-macos",
       "source": "Project-owned host replay extending the existing mobile framebuffer timer fixture.",
-      "validation": "VM100 C++17 replay and Clang ASan/UBSan. Compare two synthetic 761-swap windows at 120 Hz with identical presentation totals and different sources of delay.",
-      "bytes": 7836,
-      "sha256": "828157c5952328f423d5ece79580e24adae7f2bd014469ce3215790106cf7ded"
+      "validation": "VM100 ran all eight latency tests, including the two synthetic 761-swap windows, and all ten timing tests. The display handoff tests also passed.",
+      "bytes": 13742,
+      "sha256": "977e01f8091eb6473f373b0811350d952db4963ff9fbc1e42201590698bd0122",
+      "local_revision": {
+        "derived_from_commit": "1ebfcfad159bda819d896864a2faa7b645a2bbf5",
+        "previous_bytes": 7836,
+        "previous_sha256": "828157c5952328f423d5ece79580e24adae7f2bd014469ce3215790106cf7ded",
+        "reason": "Exercise the timing reader and CLI with the gated driver replay, a window boundary, mixed clients, sub-microsecond rounding, missing records and inconsistent counts.",
+        "validation": "VM100 ran all eight latency tests, including the two synthetic 761-swap windows, and all ten timing tests. The display handoff tests also passed.",
+        "previous_validation": "VM100 C++17 replay and Clang ASan/UBSan. Compare two synthetic 761-swap windows at 120 Hz with identical presentation totals and different sources of delay."
+      }
     },
     {
       "path": "tests/test_route_a_display_timing.py",

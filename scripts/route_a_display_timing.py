@@ -10,6 +10,7 @@ import re
 # aggregate pixel clock gives 144.151 Hz at 636 clocks per link per line.
 DSI_CLOCK_HZ = 375_888_000
 FASTEST_FRAME_CLOCKS = 2 * 636 * 2050
+MAX_US = (2**64 - 1) // 1000
 
 WINDOW = re.compile(
     r"TB FB: window (\d+) us, (?:end (\d+) us, )?tick (\d+) Hz, counter (\d+) valid ([01]), "
@@ -26,6 +27,17 @@ COPY_CLASSES = ("candidate", "RGhA", "pointer", "multi", "other")
 COPY = re.compile(
     r"TB FB: copy end (\d+) us, attempts/us/over"
     + "".join(fr" {name} (\d+)/(\d+)/(\d+)" for name in COPY_CLASSES) + r"\b"
+)
+LATENCY = re.compile(
+    r"TB FB: latency end (?P<end>\d+) us, noVsync begins (?P<begins>\d+) coalesced (?P<coalesced>\d+) "
+    r"failed (?P<failed>\d+) past (?P<past>\d+) fires (?P<fires>\d+) busy (?P<busy>\d+) "
+    r"empty (?P<empty>\d+) blocked (?P<blocked>\d+)\s*$"
+)
+DELAY_FIELDS = {"arm": "arm", "toDue": "to_due", "timerLate": "timer_late",
+                "emptyGap": "empty_gap", "blockedGap": "blocked_gap"}
+DELAY = re.compile(
+    r"TB FB: delay end (\d+) us, count/total_us/max_us"
+    + "".join(fr" {name} (\d+)/(\d+)/(\d+)" for name in DELAY_FIELDS) + r"\s*$"
 )
 
 
@@ -65,17 +77,65 @@ def attach_copies(row, line):
     row["copies"] = costs
 
 
+def attach_latency(row, line):
+    match = LATENCY.search(line)
+    if not match or "latency" in row or int(match["end"]) != row["end_us"]:
+        raise ValueError("missing, duplicate or mismatched framebuffer latency data")
+    counts = {key: int(value) for key, value in match.groupdict().items() if key != "end"}
+    fires = counts["fires"]
+    without_swap = counts["busy"] + counts["empty"] + counts["blocked"]
+    # Client presence is sampled on entry, vsync dispatches after completion callbacks.
+    # Bound both outcomes by their respective totals across all clients.
+    if (max(counts.values()) >= 2**32 or not (counts["begins"] or fires)
+            or counts["coalesced"] + counts["failed"] > counts["begins"]
+            or row["frame_timer_fires"] is None or without_swap > row["frame_timer_fires"] - row["swaps"]
+            or not 0 <= fires - without_swap <= row["swaps"]):
+        raise ValueError("inconsistent framebuffer latency counts")
+    row["latency"] = counts
+
+
+def attach_delays(row, line):
+    match = DELAY.search(line)
+    if not match or "latency" not in row or "delays" in row or int(match[1]) != row["end_us"]:
+        raise ValueError("missing, duplicate or mismatched framebuffer delay data")
+    numbers = iter(map(int, match.groups()[1:]))
+    delays = {}
+    for name in DELAY_FIELDS.values():
+        count, total, peak = next(numbers), next(numbers), next(numbers)
+        # The driver truncates the sum and the peak independently to whole microseconds.
+        if (count >= 2**32 or peak > total or total > MAX_US or (not count and total)
+                or (count and total >= count * (peak + 1))):
+            raise ValueError(f"inconsistent framebuffer {name} delay")
+        delays[name] = dict(count=count, total_us=total, max_us=peak, mean_us=total / count if count else None)
+    counts = row["latency"]
+    # A begin and its fire can fall in different windows. A failed arm can still end a gap.
+    attempts = counts["begins"] - counts["coalesced"]
+    gaps = delays["empty_gap"]["count"] + delays["blocked_gap"]["count"]
+    gap_us = delays["empty_gap"]["total_us"] + delays["blocked_gap"]["total_us"]
+    if (delays["arm"]["count"] != attempts - counts["failed"]
+            or delays["to_due"]["count"] != delays["arm"]["count"]
+            or delays["timer_late"]["count"] > counts["fires"]
+            or not counts["past"] <= gaps <= min(attempts, counts["fires"])
+            or gap_us + delays["arm"]["total_us"] > row["window_us"]):
+        raise ValueError("framebuffer delays disagree with latency counts or window")
+    row["delays"] = delays
+
+
+ATTACH = {"layers": attach_layers, "copy end": attach_copies, "latency": attach_latency, "delay": attach_delays}
+DETAIL = re.compile(r"TB FB: (" + "|".join(ATTACH) + r")\b")
+
+
 def windows(lines):
     result = []
     previous = None
     for line in lines:
-        if "TB FB: layers " in line or "TB FB: copy end " in line:
+        detail = DETAIL.search(line)
+        if detail:
             if not result:
                 raise ValueError("orphan framebuffer statistics")
-            if "TB FB: layers " in line:
-                attach_layers(result[-1], line)
-            else:
-                attach_copies(result[-1], line)
+            if line.count("TB FB: ") != 1:
+                raise ValueError("multiple framebuffer records on one line")
+            ATTACH[detail[1]](result[-1], line)
             continue
         if "TB FB: window " not in line:
             continue
@@ -85,7 +145,7 @@ def windows(lines):
         us, end, tick, count, valid, swaps, same, late, over, total, maximum, fires, dispatches = (
             int(value) if value is not None else None for value in match.groups())
         if (us < 10_000_000 or count >= 2**32 or tick not in (60, 90, 120, 144)
-                or (end is not None and not us <= end <= (2**64 - 1) // 1000)
+                or (end is not None and not us <= end <= MAX_US)
                 or max(same, late, over) > swaps or maximum > total or (not swaps and total)
                 or (fires is not None and (fires >= 2**32 or max(swaps, dispatches) > fires))):
             raise ValueError("inconsistent framebuffer window")
@@ -110,6 +170,8 @@ def windows(lines):
         raise ValueError("no framebuffer windows")
     if any("layers" in row and "copies" not in row for row in result):
         raise ValueError("incomplete framebuffer copy statistics")
+    if any("latency" in row and "delays" not in row for row in result):
+        raise ValueError("incomplete framebuffer latency statistics")
     return result
 
 
