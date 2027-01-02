@@ -33,8 +33,8 @@ class BluetoothModelTest(unittest.TestCase):
 
     def ask(self, code, data=b""):
         self.host.sendall(b"\1" + code.to_bytes(2, "little") + bytes((len(data),)) + data)
-        head = self.host.recv(3)
-        reply = self.host.recv(head[2])
+        head = self.host.recv(3, socket.MSG_WAITALL)
+        reply = self.host.recv(head[2], socket.MSG_WAITALL)
         self.assertEqual((head[:2], reply[1:3]), (b"\4\x0e", code.to_bytes(2, "little")))
         return reply[3:]
 
@@ -55,6 +55,20 @@ class BluetoothModelTest(unittest.TestCase):
         self.assertEqual(len(self.ask(0x1002)), 65)
         self.assertEqual(self.ask(0x1004, b"\1")[:3], b"\0\1\2")
         self.assertEqual(self.ask(0xfcff), b"\1")               # Unknown HCI Command
+
+    def test_scan_commands(self):
+        supported = self.ask(0x1002)[1:]
+        self.assertEqual(supported[26] & 0x0c, 0x0c)
+        self.assertEqual(supported[37] & 0x60, 0x60)
+        self.assertEqual(self.ask(0x2003)[1:3], bytes.fromhex("ff59"))
+        for parameters, config, enable, start in (
+            (0x200b, "01100010000000", 0x200c, "0101"),
+            (0x2041, "0000010110001000", 0x2042, "010100000000"),
+        ):
+            with self.subTest(parameters=hex(parameters)):
+                self.assertEqual(self.ask(0x0c03), b"\0")
+                self.assertEqual(self.ask(parameters, bytes.fromhex(config)), b"\0")
+                self.assertEqual(self.ask(enable, bytes.fromhex(start)), b"\0")
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@
 #include "Controller.h"
 
 enum {
-    COMMAND = 1, ACL = 2, SCO = 3, EVENT = 4,                                   /* H4 packet types */
-    COMMAND_COMPLETE = 0x0e,
+    COMMAND = QCA_HCI_COMMAND, EVENT = QCA_HCI_EVENT, ISO = 5,
+    COMMAND_COMPLETE = 0x0e, COMMAND_STATUS = 0x0f, HARDWARE_ERROR = 0x10, LE_META = 0x3e,
     RESET = 0x0c03, DOWNLOAD = 0xfc00, SET_ADDRESS = 0xfc14, LOGGING = 0xfc17, SET_SPEED = 0xfc48,
     VERSION = 0x19, SEGMENT = 0x1e,                                             /* what DOWNLOAD is asked to do */
     SPEED_115200 = 0x00, SPEED_3200000 = 0x11,
@@ -32,12 +32,98 @@ int qca_bluetooth_next(struct qca_bluetooth_stream *s, uint8_t byte)
         if (s->have == form[s->kind].head) {
             const uint8_t *length = s->head + form[s->kind].at;
             s->left = length[0] | (form[s->kind].bytes == 2 ? (uint32_t)length[1] << 8 : 0);
+            if (s->kind == ISO) {
+                s->left &= 0x3fff;                                              /* HCI ISO Data_Total_Length is 14 bits */
+            }
         }
     } else {
         s->left--;
     }
     if (s->have == form[s->kind].head && !s->left) {
         s->kind = 0;
+    }
+    return 0;
+}
+
+/* Core, Vol 4, Part E. Only retain parameters of known lengths for the scan and mask commands.
+ * In particular, a Set Random Address, a resolving-list command and a vendor command yield only an opcode and length. */
+static int scan_parameters(uint16_t opcode, uint8_t length)
+{
+    switch (opcode) {
+    case 0x0c01: case 0x2001: return length == 8;
+    case 0x200b: return length == 7;
+    case 0x200c: return length == 2;
+    case 0x202d: return length == 1;
+    case 0x2041: return length == 8 || length == 13;
+    case 0x2042: return length == 6;
+    default: return 0;
+    }
+}
+
+static int controller_info(uint16_t opcode, uint8_t length)
+{
+    switch (opcode) {
+    case 0x1002: return length == 4 + 64;                                      /* Supported Commands */
+    case 0x1001: case 0x1003: case 0x2003: case 0x201c: return length == 4 + 8;  /* version, features, LE states */
+    default: return 0;
+    }
+}
+
+static void observe_event(struct qca_bluetooth_record *r, unsigned i, uint8_t byte)
+{
+    if (r->event == COMMAND_COMPLETE) {
+        switch (i) {
+        case 0: r->credit = byte; break;
+        case 1: r->opcode = byte; break;
+        case 2: r->opcode |= (uint16_t)(byte << 8); break;
+        case 3: r->status = byte; break;
+        default:
+            if (!r->status && controller_info(r->opcode, r->length)) {
+                r->data[r->count++] = byte;
+            }
+        }
+    } else if (r->event == COMMAND_STATUS) {
+        switch (i) {
+        case 0: r->status = byte; break;
+        case 1: r->credit = byte; break;
+        case 2: r->opcode = byte; break;
+        case 3: r->opcode |= (uint16_t)(byte << 8); break;
+        }
+    } else if (!i && (r->event == HARDWARE_ERROR || r->event == LE_META)) {
+        r->status = byte;                                                       /* hardware error code or LE subevent only */
+    }
+}
+
+int qca_bluetooth_observe(struct qca_bluetooth_monitor *monitor, uint8_t byte)
+{
+    struct qca_bluetooth_stream *s = &monitor->stream;
+    const uint8_t kind = s->kind;
+    const uint32_t left = s->left;
+    const int what = qca_bluetooth_next(s, byte);
+    if (kind != COMMAND && kind != EVENT) {
+        return what;
+    }
+    struct qca_bluetooth_record *r = &monitor->record;
+    if (!left) {
+        if (kind == COMMAND && s->have == 3) {
+            *r = (struct qca_bluetooth_record){.opcode = (uint16_t)half(s->head), .length = s->head[2]};
+        } else if (kind == EVENT && s->have == 2) {
+            *r = (struct qca_bluetooth_record){.event = s->head[0], .length = s->head[1]};
+        }
+    } else if (kind == COMMAND) {
+        if (scan_parameters(r->opcode, r->length)) {
+            r->data[r->count++] = byte;
+        }
+    } else {
+        observe_event(r, r->length - left, byte);
+    }
+    if (s->kind) {
+        return 0;
+    }
+    if (kind == COMMAND || (r->event == COMMAND_COMPLETE && r->length >= 3) ||
+        (r->event == COMMAND_STATUS && r->length == 4) || (r->event == HARDWARE_ERROR && r->length == 1) ||
+        (r->event == LE_META && r->length)) {
+        return kind;
     }
     return 0;
 }

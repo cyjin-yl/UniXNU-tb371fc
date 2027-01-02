@@ -114,12 +114,66 @@ static int setup(const uint8_t *address, const char **step)
     return error;
 }
 
+static void packet(struct qca_bluetooth_monitor *monitor, const uint8_t *bytes, size_t length, int result)
+{
+    for (size_t i = 0; i < length; i++) {
+        assert(qca_bluetooth_observe(monitor, bytes[i]) == (i + 1 == length ? result : 0));
+    }
+    assert(!monitor->stream.kind);
+}
+
+static void scan_transcript(void)
+{
+    struct qca_bluetooth_monitor tx = {0}, rx = {0};
+    const uint8_t scan[] = {1, 0x41, 0x20, 13, 1, 0, 5, 1, 0xfd, 0, 0xfc, 0, 0, 0xfe, 0, 4, 0};
+    const uint8_t enable[] = {1, 0x42, 0x20, 6, 1, 1, 0, 0, 0, 0};
+    const uint8_t complete[] = {4, 0x0e, 4, 0, 0x41, 0x20, 0x11};
+    const uint8_t status[] = {4, 0x0f, 4, 0x0c, 2, 0x42, 0x20};
+    const uint8_t credits[] = {4, 0x0e, 3, 1, 0, 0};
+    packet(&tx, scan, sizeof(scan), QCA_HCI_COMMAND);
+    assert(tx.record.opcode == 0x2041 && tx.record.count == 13 && !memcmp(tx.record.data, scan + 4, 13));
+    assert(qca_bluetooth_observe(&rx, 0xfd) == QCA_BLUETOOTH_WAKE);
+    packet(&rx, complete, sizeof(complete), QCA_HCI_EVENT);
+    assert(rx.record.opcode == 0x2041 && rx.record.event == 0x0e && !rx.record.credit && rx.record.status == 0x11);
+    packet(&tx, enable, sizeof(enable), QCA_HCI_COMMAND);
+    assert(tx.record.opcode == 0x2042 && tx.record.count == 6 && !memcmp(tx.record.data, enable + 4, 6));
+    packet(&rx, status, sizeof(status), QCA_HCI_EVENT);
+    assert(rx.record.opcode == 0x2042 && rx.record.event == 0x0f && rx.record.credit == 2 && rx.record.status == 0x0c);
+    packet(&rx, credits, sizeof(credits), QCA_HCI_EVENT);
+    assert(rx.record.length == 3 && rx.record.credit == 1 && !rx.record.opcode);
+
+    uint8_t supported[71] = {4, 0x0e, 68, 1, 2, 0x10, 0};
+    supported[7 + 26] = 0x0c;
+    supported[7 + 37] = 0x60;
+    supported[7 + 63] = 0xfd;
+    packet(&rx, supported, sizeof(supported), QCA_HCI_EVENT);
+    assert(rx.record.count == 64 && !memcmp(rx.record.data, supported + 7, 64));
+    supported[6] = 1;
+    packet(&rx, supported, sizeof(supported), QCA_HCI_EVENT);
+    assert(!rx.record.count);
+
+    const uint8_t address[] = {1, 5, 0x20, 6, 0xfe, 0xfd, 0xfc, 4, 5, 6};
+    const uint8_t rand[] = {4, 0x0e, 12, 1, 0x18, 0x20, 0, 1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t report[] = {4, 0x3e, 5, 0x0d, 0xfe, 0xfd, 0xfc, 0};
+    const uint8_t truncated[] = {4, 0x0e, 2, 1, 0x41};
+    const uint8_t iso[] = {5, 0, 0, 2, 0xc0, 0xfd, 0xfe};
+    packet(&tx, address, sizeof(address), QCA_HCI_COMMAND);
+    packet(&rx, rand, sizeof(rand), QCA_HCI_EVENT);
+    assert(!tx.record.count && !rx.record.count);
+    packet(&rx, report, sizeof(report), QCA_HCI_EVENT);
+    assert(rx.record.event == 0x3e && rx.record.status == 0x0d && !rx.record.count);
+    packet(&rx, truncated, sizeof(truncated), 0);
+    packet(&rx, iso, sizeof(iso), 0);
+    assert(qca_bluetooth_observe(&rx, 0xfc) == QCA_BLUETOOTH_AWAKE);
+}
+
 int main(void)
 {
     const uint8_t own[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
     const char *step;
     uint8_t address[6];
 
+    scan_transcript();
     for (uint8_t mode = 0; mode < 4; mode += 3) {                   /* every segment answered, and only the last one */
         files(mode);
         assert(!setup(own, &step));

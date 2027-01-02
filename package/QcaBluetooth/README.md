@@ -31,7 +31,7 @@ Files on the root volume, below `/usr/local/share/firmware`: `qca/htbtfw20.tlv` 
 
 For QEMU, `scripts/route_a_first_light/bluetooth_model.py` is the chip at the other end of the serial engine: `-global qcom-sm8250-geni-hs.enabled-reference=on` and a second `-serial unix:PATH,server=on,wait=off`.
 
-Not there yet: the engine's interrupt (a thread looks every millisecond while something is said, every 5 ms otherwise, every 100 ms with the device closed; the line's flow control keeps what waits), and the chip's sleep between packets, which needs wake-up bytes that `bluetoothd` does not send. The bring-up switches that sleep off.
+UART6 uses SPI 607 with a polling fallback. The driver handles QCA in-band sleep (IBS) between H4 packets. It acknowledges a controller WAKE even while waiting for the chip to acknowledge its own WAKE. The transmit parser follows the packet across writes so an ACK waits for the end of a split H4 packet. The two-second silence timer starts when a complete command is submitted and clears on any H4 input. Host Number Of Completed Packets (`0x0c35`) normally has no reply and leaves the timer alone.
 
 `bluetoothd` stops without a message if the root lacks `/usr/libexec/security-checksystem`: the first keychain search of any program waits until
 `systemkeychain` has run that script, for ever if it cannot. `security dump-keychain` stops at the same place, which tells this from a fault here.
@@ -52,3 +52,22 @@ An unsupported `BT_VSC_OLYMPIC_SET_RETAIN_LE_SCAN_DUPLICATES_ON_START`
 was also logged. Determining which command or local validation caused
 the restart requires an HCI command and completion trace. Avoid collecting
 device addresses, advertising contents or pairing material.
+
+## Comparing LE scan startup
+
+Read `sysctl -n kern.tb_bt_hci` just after a scan failure and again after the next start. The read takes a snapshot under the driver lock. It leaves the UART with its current owner. Match the `open`, `close` and last successful HCI Reset (`0x0c03`) to the same daemon run. The ring keeps 256 records across closes. Timestamps are milliseconds since boot. Counters cover the lifetime of the driver.
+
+- `tx` records submission to the UART. Check for `tx_error`, `wake_error`, `silence`, unread bytes at close, interrupt count, WAKE/ACK counts and stray bytes. A quiet silence detector can coexist with a missing command completion when other traffic arrives.
+- `rx` reports the controller's Command Complete (`0e`) or Command Status (`0f`), opcode, available command credits and status when present. A credit update can use opcode zero. A one-byte vendor return is labelled `return0`. Hardware Error (`10`) and LE Meta (`3e`) show only the error code or subevent. `reports` and `ext_reports` count advertising report events. Addresses, advertising payloads, keys and vendor arguments stay out of the snapshot.
+- `data` is hexadecimal in wire order for scan parameters, enable flags, event masks and address resolution enable. On successful reads it also shows the controller version (`1001`), supported commands (`1002`), local features (`1003`), LE features (`2003`) and LE states (`201c`). Capture the status of Set Random Address (`2005`) and the sequence of resolving-list and filter-accept-list updates when applicable.
+
+| Read or operation | QEMU `bluetooth_model.py` | Check on the controller |
+|---|---|---|
+| Read Local Supported Commands | Octet 26 mask `0c` and octet 37 mask `60` are both set | Compare these masks on the 64 returned bytes, indexed from zero |
+| LE features and states | `ff59000000000000` and `ffffffffff030000` | Check the PHYs requested by the host and the combinations the controller reports |
+| Legacy scan parameters and enable | `200b`, `200c` return success | Check type, interval, window, own address type, filter policy, enable and duplicate filtering |
+| Extended scan parameters and enable | `2041`, `2042` return success | Check own address type, filter policy, PHY bitmap and each type/interval/window, then enable, duplicate filtering, duration and period |
+
+The model's `STORE` accepts both families without checking arguments or prior controller state. For the real controller, check the first error and all advertising and scanning commands since Reset. Even a read of advertising channel transmit power (`2007`, legacy) or maximum advertising data length and set count (`203a`, `203b`, extended) matters. Bluetooth Core, Vol 4, Part E §§3.1.1, 7.8.10–11 and 7.8.64–65 cover mixing legacy and extended commands, scan state, address requirements and parameter limits. A raw `0c` warrants checking command order, `11` the requested feature or PHY, and `12` the parameter values. If the daemon reports `718` or `65535`, retain the actual one-byte status separately.
+
+The host tests exercise the serial callbacks with a synthetic UART and the model over a socket pair. Physical scan startup still needs a controller transcript.
