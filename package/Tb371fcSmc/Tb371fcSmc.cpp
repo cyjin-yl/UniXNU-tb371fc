@@ -53,16 +53,6 @@ bool stateReady;
 tb371fc_thermal_snapshot_t currentThermal;
 tb371fc_battery_telemetry_t currentBattery;
 tb371fc_smc_table_t currentTable;
-
-void copyTable(tb371fc_smc_table_t &out) {
-    if (!stateLock) {
-        memset(&out, 0, sizeof(out));
-        return;
-    }
-    IOLockLock(stateLock);
-    out = currentTable;
-    IOLockUnlock(stateLock);
-}
 } // namespace
 
 class Tb371fcSmcUserClient final : public IOUserClient {
@@ -100,7 +90,9 @@ public:
         tb371fc_smc_exchange_t in = {}, out = {};
         tb371fc_smc_table_t table = {};
         memcpy(&in, arguments->structureInput, sizeof(in));
-        copyTable(table);
+        if (!tb371fc_smc_copy_live_table(&table)) {
+            tb371fc_smc_build_table(&table, nullptr, nullptr);
+        }
         tb371fc_smc_dispatch(&table, &in, &out);
         memcpy(arguments->structureOutput, &out, sizeof(out));
         return kIOReturnSuccess;
@@ -117,16 +109,23 @@ public:
         const tb371fc_battery_telemetry_t &battery,
         uint32_t keyCount) {
         setProperty("SmcKeyCount", keyCount, 32);
-        setProperty("FanCount", 0u, 32);
+        setProperty("FanCount", 0ULL, 32);
         setProperty("Tsens0ValidMask", thermal.tsens0_valid_mask, 32);
         setProperty("Tsens1ValidMask", thermal.tsens1_valid_mask, 32);
         if (thermal.has_cpu_max) setProperty("CpuMaxTempMilliC", static_cast<uint64_t>(thermal.cpu_max_milli_c), 32);
+        else removeProperty("CpuMaxTempMilliC");
         if (thermal.has_gpu_max) setProperty("GpuMaxTempMilliC", static_cast<uint64_t>(thermal.gpu_max_milli_c), 32);
+        else removeProperty("GpuMaxTempMilliC");
         if (thermal.has_soc_max) setProperty("SocMaxTempMilliC", static_cast<uint64_t>(thermal.soc_max_milli_c), 32);
+        else removeProperty("SocMaxTempMilliC");
         if (battery.valid) {
             setProperty("BatteryTempMilliC", static_cast<uint64_t>(battery.temp_milli_c), 32);
             setProperty("BatteryVoltageMv", battery.voltage_mv, 32);
             setProperty("BatteryCurrentMa", static_cast<uint64_t>(static_cast<int64_t>(battery.avg_current_ma)), 32);
+        } else {
+            removeProperty("BatteryTempMilliC");
+            removeProperty("BatteryVoltageMv");
+            removeProperty("BatteryCurrentMa");
         }
     }
 
@@ -199,7 +198,8 @@ void pollLoop(void *, wait_result_t) {
         currentThermal = thermal;
         currentBattery = battery;
         currentTable = table;
-        stateReady = true;
+        // Readers may run before stateLock is allocated. Publish it with the first table.
+        __atomic_store_n(&stateReady, true, __ATOMIC_RELEASE);
         IOLockUnlock(stateLock);
 
         service->publishTelemetry(thermal, battery, table.count);
@@ -228,7 +228,7 @@ void thermalStart(void) {
 }
 
 int sysctlThermal(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req) {
-    if (!stateLock || !stateReady) {
+    if (!__atomic_load_n(&stateReady, __ATOMIC_ACQUIRE)) {
         return ENOENT;
     }
     tb371fc_thermal_snapshot_t thermal = {};
@@ -240,10 +240,11 @@ int sysctlThermal(__unused struct sysctl_oid *oidp, __unused void *arg1, __unuse
     keys = currentTable.count;
     IOLockUnlock(stateLock);
 
-    char buf[192];
+    char buf[256];
     int n = snprintf(
         buf, sizeof(buf),
-        "tsens0=0x%x tsens1=0x%x cpu_mc=%d gpu_mc=%d soc_mc=%d batt_mc=%d batt_mv=%u batt_ma=%d keys=%u",
+        "tsens0=0x%x tsens1=0x%x cpu_mc=%d gpu_mc=%d soc_mc=%d batt_mc=%d batt_mv=%u batt_ma=%d keys=%u "
+        "gauge_valid=%u charger_known=%u",
         thermal.tsens0_valid_mask, thermal.tsens1_valid_mask,
         thermal.has_cpu_max ? thermal.cpu_max_milli_c : -1,
         thermal.has_gpu_max ? thermal.gpu_max_milli_c : -1,
@@ -251,7 +252,7 @@ int sysctlThermal(__unused struct sysctl_oid *oidp, __unused void *arg1, __unuse
         battery.valid ? battery.temp_milli_c : -1,
         battery.valid ? (unsigned)battery.voltage_mv : 0u,
         battery.valid ? (int)battery.avg_current_ma : 0,
-        keys);
+        keys, (unsigned)battery.valid, (unsigned)(battery.valid && battery.charger_known));
     if (n < 0) return EINVAL;
     if (static_cast<size_t>(n) >= sizeof(buf)) n = static_cast<int>(sizeof(buf) - 1);
     return SYSCTL_OUT(req, buf, static_cast<size_t>(n) + 1u);
@@ -260,7 +261,7 @@ int sysctlThermal(__unused struct sysctl_oid *oidp, __unused void *arg1, __unuse
 
 extern "C" bool tb371fc_smc_copy_live_table(tb371fc_smc_table_t *out) {
     if (!out) return false;
-    if (!stateLock || !stateReady) {
+    if (!__atomic_load_n(&stateReady, __ATOMIC_ACQUIRE)) {
         memset(out, 0, sizeof(*out));
         return false;
     }

@@ -52,7 +52,7 @@ def _import_generator():
 
 def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from=None, inherited=None):
     """Write minimal mock IOKit headers + generated AppleSMC header for host and cross C++ builds."""
-    for subdir in ("IOKit", "kern", "libkern/c++", "pexpert"):
+    for subdir in ("IOKit", "kern", "libkern/c++", "pexpert", "sys"):
         (root / subdir).mkdir(parents=True, exist_ok=True)
     (root / "string.h").write_text(
         "#pragma once\n"
@@ -84,8 +84,12 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
         "void testLog(const char *, ...);\n"
         "#define IOLog(...) testLog(__VA_ARGS__)\n"
         "extern int gThreadStarts;\n"
+        "extern bool gThreadFails;\n"
         "inline kern_return_t kernel_thread_start(void (*)(void *, wait_result_t), void *, thread_t *out) {\n"
-        "    ++gThreadStarts; if (out) *out = reinterpret_cast<thread_t>(1); return KERN_SUCCESS;\n"
+        "    ++gThreadStarts;\n"
+        "    if (gThreadFails) return -1;\n"
+        "    if (out) *out = reinterpret_cast<thread_t>(1);\n"
+        "    return KERN_SUCCESS;\n"
         "}\n"
         "inline void thread_deallocate(thread_t) {}\n"
         "extern \"C\" void *malloc(size_t);\n"
@@ -190,9 +194,12 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
             "    char props_[4][2][64]{}; int nprops_ = 0;\n"
             "    void putProp(const char *k, const char *v);\n"
             "    const char *prop(const char *k) const;\n"
-            "    bool attach(IOService *) { attached_ = true; return true; }\n"
-            "    void detach(IOService *) { attached_ = false; }\n"
-            "    void registerService() { registered_ = true; }\n"
+            "    static inline IOService *registeredService;\n"
+            "    static inline bool canAttach = true;\n"
+            "    static inline int detachCalls;\n"
+            "    bool attach(IOService *) { attached_ = canAttach; return attached_; }\n"
+            "    void detach(IOService *) { ++detachCalls; attached_ = false; }\n"
+            "    void registerService() { registered_ = true; registeredService = this; }\n"
             "    void setProperty(const char *k, const char *v) { putProp(k, v); }\n"
             "};\n"
         )
@@ -210,6 +217,26 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
         "};\n"
     )
     (root / "pexpert/pexpert.h").write_text("#pragma once\nextern \"C\" int PE_parse_boot_argn(const char *, void *, int);\n")
+    (root / "sys/errno.h").write_text("#pragma once\n#define EINVAL 22\n")
+    (root / "sys/param.h").write_text("#pragma once\n")
+    (root / "sys/sysctl.h").write_text(r'''
+#pragma once
+#define __unused __attribute__((unused))
+#define CTLTYPE_STRING 1
+#define CTLFLAG_RD 2
+#define CTLFLAG_LOCKED 4
+extern "C" int snprintf(char *, size_t, const char *, ...);
+struct sysctl_oid {};
+struct sysctl_req { char out[320]; };
+inline int SYSCTL_OUT(sysctl_req *req, const void *data, size_t n) {
+    if (n > sizeof(req->out)) return EINVAL;
+    memcpy(req->out, data, n);
+    return 0;
+}
+#define SYSCTL_PROC(parent, id, name, flags, arg1, arg2, fn, fmt, desc) \
+    static_assert((flags) == (CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED)); \
+    static auto const name __attribute__((used)) = (fn)
+''')
     (root / "AppleSMC.generated.h").write_text(generated_header)
 
 
@@ -355,7 +382,9 @@ class TestRouteATb371fcSmc(unittest.TestCase):
                 '    virtual void registerService() {}\n'
                 '    void setProperty(const char *k, OSObject *) { strProps[k] = "obj"; }\n'
                 '    void setProperty(const char *k, const char *v) { strProps[k] = v; }\n'
-                '    void setProperty(const char *k, uint64_t v, unsigned) { numProps[k] = v; }\n'
+                '    void setProperty(const char *k, unsigned long long v, unsigned) { numProps[k] = v; }\n'
+                '    void setProperty(const char *, void *, unsigned) = delete;\n'
+                '    void removeProperty(const char *k) { numProps.erase(k); }\n'
                 '    virtual IOReturn newUserClient(task_t, void *, UInt32, OSDictionary *, IOUserClient **) { return kIOReturnUnsupported; }\n'
                 '    static IOService *getPlatform() { return nullptr; }\n'
                 '};\n'
@@ -427,6 +456,7 @@ int main() {
     thermal.has_gpu_max = true; thermal.gpu_max_milli_c = 49000;
     thermal.has_soc_max = true; thermal.soc_max_milli_c = 37000;
     gMockBattery.valid = true;
+    gMockBattery.charger_known = true;
     gMockBattery.external_online = false;
     gMockBattery.charging = false;
     gMockBattery.temp_milli_c = 29500;
@@ -438,15 +468,15 @@ int main() {
     tb371fc_smc_build_table(&currentTable, &thermal, &batt);
     currentThermal = thermal;
     currentBattery = batt;
-    stateReady = true;
+    __atomic_store_n(&stateReady, true, __ATOMIC_RELEASE);
     tb371fc_smc_table_t liveCopy = {};
     assert(tb371fc_smc_copy_live_table(&liveCopy) && liveCopy.count == currentTable.count);
 
     // 3. Verify IOKit service properties and user client methods.
     Tb371fcSmcService svc;
     svc.publishTelemetry(thermal, batt, currentTable.count);
-    assert(svc.numProps["SmcKeyCount"] == 13u);
-    assert(svc.numProps["FanCount"] == 0u);
+    assert(svc.numProps["SmcKeyCount"] == 12u);
+    assert(svc.numProps.at("FanCount") == 0u);
     assert(svc.numProps["CpuMaxTempMilliC"] == 58000u);
     assert(svc.numProps["BatteryVoltageMv"] == 3980u);
 
@@ -476,11 +506,11 @@ int main() {
     args.structureOutput = &out;
     args.structureOutputSize = sizeof(out);
     assert(rawClient->externalMethod(TB371FC_SMC_SEL_EXCHANGE, &args, nullptr, nullptr, nullptr) == kIOReturnSuccess);
-    assert(out.result == TB371FC_SMC_RES_OK && out.value[3] == 13u);
+    assert(out.result == TB371FC_SMC_RES_OK && out.value[3] == 12u);
 
     in = {};
     in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
-    in.index = 13u;
+    in.index = 12u;
     assert(rawClient->externalMethod(TB371FC_SMC_SEL_EXCHANGE, &args, nullptr, nullptr, nullptr) == kIOReturnSuccess);
     assert(out.result == TB371FC_SMC_RES_PAST_THE_END);
 
@@ -488,7 +518,31 @@ int main() {
     assert(sysctlThermal(nullptr, nullptr, 0, &req) == 0);
     assert(std::strstr(req.out, "cpu_mc=58000") != nullptr);
     assert(std::strstr(req.out, "batt_mv=3980") != nullptr);
-    assert(std::strstr(req.out, "keys=13") != nullptr);
+    assert(std::strstr(req.out, "keys=12 gauge_valid=1 charger_known=1") != nullptr);
+
+    // Withdraw properties and keys together when the next poll loses the sensors.
+    currentBattery = {};
+    currentThermal = {};
+    tb371fc_smc_build_table(&currentTable, &currentThermal, &currentBattery);
+    svc.publishTelemetry(currentThermal, currentBattery, currentTable.count);
+    assert(svc.numProps["SmcKeyCount"] == 3u);
+    for (auto name : {"CpuMaxTempMilliC", "GpuMaxTempMilliC", "SocMaxTempMilliC",
+                      "BatteryTempMilliC", "BatteryCurrentMa", "BatteryVoltageMv"}) {
+        assert(svc.numProps.count(name) == 0);
+    }
+    assert(sysctlThermal(nullptr, nullptr, 0, &req) == 0);
+    assert(std::strstr(req.out, "keys=3 gauge_valid=0 charger_known=0") != nullptr);
+    in.command = TB371FC_SMC_CMD_READ;
+    in.key = TB371FC_SMC_KEY_B0AV;
+    assert(rawClient->externalMethod(TB371FC_SMC_SEL_EXCHANGE, &args, nullptr, nullptr, nullptr) == kIOReturnSuccess);
+    assert(out.result == TB371FC_SMC_RES_NO_SUCH_KEY);
+
+    // A registered client may arrive while the first sample is still pending.
+    __atomic_store_n(&stateReady, false, __ATOMIC_RELEASE);
+    currentTable = {};
+    in.key = TB371FC_SMC_KEY_COUNT;
+    assert(rawClient->externalMethod(TB371FC_SMC_SEL_EXCHANGE, &args, nullptr, nullptr, nullptr) == kIOReturnSuccess);
+    assert(out.result == TB371FC_SMC_RES_OK && out.value[3] == 3u);
 
     assert(rawClient->clientClose() == kIOReturnSuccess);
     delete rawClient;
@@ -616,10 +670,12 @@ static void scopy(char *dst, const char *src, unsigned cap) {
 }
 
 int gThreadStarts = 0;
+bool gThreadFails = false;
 static bool gBootArgOn = false;
 static bool gKextLoadFails = false;
 static bool gParentAvailable = false;
 static bool gPostModLoadFails = false;
+static bool gFamilyStartFails = false;
 static bool gInsideAppleKextLoad = false;
 static int gKextLoadCalls = 0, gPostModLoadCalls = 0, gFamilyStartCalls = 0, gFamilyStopCalls = 0;
 static bool gUnexpectedAppleMeta = false;
@@ -628,6 +684,15 @@ static bool gPlatformAvailable = true;
 static IOService gPlatformStorage;
 static tb371fc_smc_table_t gLiveTable = {};
 static bool gLiveTableValid = false;
+
+static void checkBinding(const char *expected) {
+    sysctl_req req = {};
+    CHECK(tb_smc_enum(nullptr, nullptr, 0, &req) == 0);
+    for (char &ch : req.out) {
+        if (ch == ' ') { ch = '\0'; break; }
+    }
+    CHECK(streq(req.out, expected));
+}
 
 OSMetaClass *IOService::metaClass = nullptr;
 IOService *IOService::getPlatform() { return gPlatformAvailable ? &gPlatformStorage : nullptr; }
@@ -669,6 +734,7 @@ const OSSymbol *OSSymbol::withCString(const char *s) { return new OSSymbol(s); }
 
 kern_return_t OSKext::loadKextWithIdentifier(const char *id, bool, bool, unsigned, unsigned) {
     ++gKextLoadCalls;
+    if (gKextLoadCalls == 1) checkBinding("binding=registering");
     if (gKextLoadFails || !streq(id, "com.apple.driver.AppleSMC")) return -1;
     if (!gAppleParent) {
         gInsideAppleKextLoad = true;
@@ -697,7 +763,7 @@ extern "C" bool family_smc_init(AppleSMC *self, OSDictionary *props) {
 }
 extern "C" bool family_service_start(IOService *self, IOService *provider) {
     ++gFamilyStartCalls;
-    return self->IOService::start(provider);
+    return !gFamilyStartFails && self->IOService::start(provider);
 }
 extern "C" void family_service_stop(IOService *self, IOService *provider) {
     ++gFamilyStopCalls;
@@ -714,13 +780,22 @@ int main() {
     // 1. Boot-arg gate: default OFF spawns no thread.
     appleSmcStart();
     CHECK(gThreadStarts == 0);
+    checkBinding("binding=off");
     gBootArgOn = true;
+    gThreadFails = true;
     appleSmcStart();
     CHECK(gThreadStarts == 1);
+    checkBinding("binding=thread_failed");
+    gThreadFails = false;
+    appleSmcStart();
+    CHECK(gThreadStarts == 2);
+    checkBinding("binding=waiting");
 
     // 2. registerClass failure modes never leave a half-registered metaclass behind.
     gKextLoadFails = true;
-    CHECK(!registerClass());
+    bindingLoop(nullptr, 0);
+    checkBinding("binding=registration_failed");
+    CHECK(gKextLoadCalls == 120);
     CHECK(lateMeta == nullptr);
     gKextLoadFails = false;
 
@@ -746,15 +821,27 @@ int main() {
     const OSSymbol *lookup = OSSymbol::withCString("AppleSMC");
     CHECK(OSMetaClass::getMetaClassWithName(lookup) == gAppleParent);
     lookup->release();
-    CHECK(gKextLoadCalls == 4);
+    CHECK(gKextLoadCalls == 120 + 3);
     CHECK(gPostModLoadCalls == 3);
 
     // 4. publishService attaches, starts via IOService::start (not RTBuddy AppleSMC::start), and registers.
-    Tb371fcAppleSMC *svc = Tb371fcAppleSMC::publishService();
+    IOService::canAttach = false;
+    bindingLoop(nullptr, 0);
+    checkBinding("binding=publish_failed");
+    CHECK(IOService::registeredService == nullptr && IOService::detachCalls == 0);
+    IOService::canAttach = true;
+    gFamilyStartFails = true;
+    bindingLoop(nullptr, 0);
+    checkBinding("binding=publish_failed");
+    CHECK(IOService::registeredService == nullptr && IOService::detachCalls == 1);
+    gFamilyStartFails = false;
+    bindingLoop(nullptr, 0);
+    checkBinding("binding=submitted");
+    auto *svc = static_cast<Tb371fcAppleSMC *>(IOService::registeredService);
     CHECK(svc != nullptr);
     CHECK(svc->getMetaClass() == lateMeta);
     CHECK(svc->attached_ && svc->registered_);
-    CHECK(gFamilyStartCalls == 1);
+    CHECK(gFamilyStartCalls == 2);
     const char *ucClass = svc->prop("IOUserClientClass");
     CHECK(ucClass != nullptr && streq(ucClass, "AppleSMCClient"));
     CHECK(svc->getWorkLoop() == nullptr);
@@ -778,35 +865,77 @@ int main() {
     CHECK(svc->smcReadKeyWithSMC(TB371FC_SMC_KEY_REV, 0, sizeof(rev), rev) == 0);
     CHECK(rev[0] == 0 && rev[1] == 0 && rev[5] == 1);
 
-    // 6. Live 13-key hardware table: enumeration ends at index 13 with 0xb8 (PerfPowerServices).
+    // Read #KEY and walk the entire table through both YPC sizes, including the first past-end index.
+    const auto scan = [svc](unsigned size, unsigned count) {
+        tb371fc_smc_exchange_t request = {}, reply = {};
+        const auto exchange = [&]() {
+            return svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&request),
+                                          reinterpret_cast<SMCParamStruct *>(&reply), size, nullptr);
+        };
+        request.command = TB371FC_SMC_CMD_READ;
+        request.key = TB371FC_SMC_KEY_COUNT;
+        CHECK(exchange() == kIOReturnSuccess);
+        CHECK(reply.result == 0 && reply.size == 4 && reply.value[3] == count);
+        request = {};
+        request.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
+        for (request.index = 0; request.index < count; ++request.index) {
+            CHECK(exchange() == kIOReturnSuccess);
+            CHECK(reply.result == 0 && reply.key != 0);
+        }
+        CHECK(exchange() == kIOReturnSuccess);
+        CHECK(reply.result == 0xb8u);
+    };
+    scan(80, 3);
+    scan(168, 3);
+
+    // 6. Live table with all measured temperatures and PM8150B power path.
     tb371fc_thermal_snapshot_t thermal = {};
     thermal.has_cpu_max = true; thermal.cpu_max_milli_c = 58000;
     thermal.has_gpu_max = true; thermal.gpu_max_milli_c = 49000;
     thermal.has_soc_max = true; thermal.soc_max_milli_c = 37000;
     tb371fc_battery_telemetry_t battery = {};
-    battery.valid = true; battery.external_online = false; battery.charging = false;
+    battery.valid = true; battery.charger_known = true; battery.external_online = false;
     battery.temp_milli_c = 29500; battery.voltage_mv = 3980; battery.avg_current_ma = -650;
     tb371fc_smc_build_table(&gLiveTable, &thermal, &battery);
-    CHECK(gLiveTable.count == 13u);
+    CHECK(gLiveTable.count == 12u);
     gLiveTableValid = true;
 
     uint32_t enumerated = 0;
-    for (uint32_t index = 0; index < 100000u; ++index) {
+    for (uint32_t index = 0; index <= TB371FC_SMC_MAX_KEYS; ++index) {
         uint32_t k = 0;
         uint8_t r = svc->smcGetKeyFromIndex(index, &k);
         if (r == 0xb8u) break;
         CHECK(r == 0 && k != 0);
         ++enumerated;
     }
-    CHECK(enumerated == 13u);
+    CHECK(enumerated == 12u);
+    scan(80, 12);
+    scan(168, 12);
+    sysctl_req counters = {};
+    CHECK(tb_smc_enum(nullptr, nullptr, 0, &counters) == 0);
+    CHECK(streq(counters.out, "binding=submitted ypc=38 ypc_rejected=0 ypc_bad_cmd=0 ypc_index_ok=30 ypc_end=4 "
+                              "direct_index_ok=15 direct_end=3"));
 
-    // YPC Exchange through AppleSMCClient's 168-byte path and legacy 80-byte path.
+    // A successful #KEY read must contain the entire four-byte count.
     tb371fc_smc_exchange_t in = {}, out = {};
-    in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
-    in.index = 13u;
+    in.command = TB371FC_SMC_CMD_READ;
+    in.key = TB371FC_SMC_KEY_COUNT;
+    for (uint32_t length = 0; length < 4; ++length) {
+        uint8_t count[4] = {1, 2, 3, 4};
+        CHECK(svc->smcReadKeyWithSMC(in.key, 0, length, count) == 0x89u);
+        CHECK(count[0] == 1 && count[1] == 2 && count[2] == 3 && count[3] == 4);
+        out.key = 42;
+        CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                    reinterpret_cast<SMCParamStruct *>(&out), 48 + length, nullptr) == kIOReturnBadArgument);
+        CHECK(out.key == 42);
+    }
     CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
-                                reinterpret_cast<SMCParamStruct *>(&out), 168u, nullptr) == kIOReturnSuccess);
-    CHECK(out.result == 0xb8u);
+                                reinterpret_cast<SMCParamStruct *>(&out), 52, nullptr) == kIOReturnSuccess);
+    CHECK(out.result == 0 && out.value[3] == 12);
+    in.command = TB371FC_SMC_CMD_KEY_INFO;
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                reinterpret_cast<SMCParamStruct *>(&out), 48, nullptr) == kIOReturnSuccess);
+    CHECK(out.result == 0 && out.size == 4);
 
     struct { uint8_t data[80]; uint8_t canary[16]; } legacy = {};
     memset(&legacy, 0xaa, sizeof(legacy));
@@ -845,6 +974,9 @@ int main() {
     CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
                                 reinterpret_cast<SMCParamStruct *>(&out), 168u, nullptr) == kIOReturnSuccess);
     CHECK(out.result == TB371FC_SMC_RES_BAD_CMD);
+    CHECK(tb_smc_enum(nullptr, nullptr, 0, &counters) == 0);
+    CHECK(streq(counters.out, "binding=submitted ypc=49 ypc_rejected=7 ypc_bad_cmd=1 ypc_index_ok=30 ypc_end=4 "
+                              "direct_index_ok=15 direct_end=3"));
 
     uint8_t fan = 0xff;
     CHECK(svc->smcReadKeyWithSMCAfterPanic(TB371FC_SMC_KEY_FNUM, 0, 1, &fan) == 0 && fan == 0);

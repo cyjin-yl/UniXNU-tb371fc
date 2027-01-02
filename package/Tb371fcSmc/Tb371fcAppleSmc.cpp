@@ -12,7 +12,7 @@
  *   instantiate one provider and advertise "IOUserClientClass" = "AppleSMCClient".
  *   Apple's genuine AppleSMCClient user client calls our smcHandleYPCEvent (vtable
  *   slot 287) override, where PR-2A's read-only key table answers kPastTheEnd (0xb8)
- *   at index >= count so PerfPowerServices stops enumerating.
+ *   at index >= count to signal the end of enumeration.
  *
  * Truthfulness boundary (tier L0):
  *   - Class name is Tb371fcAppleSMC, never "AppleSMC"; no static OSMetaClass("AppleSMC").
@@ -27,6 +27,9 @@
 #include <libkern/c++/OSKext.h>
 #include <pexpert/pexpert.h>
 #include <string.h>
+#include <sys/errno.h>
+#include <sys/param.h>
+#include <sys/sysctl.h>
 
 #include "Tb371fcSmcCore.h"
 
@@ -35,7 +38,37 @@ constexpr char kFamilyKext[] = "com.apple.driver.AppleSMC";
 constexpr char kParentClass[] = "AppleSMC";
 constexpr char kClass[] = "Tb371fcAppleSMC";
 constexpr uint8_t kSmcBadArgument = 0x89u;      // Apple's SMC null-argument result code
-constexpr uint32_t kYpcHeaderBytes = 48u;       // SMCParamStruct fields preceding value[120]
+constexpr uint32_t kYpcHeaderBytes = offsetof(tb371fc_smc_exchange_t, value);
+
+// Only string literals are published. Registration can finish before the first exchange.
+const char *bindingState = "off";
+
+void setBindingState(const char *state) {
+    __atomic_store_n(&bindingState, state, __ATOMIC_RELAXED);
+}
+
+// Per-boot totals for this binding only. Requests can arrive on several clients.
+uint64_t ypcCalls, ypcRejected, ypcBadCommand, ypcIndexOk, ypcEnd, directIndexOk, directEnd;
+
+void countRequest(uint64_t &counter) {
+    __atomic_fetch_add(&counter, 1, __ATOMIC_RELAXED);
+}
+
+int sysctlSmcEnumeration(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2,
+                         struct sysctl_req *req) {
+    auto total = [](const uint64_t &counter) -> unsigned long long {
+        return __atomic_load_n(&counter, __ATOMIC_RELAXED);
+    };
+    char text[320];
+    const int length = snprintf(text, sizeof(text),
+        "binding=%s ypc=%llu ypc_rejected=%llu ypc_bad_cmd=%llu ypc_index_ok=%llu ypc_end=%llu "
+        "direct_index_ok=%llu direct_end=%llu",
+        __atomic_load_n(&bindingState, __ATOMIC_RELAXED),
+        total(ypcCalls), total(ypcRejected), total(ypcBadCommand), total(ypcIndexOk),
+        total(ypcEnd), total(directIndexOk), total(directEnd));
+    if (length < 0 || static_cast<size_t>(length) >= sizeof(text)) return EINVAL;
+    return SYSCTL_OUT(req, text, static_cast<size_t>(length) + 1);
+}
 
 static_assert(offsetof(SMCKeyInfoData, size) == 0, "SMCKeyInfoData size offset");
 static_assert(offsetof(SMCKeyInfoData, type) == 4, "SMCKeyInfoData type offset");
@@ -80,7 +113,12 @@ uint8_t keyAtIndexOnTable(const tb371fc_smc_table_t &table, uint32_t index, uint
     in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
     in.index = index;
     tb371fc_smc_dispatch(&table, &in, &out);
-    if (out.result == TB371FC_SMC_RES_OK) *keyOut = out.key;
+    if (out.result == TB371FC_SMC_RES_OK) {
+        *keyOut = out.key;
+        countRequest(directIndexOk);
+    } else if (out.result == TB371FC_SMC_RES_PAST_THE_END) {
+        countRequest(directEnd);
+    }
     return out.result;
 }
 
@@ -89,12 +127,10 @@ uint8_t readKeyOnTable(const tb371fc_smc_table_t &table, uint32_t key, uint64_t 
     tb371fc_smc_exchange_t in = {}, out = {};
     in.command = TB371FC_SMC_CMD_READ;
     in.key = key;
-    in.size = size > sizeof(out.value) ? sizeof(out.value) : static_cast<uint32_t>(size);
     tb371fc_smc_dispatch(&table, &in, &out);
     if (out.result == TB371FC_SMC_RES_OK) {
-        uint32_t bytes = out.size;
-        if (size != 0 && size < bytes) bytes = static_cast<uint32_t>(size);
-        memcpy(buffer, out.value, bytes);
+        if (size < out.size) return kSmcBadArgument;
+        memcpy(buffer, out.value, out.size);
     }
     return out.result;
 }
@@ -115,7 +151,14 @@ bool ypcExchangeBuffer(const void *input, void *output, uint32_t size) {
     memcpy(&in, input, size);
     currentTableOrBase(table);
     tb371fc_smc_dispatch(&table, &in, &out);
-    memset(output, 0, size);
+    // KeyInfo reports a length but carries no payload. A read must fit in full.
+    if (in.command == TB371FC_SMC_CMD_READ && out.size > size - kYpcHeaderBytes) return false;
+    if (in.command == TB371FC_SMC_CMD_KEY_AT_INDEX) {
+        if (out.result == TB371FC_SMC_RES_OK) countRequest(ypcIndexOk);
+        if (out.result == TB371FC_SMC_RES_PAST_THE_END) countRequest(ypcEnd);
+    } else if (out.result == TB371FC_SMC_RES_BAD_CMD) {
+        countRequest(ypcBadCommand);
+    }
     memcpy(output, &out, size);
     return true;
 }
@@ -155,7 +198,10 @@ public:
     IOReturn smcHandleYPCEvent(SMCParamStruct *input, SMCParamStruct *output, unsigned int size,
                                unsigned long long *scalarOutput) override {
         (void)scalarOutput;
-        return ypcExchangeBuffer(input, output, size) ? kIOReturnSuccess : kIOReturnBadArgument;
+        countRequest(ypcCalls);
+        if (ypcExchangeBuffer(input, output, size)) return kIOReturnSuccess;
+        countRequest(ypcRejected);
+        return kIOReturnBadArgument;
     }
 
     uint8_t smcReadKeyWithSMC(uint32_t key, uint8_t hw, uint64_t size, void *buffer) override {
@@ -225,11 +271,13 @@ public:
             // and forwards user-client SMC Exchange calls to our smcHandleYPCEvent slot.
             base->setProperty("IOUserClientClass", "AppleSMCClient");
             base->setProperty("UniXNU", "SM8250 non-Apple SMC key provider (LateMetaClass binding)");
-            if (base->attach(platform) && base->start(platform)) {
-                base->registerService();
-                return service;
+            if (base->attach(platform)) {
+                if (base->start(platform)) {
+                    base->registerService();
+                    return service;
+                }
+                base->detach(platform);
             }
-            base->detach(platform);
         }
         base->release();
         return nullptr;
@@ -263,16 +311,19 @@ bool registerClass() {
 
 void bindingLoop(void *, wait_result_t) {
     while (!IOService::getPlatform()) IOSleep(100);
+    setBindingState("registering");
     bool registered = false;
     for (unsigned attempt = 0; attempt < 120 && !registered; ++attempt) {
         registered = registerClass();
         if (!registered) IOSleep(500);
     }
     if (!registered) {
+        setBindingState("registration_failed");
         IOLog("TB SMC: AppleSMC parent metaclass unavailable; LateMetaClass binding not registered\n");
         return;
     }
     Tb371fcAppleSMC *service = Tb371fcAppleSMC::publishService();
+    setBindingState(service ? "submitted" : "publish_failed");
     tb371fc_smc_table_t table = {};
     currentTableOrBase(table);
     IOLog("TB SMC: AppleSMC binding %s (class=%s, non-Apple SM8250 keys=%u)\n",
@@ -281,12 +332,17 @@ void bindingLoop(void *, wait_result_t) {
 
 void appleSmcStart(void) {
     uint32_t on = 0;
+    if (!PE_parse_boot_argn("tb371fc-applesmc", &on, sizeof(on)) || on != 1) return;
+    setBindingState("waiting");
     thread_t thread;
-    if (PE_parse_boot_argn("tb371fc-applesmc", &on, sizeof(on)) && on == 1 &&
-        kernel_thread_start(bindingLoop, nullptr, &thread) == KERN_SUCCESS) {
+    if (kernel_thread_start(bindingLoop, nullptr, &thread) == KERN_SUCCESS) {
         thread_deallocate(thread);
+    } else {
+        setBindingState("thread_failed");
     }
 }
 } // namespace
 
+SYSCTL_PROC(_kern, OID_AUTO, tb_smc_enum, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED,
+            0, 0, sysctlSmcEnumeration, "A", "AppleSMC binding state, exchange and key enumeration totals");
 STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, appleSmcStart);

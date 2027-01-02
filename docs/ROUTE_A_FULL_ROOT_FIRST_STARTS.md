@@ -49,9 +49,74 @@ wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is 
 | After a language is chosen the screen stays black, no restart (`v79` + `out7`) | Setup Assistant logs "SIPD check - bad security state!" and waits behind its own black window for an answer to a repair alert. It had asked for the key store of the Secure Enclave, whose node does not exist here | `package/Tb371fcKeyStore`: the node exists and says that this machine has no such protection. **`v80`: the check is passed** and Setup Assistant goes on to its pages (log) |
 | Widgets, `UIKitSystem`, `avatarsd`, `homeenergyd`, the speech synthesizers end at once: "Assertion failed: (cachePatch->overrideOffsetOfImpl == DylibPatch::endOfPatchTable)" | All are Mac Catalyst programs (platform 6). There dyld replaces macOS images by their `/System/iOSSupport` twins with the cache's patch table, and Sosetta's `cache-seal` had cleared it (110 MB of zeros) | `cache-seal --keep-patch-table` ([patch](../patches/route-a-sosetta-keep-patch-table.patch)). The table is now equal to Apple's, page by page. **Confirmed with `out9`:** `UIKitSystem` and Weather run |
 | The account is made, then "switching" stands still, and the login window does not take the password | The password was never stored: "Failed to create first SEP credential", and Open Directory then drops the whole change. The account has no `ShadowHash` data | `no_sep_credential.py`: no account is eligible for a credential in the Secure Enclave, so the module's own branch without one is used. **Not started yet** |
-| `PerfPowerServices` uses one core at 100 %, forever | It counts through the keys of the SMC and stops only at "index past the end". Without an SMC the library returns another error | Statically defining our own class `AppleSMC` is no way: Apple's kext of that name then fails to load, and `IOUSBHostFamily` with it (QEMU). PR-2A + PR-2B are implemented and host-verified instead: a `LateMetaClass` subclass `Tb371fcAppleSMC` of `com.apple.driver.AppleSMC` (loaded first via `loadKextWithIdentifier`, so Apple's metaclasses and `IOUSBHostFamily` are untouched), backed by PR-2A's read-only TSENS/battery key table ending at `0xb8`, gated by `tb371fc-applesmc=1` (default off). **On-tablet verification pending:** confirm `IOUSBHostFamily` loads and `PerfPowerServices` stops spinning with `tb371fc-applesmc=1` before `launchctl enable system/com.apple.PerfPowerServices` |
+| `PerfPowerServices` uses about one core after login on v83 | The owner found no `AppleSMC` service in IOKit. One hypothesis is that a client retries enumeration until it receives `0xb8` (past the end). | PR #318 supplies the telemetry table. PR #319 loads the original family first and registers a `Tb371fcAppleSMC` subclass, avoiding the duplicate metaclass that blocked `IOUSBHostFamily` in QEMU. [Check the binding and enumeration counters](#checking-perfpowerservices-after-login). |
 | Setup Assistant stands still on the Apple Account page, also after "Set Up Later" | An Apple Account needs a key in the Secure Enclave and Apple's certificate for the device, and there are none here. Why the page does not go on after "Set Up Later" is not known | Skip the page with Apple's managed setting `SkipCloudSetup`. **After it the user logged in again and reached the desktop.** Put the file there directly: `defaults write` refuses that folder |
 | On the desktop: "XProtect is damaged" | `XProtect.app` is on the Data volume (`/Library/Apple`). After conversion it has our ad-hoc signature, and `syspolicyd` refuses it ("Gatekeeper rejection"). Programs of the sealed root are not asked | Open. Turning Gatekeeper off is no answer. Plan: [keep the original file and translate its pages as they are read](ROUTE_A_SOSETTA_TRANSPARENT.md) |
+
+## Checking PerfPowerServices after login
+
+The kernel build needs `Tb371fcSmc.cpp`, `Tb371fcAppleSmc.cpp` and the
+`AppleSMC.generated.h` for the matching kernelcache. `tb371fc-applesmc=1`
+requests the binding and starts the five-second sampler. `tb371fc-thermal=1`
+alone starts the standalone telemetry service. The MM8013 gauge uses
+`tb371fc-battery=1`.
+
+On a build containing the counters, record these read-only observations while
+the symptom is present. Compare the same PID over ten seconds.
+
+```sh
+ioreg -r -c AppleSMC -d 1 | head -n 1
+ioreg -r -c Tb371fcAppleSMC -d 1 | head -n 1
+ioreg -r -c Tb371fcSmcService -d 1 | head -n 1
+kmutil showloaded | grep -E 'com\.apple\.(driver\.AppleSMC|iokit\.IOUSBHostFamily)([[:space:]]|$)'
+for sample in 1 2 3; do
+    date -u
+    ps -axo pid,pcpu,time,comm | awk '$NF ~ /(^|\/)PerfPowerServices$/ {print $1, $2, $3}'
+    sysctl kern.tb_smc_enum kern.tb_thermal
+    if [ "$sample" -lt 3 ]; then sleep 5; fi
+done
+```
+
+In `kern.tb_smc_enum`, `binding=off` means the binding has yet to be
+requested. `waiting` covers thread startup and waiting for the platform.
+`registering` covers up to 120 attempts to load the family and register
+the subclass. `thread_failed`, `registration_failed` and `publish_failed`
+identify the failed step. `submitted` means `registerService()` returned.
+Check IOKit for the actual service and the counters for subsequent calls.
+
+The counters are per-boot totals for all clients of the AppleSMC binding.
+Each field is sampled independently. The standalone service has its own
+user client and contributes zero to these counters.
+
+| Counter | What to look for between samples |
+|---|---|
+| `ypc`, `ypc_rejected` | Calls through `smcHandleYPCEvent` and the subset rejected for invalid arguments or insufficient output space. |
+| `ypc_bad_cmd` | Exchanges answered with the unsupported-command result `0x82`. |
+| `ypc_index_ok`, `ypc_end` | Successful key-at-index replies and past-end replies through the user client. |
+| `direct_index_ok`, `direct_end` | The same results through the direct `smcGetKeyFromIndex` method. |
+
+If CPU time keeps rising, check whether the binding is published and whether
+the exchange counts move. A rising `ypc_end` proves the driver returned
+`0xb8`. Repeated scans by a client can still consume CPU. Attribution to
+`PerfPowerServices` requires a process sample. Older builds can lack this
+sysctl. `kern.tb_thermal` becomes available after the first poll.
+
+The table starts with `#KEY`, the board revision marker and `FNum=0`. Valid
+TSENS readings add up to three temperatures. A successful gauge read adds
+four battery keys. A confirmed PM8150B input path adds `BATP` and `AC-W`.
+`gauge_valid` and `charger_known` in `kern.tb_thermal` distinguish unavailable
+readings from measured values. A failed gauge poll withdraws the prior sample
+on the next SMC refresh. The available charge status cannot establish charge
+inhibition, so querying `CH0I` returns `0x84` (unknown key).
+
+Host tests cover both 80-byte and 168-byte exchanges, including complete
+walks of the initial and 12-key tables, short reads, and sensor loss and
+recovery. The measured CPU effect on the tablet is pending.
+
+```sh
+python3 tests/test_route_a_tb371fc_smc.py -v
+python3 tests/test_route_a_battery_telemetry.py -v
+```
 
 ## What to do differently
 
