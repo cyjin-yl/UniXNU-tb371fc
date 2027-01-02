@@ -377,13 +377,35 @@ With the native display enabled at the panel size, `tb371fc-display-hz=144` opts
 
 The work loop begins at 60 Hz. Two consecutive frame-counter windows of 0.5 to 2 seconds must agree on 90, 120 or 144 Hz within the selected cap. A missing counter, a stale sample or an unrecognized rate returns the timer to 60 Hz. The other accepted caps are 90 and 120. Use the 120 Hz panel mode for pen tests where the controller needs it. A timer cap alone cannot change the panel mode.
 
+With measurement enabled and the display powered, the same timer samples the counter
+every 500 ms when there are no vsync clients and the queue is empty or waiting on a fence.
+The idle callback leaves the queue and frame deadlines alone. A swap or fence notification
+replaces that timeout with the next frame deadline. The `tick` field gives the selected
+frame rate even during idle sampling. Each `TB FB: work-loop` transition logs the sample
+duration and frame delta. A valid sample over two seconds indicates a gap in counter
+sampling. Power loss discards the estimate and the partial statistics window.
+
+In a Crater host replay with a synthetic 120 Hz counter, both an empty queue and a
+blocked head for 3.1 seconds caused `52ef778` to select 60 Hz on the next frame.
+Six idle reads kept the selection at 120 Hz in both cases. The callback regression in
+`tests/test_route_a_display_timing.py` also delays timer delivery past the stale limit
+and checks recovery after two samples. Real work-loop latency and panel timing require
+a device trace.
+
 The nominal 144 Hz mode scans at about 144.151 Hz. The dual-link DSC timing
 in `tb371fc-mainline` panel patch 0001 gives `375888000 / (2 × 636 × 2050)`
 scans per second. Depending on the boundary, a ten-second interval can
 contain 1441 or 1442 scans. The timing tool uses this physical limit with
 one count of boundary uncertainty when checking for counter discontinuities.
 
-During a continuous animation, compare consecutive `TB FB: window` lines. Divide the unsigned 32-bit counter difference by the elapsed seconds to check the interface rate. The swap count includes unchanged frames and late copies. The over-budget count compares time inside `present()` to the active timer interval (6.94 ms at 144 Hz). These counters cannot prove distinct displayed frames, compositor render time or tear-free output. Use actual presentation timestamps and an external scanout trace to verify the end-to-end result. The work loop still uses a timer, and a client that paces itself independently may continue to render at 60 Hz.
+During a continuous animation, compare consecutive `TB FB: window` lines. The monotonic
+`end` time is in microseconds from `mach_absolute_time()`. Check that the current
+`end_us - window_us` equals the previous `end_us` before dividing the unsigned 32-bit
+counter difference by elapsed seconds. A dropped line, a duplicate or a power gap yields
+`contiguous: false` and `dpu_counter_hz: null`. The next intact pair can supply a rate.
+Older logs lack timestamps and require a continuous capture (`contiguous: null`).
+
+The swap count includes unchanged frames and late copies. The over-budget count compares time inside `present()` to the active timer interval (6.94 ms at 144 Hz). These counters cannot prove distinct displayed frames, compositor render time or tear-free output. Use actual presentation timestamps and an external scanout trace to verify the end-to-end result. The work loop still uses a timer, and a client that paces itself independently may continue to render at 60 Hz.
 
 Run `python3 scripts/route_a_display_timing.py serial.log` on a continuous capture from one boot.
 Keep the raw log private. The JSON includes the final timer setting, observed DPU rate and time

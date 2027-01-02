@@ -1,18 +1,186 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+DISPLAY = ROOT / "package/Tb371fcDisplay"
+sys.path.insert(0, str(ROOT / "scripts"))
 from route_a_display_timing import scanout, windows
 
 
-def window(count, valid=1):
-    return (f"[kernel] TB FB: window 10000000 us, tick 144 Hz, counter {count} valid {valid}, "
+def timer_program():
+    """Drive the gated callbacks with one replaceable timeout and a synthetic 120 Hz counter."""
+    source = (DISPLAY / "MobileFramebuffer.cpp").read_text()
+
+    def extract(begin, end):
+        start = source.index(begin)
+        return source[start:source.index(end, start)]
+
+    return r"""
+#include "MobileFramebufferDpuFlip.h"
+#include <cassert>
+#include <cstdio>
+
+namespace host {
+using uint64_t = unsigned long long; // Darwin IOLog argument
+using OSObject = void;
+struct IOSurface;
+constexpr int kIOReturnSuccess = 0;
+constexpr uint64_t second = 1000000000;
+uint64_t now = second;
+uint64_t mach_absolute_time() {return now;}
+uint64_t mach_continuous_time() {return now;}
+void absolutetime_to_nanoseconds(uint64_t t, uint64_t *ns) {*ns = t;}
+void clock_interval_to_absolutetime_interval(unsigned ns, unsigned scale, uint64_t *t) {*t = ns * scale;}
+void tb371fc_backlight_display(bool) {}
+int32_t tb371fc_cursor_trace[128][4];
+uint32_t tb371fc_cursor_traced;
+#define IOLog printf
+struct IOTimerEventSource {
+    uint64_t deadline;
+    int wakeAtTime(uint64_t t) {deadline = t; return kIOReturnSuccess;}
+    int setTimeoutMS(unsigned ms) {return wakeAtTime(now + ms * 1000000ull);}
+};
+""" + extract("enum Field :", "// Fields of the swap") + extract("enum RequestField :", "class LateMetaClass") + r"""
+struct Tb371fcMobileFramebuffer {
+    void *family[0x2300 / sizeof(void *)];
+    IOTimerEventSource *blank;
+    uint32_t pointerSwap, overtaken;
+    Tb371fcRect pointerAt;
+    unsigned checks, completions, draws, syncs, reads;
+    bool unblocked, rearmOnComplete;
+    bool dpuRead32(void *, uint32_t, uint32_t *frames) {
+        assert(load<uint32_t>(this, kPowerState));
+        ++reads;
+        *frames = uint32_t(now * 120 / second);
+        return true;
+    }
+    void retirePreviousDpuSurface() {}
+    bool check_swap_unblocked_gated(void *) {++checks; return unblocked;}
+    void legacy_swap_complete(void *, bool) {
+        assert(unblocked && load<void *>(this, kCurrentSwap));
+        ++completions;
+        store(this, kCurrentSwap, static_cast<void *>(nullptr));
+        if (rearmOnComplete) swap_begin_gated();
+    }
+    unsigned present(unsigned layers) {++draws; return layers;}
+    void legacy_vsync(void *, uint64_t, uint64_t, uint64_t period) {
+        assert(period == interval);
+        ++syncs;
+    }
+""" + extract("    uint64_t interval, next;", "    // What a copied frame") + extract(
+        "    void arm()", "    // Layer 0 by the GPU") + extract(
+        "    void swap_begin_gated()", "    bool timing_enabled()").replace(" override", "") + r"""
+    void power(unsigned target) {
+        store(this, kPowerTarget, target);
+        do_power_state_change_gated();
+    }
+    void fire(uint64_t delay = 0) {
+        assert(blank->deadline > now);
+        now = blank->deadline + delay;
+        blank->deadline = 0;
+        blankFired(this, blank);
+    }
+};
+
+void run() {
+    IOTimerEventSource timer{};
+    Tb371fcMobileFramebuffer fb{};
+    fb.blank = &timer;
+    fb.interval = second / 60;
+    fb.power(1);
+    fb.fire();
+    assert(!timer.deadline && !fb.reads); // Default 60 Hz, no idle measurement.
+
+    fb.rateLimit = 144;
+    fb.power(1);
+    fb.fire();
+    const auto phase = fb.next;
+    for (unsigned i = 0; i < 40; ++i) {
+        assert(timer.deadline == now + second / 2);
+        fb.fire(i % 20 == 19 ? 500 : 0); // Carry fractional microseconds between windows.
+        assert(fb.cadence.hz == (i ? 120u : 60u));
+    }
+    assert(fb.next == phase && !fb.draws && !fb.syncs && !fb.checks);
+
+    void *request[0x1000 / sizeof(void *)]{};
+    auto **head = &fb.family[kSwapQueue / sizeof(void *)];
+    *head = request;
+    store(request, kPrevious, head);
+    store(request, kEnabledLayers, 1u);
+    fb.swap_begin_gated();
+    assert(timer.deadline == now + second / 120);
+    fb.fire();
+    const unsigned checks = fb.checks;
+    assert(checks && *head == request);
+    for (unsigned i = 0; i < 6; ++i) {
+        assert(timer.deadline == now + second / 2);
+        fb.fire();
+        assert(fb.cadence.hz == 120);
+    }
+    assert(fb.checks == checks && !fb.completions && !fb.draws && !fb.syncs);
+    fb.unblocked = fb.rearmOnComplete = true;
+    fb.swap_begin_gated();
+    assert(timer.deadline == now + second / 120);
+    fb.fire();
+    assert(!*head && fb.completions == 1 && fb.draws == 1);
+    assert(timer.deadline == now + second / 120); // Reentrant family request wins.
+    fb.fire();
+    assert(timer.deadline == now + second / 2);
+
+    store(&fb, kVsyncClients, static_cast<void *>(&fb));
+    fb.fire();
+    assert(!fb.syncs && timer.deadline == now + second / 120);
+    fb.fire();
+    assert(fb.syncs == 1 && timer.deadline == now + second / 120);
+    store(&fb, kVsyncClients, static_cast<void *>(nullptr));
+    fb.fire();
+    fb.fire(2 * second); // A real work-loop stall still invalidates the estimate.
+    assert(fb.cadence.hz == 60);
+    fb.fire();
+    assert(fb.cadence.hz == 60);
+    fb.fire();
+    assert(fb.cadence.hz == 120);
+    fb.power(0);
+    fb.power(1);
+    fb.fire();
+    assert(fb.cadence.hz == 60 && fb.windowStart == now && !fb.windowSwaps);
+    fb.power(0);
+    fb.fire();
+    assert(!timer.deadline && !fb.cadence.seeded);
+}
+}
+int main() {host::run();}
+"""
+
+
+def window(count, valid=1, end=None):
+    stamp = f"end {end} us, " if end is not None else ""
+    return (f"[kernel] TB FB: window 10000000 us, {stamp}tick 144 Hz, counter {count} valid {valid}, "
             "720 swaps, 10 unchanged, 3 late, 4 over budget, present total 72000 us max 7012 us")
 
 
 class DisplayTiming(unittest.TestCase):
+    def test_frame_timer_and_idle_sampling(self):
+        compiler = shutil.which("c++")
+        if not compiler:
+            self.skipTest("no C++ compiler")
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory, "timer")
+            subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(DISPLAY),
+                            "-x", "c++", "-", "-o", str(program)], input=timer_program(), text=True, check=True)
+            log = subprocess.check_output([program], text=True)
+        rows = windows(log.splitlines())
+        self.assertEqual([row["swaps"] for row in rows], [0, 0])
+        self.assertEqual(rows[1]["window_us"], 10_000_001)
+        self.assertEqual(rows[1]["end_tick_hz"], 120)
+        self.assertTrue(rows[1]["contiguous"])
+        self.assertAlmostEqual(rows[1]["dpu_counter_hz"], 120, places=4)
+
     def test_wrap_reset_and_missing_sample(self):
         rows = windows([window(2**32 - 440), window(1000), window(1), window(2, 0), window(3), window(1203)])
         self.assertEqual([row["dpu_counter_hz"] for row in rows], [None, 144, None, None, None, 120])
@@ -21,9 +189,24 @@ class DisplayTiming(unittest.TestCase):
         self.assertNotIn("changes_per_second", rows[1])
 
     def test_bad_log(self):
-        for bad in ["noise", window(0)[:-5], window(0).replace("720 swaps", "2 swaps")]:
+        for bad in ["noise", window(0)[:-5], window(0).replace("720 swaps", "2 swaps"),
+                    window(0, end=""), window(0, end=9_999_999), window(0, end=2**64)]:
             with self.assertRaises(ValueError):
                 windows([bad])
+
+    def test_serial_gap_at_60_hz_cannot_look_like_120(self):
+        rows = windows([window(600, end=10_000_000), window(1800, end=30_000_000),
+                        window(2400, end=40_000_000), window(2400, end=40_000_000),
+                        window(3000, end=10_000_000), window(3600, end=20_000_000)])
+        self.assertEqual([r["contiguous"] for r in rows], [None, False, True, False, False, True])
+        self.assertEqual([r["dpu_counter_hz"] for r in rows], [None, None, 60, None, None, 60])
+
+    def test_timed_windows_wrap_invalid_and_legacy_boundaries(self):
+        rows = windows([window(1), window(2**32 - 200, end=10_000_001), window(1000, end=20_000_001),
+                        window(2200, 0, end=30_000_001), window(3400, end=40_000_001),
+                        window(4600), window(5800)])
+        self.assertEqual([r["contiguous"] for r in rows], [None, False, True, True, True, False, None])
+        self.assertEqual([r["dpu_counter_hz"] for r in rows], [None, None, 120, None, None, None, 120])
 
     def test_fractional_panel_clock_and_counter_jump(self):
         rows = windows([window(0), window(1442), window(2885),
