@@ -133,13 +133,15 @@ struct Gauge {
     ChargerPort charger;
 };
 
-// Not tb371fc_mm8013_read_snapshot(): it drops everything if register 0x3c, whose meaning on this gauge is not confirmed, is above 100.
+// Not tb371fc_mm8013_read_snapshot(): it drops everything if register 0x3c, whose meaning on this gauge is not confirmed, is above 100;
+// and it has 0x0c and 0x0e the wrong way round. In Linux (mm8013.c) the first is the charge now, the second the charge when full. macOS
+// divides one by the other, and showed 1 % for 19 %.
 int snapshot(tb371fc_geni_i2c_t &bus, tb371fc_mm8013_snapshot_t &now) {
     uint16_t current = 0;
     now = {};
     now.design_capacity_mah = TB371FC_BATTERY_DESIGN_MAH;
     const struct {uint8_t at; uint16_t *to;} words[] = {{0x06, &now.raw_temp_dk}, {0x08, &now.voltage_mv}, {0x0a, &now.flags},
-        {0x0c, &now.full_charge_mah}, {0x0e, &now.remaining_mah}, {0x14, &current}, {0x2a, &now.cycle_count}, {0x2c, &now.soc_percent}};
+        {0x0c, &now.remaining_mah}, {0x0e, &now.full_charge_mah}, {0x14, &current}, {0x2a, &now.cycle_count}, {0x2c, &now.soc_percent}};
     for (const auto &word : words) if (const int status = tb371fc_mm8013_read_word(&bus, word.at, word.to)) return status;
     now.temp_milli_c = int32_t(now.raw_temp_dk) * 100 - 273150;
     now.avg_current_ma = int16_t(current);
