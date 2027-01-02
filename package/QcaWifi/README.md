@@ -97,6 +97,9 @@ and never asks one; `networksetup` lists an "Ethernet Adapter".
 Only root may ask: `airportd` is root, and it decides which program may know the names of networks. WEP, WPA3 and 802.1X are refused.
 
 `sysctl debug.tb371fc_wifi_requests` lists each request that came, its length, the answer and how often, and no contents. So it shows what to do next.
-With `usb-ethernet-as-wifi=1` the card of the USB cable takes the part of a Wi-Fi card that is switched off: for QEMU, which has no radio.
+For QEMU, which has no radio, the card of the USB cable can take its part: with `usb-ethernet-as-wifi=1` as a Wi-Fi card without a radio, with
+`=2` with the three invented networks of `AirportTest.c`.
 
-**State: written from what the library expects, not run yet.** Whether all of `airportd` is content without the user client is not known.
+**State, 2027-01-02, QEMU, `=1`:** `networksetup` lists "Wi-Fi", `airportd` opens the card through the two ioctls and asks it, and
+`networksetup -getairportpower en0` says "Off", which is right there. Seen in the list of requests and not answered yet: get 5f to 61 (virtual
+interfaces), 73 (2,600 bytes), set 5, 200, 23f, 1d5; `airportd` goes on without them. **Scanning and joining have not been tried, nor has the tablet.**

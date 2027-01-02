@@ -7437,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "f8b018707ed2866a0a9aaa32325321db3a8f0922670f0a827fc2594fb04cfb6e",
-      "bytes": 20664,
+      "sha256": "1594e795bc180c8867d10968a28959eedaca8e7cce734a2c954929adbfdd2422",
+      "bytes": 20705,
       "component": "route-a-macos"
     },
     {
@@ -7497,8 +7497,8 @@
     },
     {
       "path": "package/Tb371fcInput/UsbNetwork.c",
-      "sha256": "fb73996b230242986431267b1d47f1868501f49a0fd7d0f0d7d18916c447fde7",
-      "bytes": 3923,
+      "sha256": "b80b19dbe47dcab4925643c07d30c89e8ec3abe2957ce58ebc6965d6df62f2e6",
+      "bytes": 3976,
       "component": "route-a-macos"
     },
     {
@@ -7868,9 +7868,15 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/QcaWifi/AirportTest.c",
+      "sha256": "6205cc78194fc3efb1d32e5b2292c28822baa8cc6ae77a119791782ec1959484",
+      "bytes": 3857,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/QcaWifi/Airport.h",
-      "sha256": "9533accc5943d28a769a8aa2b69d52cdb4f7651e366d4d4be3aef5c7d6a6a4cb",
-      "bytes": 977,
+      "sha256": "91c4eff7e6d875b6001c86b662ad98b8e87b207a8d4d824392eda664717a9792",
+      "bytes": 1050,
       "component": "route-a-macos"
     },
     {
@@ -7887,8 +7893,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "09a8a394a3ff9730f7acc803c4fda3b96da5581555f0519b904ec656ebc210d5",
-      "bytes": 7224,
+      "sha256": "868d27a0095a23fffb2c193317cf0ba6341e0dce35f4ab3d8f82289c5fa6e43f",
+      "bytes": 7574,
       "component": "route-a-macos"
     },
     {
@@ -7910,5 +7916,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 973
+  "file_count": 974
 }

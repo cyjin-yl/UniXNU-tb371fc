@@ -49,9 +49,9 @@ static struct tb371fc_ethernet card = {
     .model = "USB cable", .medium = IFM_ETHER | IFM_AUTO, .speed = 480000000, .send = output,
     .address = {0x02, 0x54, 0x42, 0x37, 0x31, 0x02}};    /* made up, locally administered */
 
-static void announce(__unused void *unused, __unused wait_result_t result)
+static void announce(void *radio, __unused wait_result_t result)
 {
-    tbw_airport(&card, NULL);
+    tbw_airport(&card, radio);
 }
 
 static void run(__unused void *unused, __unused wait_result_t result)
@@ -66,16 +66,16 @@ static void run(__unused void *unused, __unused wait_result_t result)
     }
     PE_parse_boot_argn("tb371fc-wifi", &wifi, sizeof(wifi));
     card.builtin = !wifi;               /* the tablet's own card is en0, and this one next to it en1 */
-    uint32_t as_wifi = 0;               /* to see in QEMU, which has no radio, what macOS asks a Wi-Fi card */
+    uint32_t as_wifi = 0;               /* for QEMU, which has no radio. 1: a Wi-Fi card that is off; 2: with invented networks */
     PE_parse_boot_argn("usb-ethernet-as-wifi", &as_wifi, sizeof(as_wifi));
-    if (as_wifi == 1) {
+    if (as_wifi) {
         card.medium = IFM_IEEE80211 | IFM_AUTO;
     }
     if (!tb371fc_ethernet_attach(&card)) {
         return;
     }
     thread_t thread;
-    if (as_wifi == 1 && kernel_thread_start(announce, NULL, &thread) == KERN_SUCCESS) {
+    if (as_wifi && kernel_thread_start(announce, as_wifi == 2 ? (void *)(uintptr_t)&tbw_test_radio : NULL, &thread) == KERN_SUCCESS) {
         thread_deallocate(thread);
     }
     for (;;) {

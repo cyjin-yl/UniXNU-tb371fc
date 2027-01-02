@@ -35,6 +35,7 @@ UNITS = {
     "package/Tb371fcInput/Clock.cpp": (),
     "package/Tb371fcInput/UsbNetwork.c": (),
     "package/QcaWifi/Airport.c": (),
+    "package/QcaWifi/AirportTest.c": (),
     "package/Tb371fcInput/Backlight.cpp": (),
     "package/Tb371fcKeyStore/NoKeyStore.cpp": (),
     "package/Tb371fcButtons/Tb371fcButtonsRuntime.cpp": (),
