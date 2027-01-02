@@ -20,6 +20,8 @@ extern uint64_t cpu_ttep;   // pmap_paddr_t; the kernel's translation table
 extern vm_offset_t ml_static_vtop(vm_offset_t);
 extern bool gic_v3_nonsecure;
 extern unsigned int kernel_debugger_entry_count;
+// First-light kernels without the SD root transport have no card to release.
+__attribute__((weak)) int RouteASdcc2Shutdown(void) {return 0;}
 uint64_t ml_prefer_cpus(uint64_t preferred);   // patches/route-a-first-light-evidence-12377.patch
 void tb371fc_start_secondary_cpus(void);
 // How far each processor came: 1 in reset_vector (caches off), 2 with its MMU on (both in start.s), 3 in its own initCPU().
@@ -138,6 +140,10 @@ halt_restart(unsigned int type) {
     if (kernel_debugger_entry_count) {
         const uint64_t end = __builtin_arm_rsr64("CNTVCT_EL0") + 5 * __builtin_arm_rsr64("CNTFRQ_EL0");
         while (__builtin_arm_rsr64("CNTVCT_EL0") < end) {}
+    } else {
+        // Filesystem shutdown is complete. The transport uses bounded polling
+        // and leaves a busy bus powered. PSCI must still run on failure.
+        (void)RouteASdcc2Shutdown();
     }
     register uint64_t x0 __asm__("x0") = type == kPERestartCPU ? 0x84000009u : 0x84000008u;   // SYSTEM_RESET, SYSTEM_OFF
     __asm__ volatile("dsb sy\n\tsmc #0" : "+r"(x0) :: "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13",

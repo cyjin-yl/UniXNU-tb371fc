@@ -2405,8 +2405,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Eight processors run launchd and its services in QEMU. Not run on the physical tablet.",
-      "bytes": 8331,
-      "sha256": "36941e10c9fb7a0f4c7b2f0cedf7d9eb83f49782f300c2bd0538f9c1a12d1c11"
+      "bytes": 8676,
+      "sha256": "2a6dc70eb3c20a275567ad5c4cd4aa1a346c4ea28a75b5fc82b17b42cc6e62ee",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 8331,
+        "previous_sha256": "36941e10c9fb7a0f4c7b2f0cedf7d9eb83f49782f300c2bd0538f9c1a12d1c11",
+        "reason": "Release an idle SD bus before orderly PSCI reset and power-off, skipping the panic path.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "package/Tb371fcCpu/SharedInterrupts.cpp",
@@ -4689,9 +4696,16 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/data_disk.cpp",
-      "sha256": "85207ac8c9d46c8120471e66ce761851e59a478726c7c8f8f061902eebc65d46",
-      "bytes": 12046,
-      "component": "route-a-macos"
+      "sha256": "ea20539b55c7fb5bba6cbbe6aa2fa2226d870f5dabd3027d0e2cdb947d4e8aee",
+      "bytes": 12272,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 12046,
+        "previous_sha256": "85207ac8c9d46c8120471e66ce761851e59a478726c7c8f8f061902eebc65d46",
+        "reason": "Serialize cache synchronization with the complete disk request.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "scripts/route_a_owner_ufs_root/hash_table.h",
@@ -4731,19 +4745,33 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.c",
-      "bytes": 22611,
-      "sha256": "a9528e0d57f7fd93834aac08cd717d4ea52a092a9889819f8bc5fac26c68fd9d",
+      "bytes": 24507,
+      "sha256": "e950fe824b375dcd493e88345f74a52cc86027f30dcae8e0ad679225f65001dc",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 22611,
+        "previous_sha256": "a9528e0d57f7fd93834aac08cd717d4ea52a092a9889819f8bc5fac26c68fd9d",
+        "reason": "Bound SDCC2 quiescence, stop the clock, isolate the redriver and acknowledge rail results.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2.h",
-      "bytes": 4330,
-      "sha256": "3fc734c25425f7e1b0908248052bad4e47e1858c20d661f1ae84817d01d8642c",
+      "bytes": 4735,
+      "sha256": "3f110f55a0ffe00e225a5607cfd6a9e72a8ab133dba99bddc3fb15ad8fb74114",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 4330,
+        "previous_sha256": "3fc734c25425f7e1b0908248052bad4e47e1858c20d661f1ae84817d01d8642c",
+        "reason": "Expose the power-down and isolation operations and track access to the clocked host.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_gpt.c",
@@ -4755,11 +4783,18 @@
     },
     {
       "path": "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp",
-      "bytes": 17036,
-      "sha256": "51e928bbe1b2cf121dafc658bb79f610bfdee1d088006d2eac887a06af48a05a",
+      "bytes": 19844,
+      "sha256": "267a7192d04c42fa1d889f0ec31f3d9ffb31a9103a46f4689f140760b8054e01",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 17036,
+        "previous_sha256": "51e928bbe1b2cf121dafc658bb79f610bfdee1d088006d2eac887a06af48a05a",
+        "reason": "Close admission before halt, drain active I/O and use pre-mapped RPMh votes across power cycles.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "scripts/route_a_owner_ufs_root/ufs_normal_root.cpp",
@@ -6590,11 +6625,18 @@
     },
     {
       "path": "tests/tb371fc_sdcc2_test.c",
-      "bytes": 23555,
-      "sha256": "eef058987e9f61c34c662b232d46a911a8e8946bcdd4d787788361b0058f0fc4",
+      "bytes": 26630,
+      "sha256": "c893de2ad1254e99674d9787d52fa1b18b7b0d06e1e74829de028cc1b9c8f53d",
       "component": "route-a-macos",
       "source": "Project-owned read-only TB371FC SDCC2 root support and host verification.",
-      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim."
+      "validation": "tests/test_route_a_microsd.py with synthetic card media. No physical boot claim.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 23555,
+        "previous_sha256": "eef058987e9f61c34c662b232d46a911a8e8946bcdd4d787788361b0058f0fc4",
+        "reason": "Exercise ordered shutdown, busy and absent cards, clock timeout and failed rail release.",
+        "validation": "Synthetic C controller and extracted C++ transport in tests/test_route_a_microsd.py, plus the SDCC2 regression in tests/test_route_a_first_light.py. Physical shutdown with this revision remains to be tested."
+      }
     },
     {
       "path": "tests/tb371fc_touch_report_test.c",

@@ -17,6 +17,8 @@ extern "C" {
 #define SDCC2_HOST_DEFAULT_SPEED 8U
 /* Set by sdcc2_init() when card and host signal with 1.8 V; the high speed is SDR50 at 100 MHz then. */
 #define SDCC2_HOST_1V8 32U
+/* The GCC clocks and SDHCI reset completed in this attempt. */
+#define SDCC2_HOST_ACCESSIBLE 64U
 /* 64 KiB per CMD18 transfer (matches ufs_normal_root kReadChunk, well under 16-bit BLKCNT). */
 #define SDCC2_MAX_MULTI_BLOCKS 128U
 /* The optional DMA area: 64 KiB of data, then one ADMA2 descriptor. */
@@ -50,6 +52,10 @@ struct sdcc2_host {
 };
 
 int sdcc2_init(struct sdcc2_host *host);
+/* After the final I/O. The callback releases the two pre-mapped rail votes.
+ * Neither path may sleep or allocate. A busy card keeps its clock and rails. */
+int sdcc2_shutdown(struct sdcc2_host *host, int (*release_rails)(void));
+void sdcc2_isolate(struct sdcc2_host *host);
 int sdcc2_read(struct sdcc2_host *host, uint64_t offset, void *dst, size_t bytes);
 /* Returns only after the card has stored the data and said so. EPERM outside the window. Needs the DMA area. */
 int sdcc2_write(struct sdcc2_host *host, uint64_t offset, const void *src, size_t bytes);
@@ -68,6 +74,7 @@ int RouteASdcc2Read(void *ctx, uint64_t offset, void *dst, size_t bytes);
 /* Opens that partition for writing: 0 and its place, or an error and the card stays read-only. */
 int RouteASdcc2OpenData(const struct route_a_ufs_slice *root, uint64_t *first, uint64_t *count);
 int RouteASdcc2Write(uint64_t offset, const void *src, size_t bytes);
+int RouteASdcc2Shutdown(void);
 
 #ifdef __cplusplus
 }
