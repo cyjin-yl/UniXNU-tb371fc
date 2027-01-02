@@ -8,12 +8,13 @@
 #include <sys/systm.h>
 
 #include "Airport.h"
+#include "TestScanFixture.h"
 
 static LCK_GRP_DECLARE(group, "tb371fc_test_radio");
 static LCK_MTX_DECLARE(mutex, &group);
-static bool powered = true, scanned;
+static bool powered = true;
+static struct tbw_test_scan scan_fixture;
 static int joined_network = -1;
-static uint64_t scan_end;
 
 #define NETWORK(last, text, number, five, dbm, privacy, ...) {.address = {2, 0, 0, 0, 0, last}, .name_length = sizeof(text) - 1, .name = text, \
     .channel = number, .five_ghz = five, .high_throughput = 1, .signal = dbm, .beacon_interval = 100, .capabilities = 1 | (privacy << 4), \
@@ -30,7 +31,7 @@ static void lock(void) {lck_mtx_lock(&mutex);}
 static void unlock(void) {lck_mtx_unlock(&mutex);}
 static int network(uint32_t index, struct tbw_network *found)
 {
-    if (!powered || !scanned || index >= sizeof(networks) / sizeof(networks[0])) {
+    if (!powered || !tbw_test_scan_ready(&scan_fixture) || index >= sizeof(networks) / sizeof(networks[0])) {
         return ENOENT;
     }
     *found = networks[index];
@@ -49,6 +50,9 @@ static int is_powered(void) {return powered;}
 static int up(int on)
 {
     powered = on != 0;
+    if (!powered) {
+        tbw_test_scan_reset(&scan_fixture);
+    }
     joined_network = powered ? joined_network : -1;
     return 0;
 }
@@ -57,14 +61,14 @@ static int scan(void)
     if (!powered) {
         return ENXIO;
     }
-    clock_interval_to_deadline(1500, NSEC_PER_MSEC, &scan_end);
+    uint64_t deadline;
+    clock_interval_to_deadline(1500, NSEC_PER_MSEC, &deadline);
+    tbw_test_scan_start(&scan_fixture, deadline);
     return 0;
 }
 static int scanning(void)
 {
-    const bool more = mach_absolute_time() < scan_end;
-    scanned |= !more;
-    return more;
+    return tbw_test_scan_pending(&scan_fixture, mach_absolute_time());
 }
 static int leave(void)
 {
