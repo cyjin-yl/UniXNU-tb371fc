@@ -216,6 +216,9 @@ void battery(void *, wait_result_t) {
         absolutetime_to_nanoseconds(mach_absolute_time(), &nanoseconds);
         g.charger.control(status ? nullptr : &now, nanoseconds / NSEC_PER_SEC);
         if (status) {
+            // Withdraw the last gauge sample from the next SMC poll, including on retries.
+            const tb371fc_battery_telemetry_t unavailable = {};
+            tb371fc_battery_telemetry_publish(&unavailable);
             if (++failed <= 3) IOLog("TB BATTERY: gauge read %d\n", status);
             if (!source && failed == 10 && !supervise) return;
             status = 0;

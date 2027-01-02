@@ -207,15 +207,18 @@ static inline void tb371fc_smc_build_table(
 
     if (battery && battery->valid) {
         const uint8_t bnum = 1u;
-        const uint8_t on_battery = battery->external_online ? 0u : 1u;
-        const uint8_t ac_present = battery->external_online ? 1u : 0u;
-        const uint8_t charge_inhibit = battery->charging ? 0u : 1u;
         uint8_t be2[2];
 
         (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_BNUM, TB371FC_SMC_TYPE_UI8, 1u, &bnum);
-        (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_BATP, TB371FC_SMC_TYPE_FLAG, 1u, &on_battery);
-        (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_AC_W, TB371FC_SMC_TYPE_UI8, 1u, &ac_present);
-        (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_CH0I, TB371FC_SMC_TYPE_FLAG, 1u, &charge_inhibit);
+        /* Battery.cpp can estimate power source from current for the menu bar.
+         * Only the PM8150B path reading supplies these SMC flags. An idle or
+         * full battery gives no measurement of charge inhibition (CH0I). */
+        if (battery->charger_known) {
+            const uint8_t on_battery = battery->external_online ? 0u : 1u;
+            const uint8_t ac_present = battery->external_online ? 1u : 0u;
+            (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_BATP, TB371FC_SMC_TYPE_FLAG, 1u, &on_battery);
+            (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_AC_W, TB371FC_SMC_TYPE_UI8, 1u, &ac_present);
+        }
 
         tb371fc_smc_encode_sp78(battery->temp_milli_c, be2);
         (void)tb371fc_smc_table_add(table, TB371FC_SMC_KEY_TB0T, TB371FC_SMC_TYPE_SP78, 2u, be2);

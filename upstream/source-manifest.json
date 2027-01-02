@@ -7519,9 +7519,16 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "4e65c6202e1a34f321674863ccdc1c6fcd11b23652ccb9750f75f7b433e9f98a",
-      "bytes": 12915,
-      "component": "route-a-macos"
+      "sha256": "e37a2839f7498e3d88b7faedbf67d9ac993e6816138e449e1f9c6fdfef392df1",
+      "bytes": 13132,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+        "previous_bytes": 12915,
+        "previous_sha256": "4e65c6202e1a34f321674863ccdc1c6fcd11b23652ccb9750f75f7b433e9f98a",
+        "reason": "Withdraw the SMC telemetry snapshot on a failed MM8013 poll.",
+        "validation": "Exercise gauge loss, charger loss and recovery in test_route_a_battery_telemetry.py and run test_tb371fc_charging.py."
+      }
     },
     {
       "path": "tests/tb371fc_charging_test.c",
@@ -8085,21 +8092,42 @@
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcSmcCore.h",
-      "sha256": "81a7fd423bccc1a48093511af4f0aff12f3209791ac16a4187a2b7b4a68c5708",
-      "bytes": 11867,
-      "component": "route-a-macos"
+      "sha256": "4ade9a567b656a86235730e696225b96a0e7891d086fc1cca78042fd5788439c",
+      "bytes": 11988,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+        "previous_bytes": 11867,
+        "previous_sha256": "81a7fd423bccc1a48093511af4f0aff12f3209791ac16a4187a2b7b4a68c5708",
+        "reason": "Expose power source keys only with measured PM8150B status and omit unmeasured charge inhibition.",
+        "validation": "Run the sanitized C key-table tests and the battery poll harness with measured and unknown power sources."
+      }
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcSmc.cpp",
-      "sha256": "9eec899a6466afae2885434c86c386a6ce339231040fb97d0f623fe260f476ba",
-      "bytes": 10300,
-      "component": "route-a-macos"
+      "sha256": "54b7c5bb8231f7ec9afae9b92d958eb669bec09d484f6ed1c8c18b705b1f60c3",
+      "bytes": 10793,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+        "previous_bytes": 10300,
+        "previous_sha256": "9eec899a6466afae2885434c86c386a6ce339231040fb97d0f623fe260f476ba",
+        "reason": "Select the numeric FanCount overload, publish the first sample safely and withdraw stale sensor properties.",
+        "validation": "Compile against both IOKit overloads and exercise first-poll and sensor-loss behavior in test_route_a_tb371fc_smc.py."
+      }
     },
     {
       "path": "tests/tb371fc_smc_test.c",
-      "sha256": "65951f41b23415a43341d7beeae1109864fa01a009be2ca2903e0077c2eb3c5d",
-      "bytes": 14181,
-      "component": "route-a-macos"
+      "sha256": "cec2f3e839b99a18e178719a535a04a3fa3d4486f5d583d52e87938fd8d4d74b",
+      "bytes": 15361,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+        "previous_bytes": 14181,
+        "previous_sha256": "65951f41b23415a43341d7beeae1109864fa01a009be2ca2903e0077c2eb3c5d",
+        "reason": "Cover key counts, power path availability and end-of-enumeration replies across sensor loss.",
+        "validation": "Run the C11 harness with ASan and UBSan in test_route_a_tb371fc_smc.py."
+      }
     },
     {
       "path": "scripts/route_a_page_patch/test_cache_hit.c",
@@ -8159,9 +8187,16 @@
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcAppleSmc.cpp",
-      "sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
-      "bytes": 12930,
-      "component": "route-a-macos"
+      "sha256": "56e5df06eb2898748edf1ed0b7a3f95bc97e90deae298ee7041f7d5674d82d8d",
+      "bytes": 15370,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+        "previous_bytes": 12930,
+        "previous_sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
+        "reason": "Reject incomplete reads, pair detach with a successful attach and expose read-only binding state and enumeration counts.",
+        "validation": "Run the sanitized AppleSMC binding harness and verify the arm64 object against the v83 kernelcache declaration and vtable."
+      }
     },
     {
       "path": "scripts/route_a_native_smc.py",

@@ -192,7 +192,7 @@ static void test_sp78_and_smc_table(void) {
     tb371fc_smc_dispatch(&table, &in, &out);
     assert(out.result == TB371FC_SMC_RES_NO_SUCH_KEY);
 
-    /* 2. Both TSENS and battery valid -> 13 hardware-backed keys. */
+    /* 2. Both TSENS and gauge valid, with a measured charger power path. */
     tb371fc_thermal_snapshot_t thermal = {0};
     thermal.has_cpu_max = true;
     thermal.cpu_max_milli_c = 61500;
@@ -212,7 +212,7 @@ static void test_sp78_and_smc_table(void) {
     battery.soc_percent = 72;
 
     tb371fc_smc_build_table(&table, &thermal, &battery);
-    assert(table.count == 13u);
+    assert(table.count == 12u);
 
     /* Enumerate every key via kKeyAtIndex and verify exact kPastTheEnd (0xb8) termination. */
     for (uint32_t idx = 0; idx < table.count; ++idx) {
@@ -277,7 +277,32 @@ static void test_sp78_and_smc_table(void) {
 
     in.key = TB371FC_SMC_KEY_CH0I;
     tb371fc_smc_dispatch(&table, &in, &out);
-    assert(out.result == TB371FC_SMC_RES_OK && out.value[0] == 0u);
+    assert(out.result == TB371FC_SMC_RES_NO_SUCH_KEY);
+
+    /* Full and idle is not evidence of charge inhibition. */
+    battery.charging = false;
+    battery.full = true;
+    tb371fc_smc_build_table(&table, &thermal, &battery);
+    assert(!tb371fc_smc_find_key(&table, TB371FC_SMC_KEY_CH0I));
+
+    /* An unavailable PM8150B leaves only the independent MM8013 readings. */
+    battery.charger_known = false;
+    tb371fc_smc_build_table(&table, &thermal, &battery);
+    assert(table.count == 10u && get_be32(table.entries[0].value) == 10u);
+    assert(!tb371fc_smc_find_key(&table, TB371FC_SMC_KEY_AC_W));
+    assert(!tb371fc_smc_find_key(&table, TB371FC_SMC_KEY_BATP));
+    assert(!tb371fc_smc_find_key(&table, TB371FC_SMC_KEY_CH0I));
+    in.key = TB371FC_SMC_KEY_B0AV;
+    tb371fc_smc_dispatch(&table, &in, &out);
+    assert(out.result == TB371FC_SMC_RES_OK && get_be16(out.value) == 4180u);
+    in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
+    in.index = table.count;
+    tb371fc_smc_dispatch(&table, &in, &out);
+    assert(out.result == TB371FC_SMC_RES_PAST_THE_END);
+
+    battery.valid = false;
+    tb371fc_smc_build_table(&table, &thermal, &battery);
+    assert(table.count == 6u && !tb371fc_smc_find_key(&table, TB371FC_SMC_KEY_B0AV));
 
     /* Write to unknown key returns kNoSuchKey; unknown command returns kBadCommand. */
     in.command = TB371FC_SMC_CMD_WRITE;
