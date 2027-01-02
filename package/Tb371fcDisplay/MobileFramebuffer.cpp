@@ -170,8 +170,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     void arm() {
         if (!blank || armed) return;
         const uint64_t now = mach_absolute_time();
-        next = rateLimit ? tb371fc_next_blank(next, now, interval)
-                         : (next + interval > now ? next + interval : now + interval);
+        next = tb371fc_next_blank(next, now, interval);
         armed = true;
         blank->wakeAtTime(next);
     }
@@ -295,8 +294,8 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             shown |= 1u << layer;
         }
         auto *screen = reinterpret_cast<uint32_t *>(panel->getVirtualAddress());
-        const Tb371fcRect both = tb371fc_rect_both(&now, &drawn);
-        const bool together = still && uint64_t(both.width) * both.height <= kPatchPixels;
+        Tb371fcRect both;
+        const bool together = still && tb371fc_merge_patches(&drawn, &now, kPatchPixels, &both);
         good = good && tb371fc_patch(screen, panelStride, width, height, patch, kPatchPixels, layers, count, together ? &both : &now);
         if (still && !together)
             good = good && tb371fc_patch(screen, panelStride, width, height, patch, kPatchPixels, layers, count, &drawn);
@@ -338,6 +337,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                     memory->retain();
                     queueRetiredDpuSurface(dpuActiveMem);
                     dpuActiveMem = memory;
+                    // The boot framebuffer and its cursor patch are now stale.
+                    // Force the next fallback to refresh the whole background.
+                    lastShown = 0;
+                    drawn = {};
                     if (reported < 8) IOLog("TB FB: layer 0 DPU page-flip pa %#llx stride %u ctl %u pipes %u\n",
                         static_cast<unsigned long long>(segPa), stride, dpu.ctl_index, dpu.pipe_count);
                     return 1u;

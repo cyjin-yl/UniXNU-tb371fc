@@ -2464,20 +2464,27 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-      "bytes": 40463,
-      "sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
+      "bytes": 40558,
+      "sha256": "9c0fe173f41f969da97abc0e8e67fce6119e513b8dd5583b1566b1a9a8e189d3",
       "local_revision": {
-        "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
-        "previous_bytes": 37624,
-        "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
-        "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
-        "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 40463,
+        "previous_sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
+        "reason": "Keep the work-loop phase after a late copy, bound cursor composition area and invalidate stale flip state.",
+        "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
         "previous_revision": {
-          "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-          "previous_bytes": 37447,
-          "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
-          "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-          "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+          "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+          "previous_bytes": 37624,
+          "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+          "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
+          "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+          "previous_revision": {
+            "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+            "previous_bytes": 37447,
+            "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
+            "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+            "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+          }
         }
       }
     },
@@ -2486,20 +2493,27 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host C11 differential test of BGRA/RGhA overlay blending. Copies the frames of the macOS login screen on the tablet (2026-12-30); the SIMD row copy ran there without a login screen yet.",
-      "bytes": 11172,
-      "sha256": "9ae6506bb8206648aebb51255f9efa039a34dcb072787ef0a304728f82532170",
+      "bytes": 11835,
+      "sha256": "42f0bde17bad7513c05e3d89fa85838d600c5ec9affa81d514b9a3007ef7479c",
       "local_revision": {
-        "derived_from_commit": "3d688be2f38f802c2362bcf3c01f8d1956159f9f",
-        "previous_bytes": 9259,
-        "previous_sha256": "f821adec96ea5b90b141db4da0721b1aaf17c92e59cb9db63543b465b7fdb93f",
-        "reason": "Batch BGRA overlay composition on the private pointer scratch buffer under the existing little-endian AArch64 NEON build guard. Preserve volatile panel access and a scalar tail.",
-        "validation": "Check source manifest and catalog, native display reference regressions and AArch64 execution with SIMD enabled and disabled.",
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 11172,
+        "previous_sha256": "9ae6506bb8206648aebb51255f9efa039a34dcb072787ef0a304728f82532170",
+        "reason": "Compare merged and separate pointer damage sizes within scratch capacity.",
+        "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
         "previous_revision": {
-          "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
-          "previous_bytes": 2993,
-          "previous_sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b",
-          "reason": "Skip write-combined framebuffer reads for opaque overlays and scale R/B together for partial alpha.",
-          "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+          "derived_from_commit": "3d688be2f38f802c2362bcf3c01f8d1956159f9f",
+          "previous_bytes": 9259,
+          "previous_sha256": "f821adec96ea5b90b141db4da0721b1aaf17c92e59cb9db63543b465b7fdb93f",
+          "reason": "Batch BGRA overlay composition on the private pointer scratch buffer under the existing little-endian AArch64 NEON build guard. Preserve volatile panel access and a scalar tail.",
+          "validation": "Check source manifest and catalog, native display reference regressions and AArch64 execution with SIMD enabled and disabled.",
+          "previous_revision": {
+            "derived_from_commit": "385b0363aecede7c6169759afe2c521303cfb149",
+            "previous_bytes": 2993,
+            "previous_sha256": "7932a2176901736a5ab5edbc8e7fa347857cd9b96fcaf3cf876bcc02e1b7ca4b",
+            "reason": "Skip write-combined framebuffer reads for opaque overlays and scale R/B together for partial alpha.",
+            "validation": "tests/test_route_a_native_display.py and tests/test_route_a_scanout_consistency.py with the pinned standalone QEMU models."
+          }
         }
       }
     },
@@ -6804,6 +6818,14 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_mac_relay.py",
+      "sha256": "547b98c90a713924405f724c1a7a572d656edc955fc240dcca318c478c6b90ff",
+      "bytes": 10728,
+      "component": "route-a-macos",
+      "source": "Project-owned synthetic MacRelay Wi-Fi command and clock fixtures.",
+      "validation": "Run python3 -B tests/test_route_a_mac_relay.py -v on a host with Bash."
+    },
+    {
       "path": "tests/test_route_a_mach_header_symbol.py",
       "sha256": "23914f3c031007017448718cc5577b08c87c73a066f647a81275434ff906bff3",
       "bytes": 3260,
@@ -7767,15 +7789,29 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
-      "bytes": 2540,
-      "component": "route-a-macos"
+      "sha256": "ce000269f61e7f9f9e9c8a68d649e48e9201659011b00b60ff7dd2c90db593f3",
+      "bytes": 4554,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 2540,
+        "previous_sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
+        "reason": "Describe v83 and legacy interface selection, association, power and DHCP recovery.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
-      "bytes": 2051,
-      "component": "route-a-macos"
+      "sha256": "29825887004517ba2d431ce75e3d07bf2c9453132b87906b43549b53f093b628",
+      "bytes": 6385,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 2051,
+        "previous_sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
+        "reason": "Resolve the wireless interface and preserve live links across startup, profile rewrites and DHCP retries.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/MacPenPad/AppKitParts.h",
@@ -7941,9 +7977,16 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "57687b8e4b2cc31c35ccb9574ced451c4252c0cbabf1fcfba8039056ca34c605",
-      "bytes": 8007,
-      "component": "route-a-macos"
+      "sha256": "29d4b0b82a21715e2d6cb32e824a3d9e4b295e03ba24b507412070dc053d4cb0",
+      "bytes": 8070,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 8007,
+        "previous_sha256": "57687b8e4b2cc31c35ccb9574ced451c4252c0cbabf1fcfba8039056ca34c605",
+        "reason": "Correct the fixed en0 description and link to the relay selection rules.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/QcaWifi/Shim.c",
@@ -8113,5 +8156,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 993
+  "file_count": 994
 }

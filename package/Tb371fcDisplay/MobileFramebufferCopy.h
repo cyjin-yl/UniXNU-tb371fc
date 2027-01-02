@@ -148,6 +148,18 @@ static inline Tb371fcRect tb371fc_rect_both(const Tb371fcRect *a, const Tb371fcR
     const Tb371fcRect both = {x, y, (ar > br ? ar : br) - x, (ab > bb ? ab : bb) - y};
     return both;
 }
+
+// A diagonal move can leave a large rectangle of unchanged pixels between
+// two small cursor patches. The caller clips both rectangles to the panel.
+static inline bool tb371fc_merge_patches(const Tb371fcRect *old_area, const Tb371fcRect *new_area,
+                                        uint32_t room, Tb371fcRect *merged) {
+    *merged = tb371fc_rect_both(old_area, new_area);
+    const uint64_t combined = (uint64_t)merged->width * merged->height;
+    const uint64_t separate = (uint64_t)old_area->width * old_area->height +
+                              (uint64_t)new_area->width * new_area->height;
+    return combined <= room && combined <= separate;
+}
+
 // What of `all` lies around `hole`, as up to four rectangles.
 static inline unsigned tb371fc_rect_around(const Tb371fcRect *all, const Tb371fcRect *hole, Tb371fcRect out[4]) {
     const Tb371fcRect h = tb371fc_rect_common(all, hole);
