@@ -7950,9 +7950,16 @@
     },
     {
       "path": "tests/qca_bluetooth_test.c",
-      "sha256": "889288015b3e8e61015bdacbdacb16a51bbc5425a16b72bf049d75f06a2fa6f1",
-      "bytes": 7273,
-      "component": "route-a-macos"
+      "sha256": "ead00d682ab0a538a8ca2931a15a80e6a64a1a7ee3c2f062685b02fd0be98e49",
+      "bytes": 10112,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+        "previous_bytes": 7273,
+        "previous_sha256": "889288015b3e8e61015bdacbdacb16a51bbc5425a16b72bf049d75f06a2fa6f1",
+        "reason": "Cover scan parameters, command credit and status layouts, capability masks, data minimization and ISO/IBS packet boundaries.",
+        "validation": "Compile the C11 harness with strict warnings, ASan and UBSan and run the controller tests."
+      }
     },
     {
       "path": "tests/mac_sound_clock_test.c",
@@ -7962,21 +7969,42 @@
     },
     {
       "path": "package/QcaBluetooth/Controller.c",
-      "sha256": "484835464094393c28aa1ce05bf0ada42ff67e405dab405a3d7ba026187c8a04",
-      "bytes": 10472,
-      "component": "route-a-macos"
+      "sha256": "2f21ea1223d2f16a1c708252f35aaea4b17e61a5aeeebd62eacfabb97e511235",
+      "bytes": 13770,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+        "previous_bytes": 10472,
+        "previous_sha256": "484835464094393c28aa1ce05bf0ada42ff67e405dab405a3d7ba026187c8a04",
+        "reason": "Observe complete H4 command and event metadata with a scan and controller information allowlist. Use the 14-bit ISO data length.",
+        "validation": "Check command and status layouts, metadata filtering, truncated events, ISO framing and existing QCA firmware bring-up under ASan and UBSan."
+      }
     },
     {
       "path": "package/QcaBluetooth/Controller.h",
-      "sha256": "4e21527a1f661a12c9a28caed44e99a892daa8bf8cca27219f1e3f816d645ae9",
-      "bytes": 2405,
-      "component": "route-a-macos"
+      "sha256": "48f9634ffcf24c84423687ec60873dc95a17d81cd44d12d2a9a90fd340480621",
+      "bytes": 3106,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+        "previous_bytes": 2405,
+        "previous_sha256": "4e21527a1f661a12c9a28caed44e99a892daa8bf8cca27219f1e3f816d645ae9",
+        "reason": "Declare independent H4 monitor state and bounded command metadata for the serial driver.",
+        "validation": "Build the controller, UART driver and C harness with the same declarations."
+      }
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
-      "bytes": 25315,
-      "component": "route-a-macos"
+      "sha256": "f2421f653039851262cde5b0e64ac37247a6261cad38395e80bc13ec703f3607",
+      "bytes": 31530,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+        "previous_bytes": 25315,
+        "previous_sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
+        "reason": "Serialize UART setup and in-band wake replies, defer ACKs until H4 packet boundaries, and arm the silence timer before command dispatch. Expose bounded, read-only command and scan diagnostics.",
+        "validation": "Replay split writes, crossed wake, immediate completion, ACL and send failure in the host callback harness. Compile with the owner-smc-01 XNU recipe and check new imports. Physical scan startup remains unverified."
+      }
     },
     {
       "path": "package/QcaBluetooth/BluetoothPort.cpp",
@@ -7992,15 +8020,22 @@
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "0d927cac45dd2fb15b29af28d9480acfe81adf4959e36ca55c91e54fc70653d7",
-      "bytes": 4844,
+      "sha256": "be9cbbe02ac61667b0fa65b1bcc4a6e984b7947aa45129d96c65bcb06e6b0416",
+      "bytes": 8216,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "262901625007e1a6e71caed159c9d628a5cecd77",
-        "previous_bytes": 3958,
-        "previous_sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
-        "reason": "Record firmware, UART and repeated LE scan restarts on the physical QCA6390.",
-        "validation": "Reviewed the macOS 27.3 service state, controller version and the final LE scan messages at exit on owner-smc-01."
+        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+        "previous_bytes": 4844,
+        "previous_sha256": "0d927cac45dd2fb15b29af28d9480acfe81adf4959e36ca55c91e54fc70653d7",
+        "reason": "Document interrupt and IBS operation, the read-only UART history and comparison of QEMU and real LE scan responses.",
+        "validation": "Cross-check opcode families against Bluetooth Core Vol 4 Part E, the model socket exchange and driver snapshot tests.",
+        "previous_revision": {
+          "derived_from_commit": "262901625007e1a6e71caed159c9d628a5cecd77",
+          "previous_bytes": 3958,
+          "previous_sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
+          "reason": "Record firmware, UART and repeated LE scan restarts on the physical QCA6390.",
+          "validation": "Reviewed the macOS 27.3 service state, controller version and the final LE scan messages at exit on owner-smc-01."
+        }
       }
     },
     {

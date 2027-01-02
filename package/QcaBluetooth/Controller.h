@@ -28,6 +28,21 @@ struct qca_bluetooth_stream {uint8_t kind, have, head[4]; uint32_t left;};
 /* The next byte: 0 if it belongs to a packet, or one of the above, or -1 if it is neither. */
 int qca_bluetooth_next(struct qca_bluetooth_stream *stream, uint8_t byte);
 
+/* Observe the H4 stream in each direction independently. A record is ready only at a packet boundary.
+ * Keep command metadata, scan parameters, event masks and public controller capabilities. */
+enum {QCA_HCI_COMMAND = 1, QCA_HCI_EVENT = 4, QCA_HCI_HOST_COMPLETED_PACKETS = 0x0c35};
+struct qca_bluetooth_record {
+    uint16_t opcode;
+    uint8_t event, length, credit, status;
+    uint8_t count, data[64];
+};
+struct qca_bluetooth_monitor {
+    struct qca_bluetooth_stream stream;
+    struct qca_bluetooth_record record;
+};
+/* As for qca_bluetooth_next, with QCA_HCI_COMMAND or QCA_HCI_EVENT for a completed record. */
+int qca_bluetooth_observe(struct qca_bluetooth_monitor *monitor, uint8_t byte);
+
 /* `configuration` (htnv20.bin) is changed in place. `address` is as people write it, first byte first, or NULL: the chip then keeps the
  * one of the configuration file, which every such chip has. 0 or an errno; `step` then names what failed. */
 int qca_bluetooth_setup(const struct qca_bluetooth_wire *wire, const uint8_t *patch, size_t patch_size, uint8_t *configuration,
