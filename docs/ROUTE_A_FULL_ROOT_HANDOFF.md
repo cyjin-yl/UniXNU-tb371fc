@@ -1,4 +1,4 @@
-# 完整 macOS 根卷交接（2027-01-02）
+# 完整 macOS 根卷交接（2027-01-03）
 
 替身、停用和缺失的完整清单：[ROUTE_A_STAND_INS.md](ROUTE_A_STAND_INS.md)。补完一项就改那里。
 
@@ -186,6 +186,31 @@ CPU 45.1 °C、GPU 41.7 °C、电池 30.25 °C、3,633 mV、−969 mA。
 `PerfPowerServices` 在 485 秒和 534 秒时分别累计 10.50 和 10.60 CPU 秒，
 进程号相同。`watchdogd` 第 16 次仍以信号 5 退出，用户 `ctkd` 第 15 次
 以信号 6 退出。此次测试超过了 `owner-smc-06` 上次意外复位的时间。
+
+随后 `PerfPowerServices` 在 944 秒内累计使用 12.75 CPU 秒。`bluetoothd`
+运行 15 分 11 秒，累计使用 4.71 CPU 秒，收到 3,760 条广播，杂散字节为零。
+正常重启时串口记录了两路 SD 供电请求的释放应答。
+
+### owner-smc-09
+
+2027-01-03（UTC+8）先从单次菜单项启动，再将正式 `macos.conf` 从
+`owner-smc-04` 切换到同一个 `owner-smc-09` 镜像，回读核对配置与镜像。
+保留了原配置、`owner-smc-04` 和当前 Wi-Fi 根卷适用的 `v83-wifi1` 镜像。
+内核集合 142,819,328 字节，SHA-256 为
+`487b507d0f03bab18eddcbb563eabcc2fa79169e6478c9577418da024802c73a`，
+启动镜像 38,719,488 字节，SHA-256 为
+`acb7c0ba76372ad49913b2cc0e752ec52ce2fc5f7f13d081fdf4264bc523ccbe`。
+
+两次分别在第 97 秒和第 94 秒自动进入桌面，累计 14 次。两次桌面均报告
+120 Hz，Wi-Fi 默认路由在 `en0`，蓝牙收到广播。首次能看到盖板键盘和触控板，
+正式入口启动时[读取键盘报告描述符超时](ROUTE_A_MACOS_PERIPHERALS_PLAN.md#keyboard-cover-initialization)，
+两个设备均未发布。两次都有 RESET 应答，故障发生在后续的描述符读取阶段。
+
+正式入口启动后，`bluetoothd` 在 974 秒内使用 4.58 CPU 秒，
+`PerfPowerServices` 在 1,003 秒内使用 12.03 CPU 秒。COM 连接时电量计
+报告 1%，一次采样为 3,442 mV、−1,345 mA、电池 30.35 °C。
+锁屏和解锁状态下，登录用户对文件型与数据保护钥匙串的随机空查询均返回
+`-25300`。Apple 账户登录和持久存储仍需独立验证。
 
 ## `v83` + `out9` 真机复测
 
