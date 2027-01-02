@@ -70,38 +70,45 @@ IOReturn NativeAdrenoMaintainOwnedPages(void *mapping,size_t bytes,NativeAdrenoC
     if(!status)noteMaintenance(began,bytes);
     return status;
 }
-IOReturn NativeAdrenoMaintainPhysicalPages(uint64_t physical,size_t bytes,NativeAdrenoCacheOperation op)
+IOReturn NativeAdrenoMaintainPhysicalPages(const uint64_t *pages, size_t count, NativeAdrenoCacheOperation op)
 {
-    if(!physical || !bytes || ((physical|bytes)&4095) || physical>UINT64_MAX-bytes || op>NativeAdrenoInvalidate || op<NativeAdrenoClean)
+    if (!pages || !count || count > NativeAdrenoCacheBatchPages || op > NativeAdrenoInvalidate || op < NativeAdrenoClean)
         return kIOReturnBadArgument;
-    const uint64_t began=mach_absolute_time();
-    /* One barrier pair per run of up to 64 pages instead of per page (an imported 3048x2032 surface is 5952 pages): preemption stays off
-     * for a bounded run, and the closing DSB on the issuing core completes every operation of that run. */
-    for(size_t offset=0;offset<bytes;) {
-        disable_preemption();
-        uint64_t ctr;__asm__ volatile("mrs %0, ctr_el0":"=r"(ctr));
-        const size_t line=(size_t)4<<((ctr>>16)&15);
-        if(line>4096) {enable_preemption();return kIOReturnUnsupported;}
-        __asm__ volatile("dsb sy":::"memory");
-        for(unsigned run=0;run<64 && offset<bytes;++run,offset+=4096) {
-            /* A page outside the kernel's DRAM is device memory (the firmware framebuffer the display hand-off imports): the CPU maps it
-             * uncached (kIOMapInhibitCache), no cache line of it exists to maintain, and phystokv would panic on it (int-080: illegal PA
-             * 0xb8000000). */
-            const uint64_t page=physical+offset;
-            if(page<gPhysBase || page-gPhysBase>=gPhysSize)continue;
-            const vm_offset_t alias=phystokv(page);
-            if(!alias) {__asm__ volatile("dsb sy":::"memory");enable_preemption();return kIOReturnUnsupported;}
-            for(uintptr_t address=alias,end=alias+4096;address<end;address+=line) {
-                if(op==NativeAdrenoClean)__asm__ volatile("dc cvac, %0"::"r"(address):"memory");
-                else if(op==NativeAdrenoCleanInvalidate)__asm__ volatile("dc civac, %0"::"r"(address):"memory");
-                else __asm__ volatile("dc ivac, %0"::"r"(address):"memory");
-            }
-        }
-        __asm__ volatile("dsb sy":::"memory");
-        enable_preemption();
+    for (size_t i = 0; i < count; ++i) {
+        if (!pages[i] || (pages[i] & 4095) || pages[i] > UINT64_MAX - 4096) return kIOReturnBadArgument;
     }
-    noteMaintenance(began,bytes);
-    return kIOReturnSuccess;
+    const uint64_t began = mach_absolute_time();
+    disable_preemption();
+    uint64_t ctr;
+    __asm__ volatile("mrs %0, ctr_el0":"=r"(ctr));
+    const size_t line = (size_t)4 << ((ctr >> 16) & 15);
+    if (line > 4096) {
+        enable_preemption();
+        return kIOReturnUnsupported;
+    }
+    IOReturn status = kIOReturnSuccess;
+    __asm__ volatile("dsb sy":::"memory");
+    for (size_t i = 0; i < count; ++i) {
+        /* The uncached firmware framebuffer can sit outside the physical
+         * aperture. Calling phystokv there would panic (int-080). */
+        const uint64_t page = pages[i];
+        if (page < gPhysBase || page - gPhysBase >= gPhysSize) continue;
+        const vm_offset_t alias = phystokv(page);
+        if (!alias) {
+            status = kIOReturnUnsupported;
+            break;
+        }
+        for (uintptr_t address = alias; address < alias + 4096; address += line) {
+            if (op == NativeAdrenoClean) __asm__ volatile("dc cvac, %0"::"r"(address):"memory");
+            else if (op == NativeAdrenoCleanInvalidate) __asm__ volatile("dc civac, %0"::"r"(address):"memory");
+            else __asm__ volatile("dc ivac, %0"::"r"(address):"memory");
+        }
+    }
+    /* Complete even a partial batch on the issuing CPU before it can migrate. */
+    __asm__ volatile("dsb sy":::"memory");
+    enable_preemption();
+    if (!status) noteMaintenance(began, count * 4096);
+    return status;
 }
 /* A user BO's pages become Normal non-cacheable (write-combined) for every CPU mapping the pmap tracks: the kernel's own mapping and each
  * client view. The views did not get the cache mode their mapping asked for (int-070: Turnip's write-combine view left IB words in a CPU

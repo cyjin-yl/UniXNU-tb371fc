@@ -1107,9 +1107,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoCpu.cpp",
-      "sha256": "b22d613d1c8a73e33ef1ccaf02e0e5096a96c7a7c08ec911dea7b6df4e5e0515",
-      "bytes": 8858,
-      "component": "gpu-backend-v129"
+      "sha256": "8cf0741df05b9201e7ddcc95483deb4ff6ec0a3edda8ccb28d2b2f14d27fb656",
+      "bytes": 8622,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "459154337bf54c67aeeb649e120f876a27d4efd9",
+        "previous_bytes": 8858,
+        "previous_sha256": "b22d613d1c8a73e33ef1ccaf02e0e5096a96c7a7c08ec911dea7b6df4e5e0515",
+        "reason": "Maintain up to 64 physical pages under one matched pair of barriers on the issuing CPU, including fragmented imports.",
+        "validation": "The native Adreno host suite passed 11 tests. The new physical page replay also passed Clang ASan and UBSan. It checks every cache line, range clipping, the aperture, partial errors and preemption bounds with callbacks. ARM ordering and device performance need hardware verification."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoFirmware.h",
@@ -1203,15 +1210,29 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoMemory.cpp",
-      "sha256": "9a4f2dca1a57074fa7896979d1fdcdbdb191e61c9f1b8e294fb73c2243427a3f",
-      "bytes": 19752,
-      "component": "gpu-backend-v129"
+      "sha256": "d91e60f91ab90462e4c0508948f3ed4a2eb4843bb2c4a42d2b08db019c3f7741",
+      "bytes": 20184,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "459154337bf54c67aeeb649e120f876a27d4efd9",
+        "previous_bytes": 19752,
+        "previous_sha256": "9a4f2dca1a57074fa7896979d1fdcdbdb191e61c9f1b8e294fb73c2243427a3f",
+        "reason": "Collect only the requested pages across wired spans and stop at the first failed batch.",
+        "validation": "The native Adreno host suite passed 11 tests. The new physical page replay also passed Clang ASan and UBSan. It checks every cache line, range clipping, the aperture, partial errors and preemption bounds with callbacks. ARM ordering and device performance need hardware verification."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoMemory.h",
-      "sha256": "aaa27dfc47bced9cfa55d5c2d069a645c9ad9beea2df5146e71cc729df12ac3f",
-      "bytes": 8691,
-      "component": "gpu-backend-v129"
+      "sha256": "ed2a50784407c05832a141958d803d94b968a8006875512b2833b70908299244",
+      "bytes": 8513,
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "459154337bf54c67aeeb649e120f876a27d4efd9",
+        "previous_bytes": 8691,
+        "previous_sha256": "aaa27dfc47bced9cfa55d5c2d069a645c9ad9beea2df5146e71cc729df12ac3f",
+        "reason": "Declare the shared page bound and list format for imported memory cache maintenance.",
+        "validation": "The native Adreno host suite passed 11 tests. The new physical page replay also passed Clang ASan and UBSan. It checks every cache line, range clipping, the aperture, partial errors and preemption bounds with callbacks. ARM ordering and device performance need hardware verification."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
@@ -7213,6 +7234,14 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_native_adreno_cache.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Replay the production cache walk with simulated ARM instructions on the host. Repeat under Clang ASan and UBSan.",
+      "bytes": 5485,
+      "sha256": "68d42c57d00e999e0a466ca0b3536429febb218f4ede3d6baaa4aab418bd7d4d"
+    },
+    {
       "path": "tests/test_route_a_native_adreno_fence.py",
       "component": "native-adreno-fence-contract-host-tests",
       "bytes": 26940,
@@ -8448,5 +8477,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1000
+  "file_count": 1001
 }

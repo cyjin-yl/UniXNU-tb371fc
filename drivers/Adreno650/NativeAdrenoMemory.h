@@ -14,9 +14,10 @@ struct NativeAdrenoCpuState {
 IOReturn NativeAdrenoQueryCpu4K(NativeAdrenoCpuState *);
 enum NativeAdrenoCacheOperation {NativeAdrenoClean,NativeAdrenoCleanInvalidate,NativeAdrenoInvalidate};
 IOReturn NativeAdrenoMaintainOwnedPages(void *,size_t,NativeAdrenoCacheOperation);
-/* The same over whole physical pages of DRAM, through the kernel's physical aperture: data cache lines are physically tagged, so this
- * reaches lines another task's mapping left (an imported IOSurface). Apple's sys_dcache_flush is only a DSB, so user space cannot. */
-IOReturn NativeAdrenoMaintainPhysicalPages(uint64_t physical,size_t bytes,NativeAdrenoCacheOperation);
+/* Bound the time with preemption disabled even when the physical pages of
+ * an imported IOSurface are scattered. Each entry names one 4 KiB page. */
+enum {NativeAdrenoCacheBatchPages = 64};
+IOReturn NativeAdrenoMaintainPhysicalPages(const uint64_t *pages, size_t count, NativeAdrenoCacheOperation);
 /* Every CPU mapping of the spans' pages becomes write-combined (true) or takes the default cacheable attribute again (false). */
 IOReturn NativeAdrenoSetPagesCacheMode(const NativeAdrenoPhysicalSpan *,size_t count,bool write_combined);
 /* int-100 found a write-combined BO's page back at the default (cacheable) attribute with dirty IB lines: XNU's view machinery sets a page's
@@ -70,8 +71,8 @@ public:
      * Board only, after reservePool, when user BOs are write-combined. */
     static IOReturn writeCombinePool();
     /* Pins bytes at address in task (a user task's own pages) instead of allocating; prepare() wires them until release().
-     * There is no kernel mapping: the owner keeps its CPU mapping and does its own cache maintenance around GPU use, so
-     * publishForDevice/acquireDeviceWrites have nothing to do for this object. Spans and PA bounds are checked as for allocate. */
+     * Publish and acquire maintain these pages through the kernel's physical aperture.
+     * Spans and PA bounds are checked as for allocate. */
     IOReturn importTask(void *task,uint64_t address,size_t bytes,unsigned output_bits,size_t byte_budget);
     /* The same for memory a kernel owner describes (a displayed IOSurface, the panel's framebuffer): keeps a reference to the descriptor
      * and wires it until release(). */

@@ -322,17 +322,28 @@ IOReturn NativeAdrenoMemory::acquireDeviceWrites(size_t offset,size_t bytes)
     if(write_combined_)return kIOReturnSuccess;
     return NativeAdrenoMaintainOwnedPages(static_cast<unsigned char *>(mapping_)+offset,bytes,NativeAdrenoInvalidate);
 }
-/* Imported pages have no kernel mapping here (and write-combined ones only a non-cacheable one); maintain each span's part of
- * [offset, offset+bytes) by physical address. */
+/* A surface often has one physical span per page. Collect the exact pages of
+ * the requested range so adjacent logical pages can share the barrier pair
+ * even when they come from different physical spans. */
 IOReturn NativeAdrenoMemory::maintainImported(size_t offset,size_t bytes,NativeAdrenoCacheOperation op)
 {
-    for(size_t i=0;i<span_count_;++i) {
-        const NativeAdrenoPhysicalSpan &span=spans_[i];
-        const size_t begin=offset>span.offset?offset:span.offset;
-        const size_t end=offset+bytes<span.offset+span.bytes?offset+bytes:span.offset+span.bytes;
-        if(begin>=end)continue;
-        const IOReturn status=NativeAdrenoMaintainPhysicalPages(span.physical+(begin-span.offset),end-begin,op);
-        if(status)return status;
+    uint64_t pages[NativeAdrenoCacheBatchPages];
+    size_t count = 0;
+    const size_t end = offset + bytes;
+    for (size_t i = 0; i < span_count_ && offset < end; ++i) {
+        const auto &span = spans_[i];
+        if (span.offset > offset) return kIOReturnBadArgument;
+        const size_t spanEnd = span.offset + span.bytes;
+        while (offset < spanEnd && offset < end) {
+            pages[count++] = span.physical + (offset - span.offset);
+            offset += 4096;
+            if (count == NativeAdrenoCacheBatchPages) {
+                const IOReturn status = NativeAdrenoMaintainPhysicalPages(pages, count, op);
+                if (status) return status;
+                count = 0;
+            }
+        }
     }
-    return kIOReturnSuccess;
+    if (offset != end) return kIOReturnBadArgument;
+    return count ? NativeAdrenoMaintainPhysicalPages(pages, count, op) : kIOReturnSuccess;
 }
