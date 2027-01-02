@@ -7527,6 +7527,21 @@
       }
     },
     {
+      "path": "tests/test_route_a_tb371fc_i2c.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay.",
+      "bytes": 5900,
+      "sha256": "061b244dc8ec8cef09e43ab1720f96de4b907039699447a41e74467d506ba6b6",
+      "local_revision": {
+        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+        "previous_bytes": 1974,
+        "previous_sha256": "d8ac28c3d772217c24f885cd676f64629855f3f1693029e12c4500487f01ff7d",
+        "reason": "Reproduce nonzero input before RESET completion and check timeout, retry and busy cases.",
+        "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay."
+      }
+    },
+    {
       "path": "tests/test_route_a_tb371fc_memory_profile.py",
       "component": "route-a-qemu-platform-20261129",
       "sha256": "d944b0ca32bb4ecd65140af95d746754a44efdbd3df19aec58115d97517b844c",
@@ -7686,9 +7701,16 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
-      "bytes": 37989,
-      "component": "route-a-macos"
+      "sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
+      "bytes": 39321,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+        "previous_bytes": 37989,
+        "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
+        "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
+        "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+      }
     },
     {
       "path": "package/Tb371fcInput/Tb371fcPointer.h",
@@ -8485,5 +8507,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1002
+  "file_count": 1003
 }

@@ -419,17 +419,53 @@ bool powerKeyboard(Keyboard &k) {
     IOSleep(120);
     return true;
 }
-// HID over I2C 7.2.1: after RESET the device pulls the line within 5 s and only then has the two zero bytes. A cover that stays quiet is used as it is.
+// GPIO110 may already be low for a cover status report when RESET is sent.
+// Only a zero length completes RESET. Drain whole reports before publishing
+// the device, keeping the existing five-second allowance for quiet covers.
 int resetKeyboard(Keyboard &k) {
+    if (k.descriptor.max_input_len < 3 || k.descriptor.max_input_len > sizeof(k.wire)) return TB371FC_I2C_ERR_RANGE;
     const uint8_t command[4] = {uint8_t(k.descriptor.command_reg), uint8_t(k.descriptor.command_reg >> 8), 0, 1};
     int status = tb371fc_geni_i2c_write(&k.bus, TB371FC_KBD_HID_I2C_ADDR, command, sizeof(command), 0);
-    unsigned waited = 0;
-    while (!status && waited < 5000 && (k.line.read(4) & 1)) {IOSleep(5); waited += 5;}
-    uint8_t answer[2] = {};
-    if (!status && waited < 5000) status = tb371fc_geni_i2c_read(&k.bus, TB371FC_KBD_HID_I2C_ADDR, answer, sizeof(answer));
-    IOLog("TB INPUT: keyboard reset %d after %u ms, length %u\n", status, waited, answer[0] | answer[1] << 8);
+    const uint64_t began = milliseconds();
+    unsigned pending = 0;
+    bool completed = false;
+    while (!status && milliseconds() - began < 5000) {
+        if (!(k.line.read(4) & 1)) {
+            size_t length = 0;
+            status = tb371fc_kbd_hid_read_input(&k.bus, &k.descriptor, k.wire, sizeof(k.wire), &length);
+            if (status) break;
+            if (!length) {
+                completed = true;
+                break;
+            }
+            if (++pending == 16) {
+                status = TB371FC_I2C_ERR_BUSY;
+                break;
+            }
+        }
+        IOSleep(5);
+    }
+    IOLog("TB INPUT: keyboard reset %d after %u ms, sentinel %u, pending %u\n",
+          status, unsigned(milliseconds() - began), unsigned(completed), pending);
     return status;
 }
+
+int readKeyboardReportDescriptor(Keyboard &k) {
+    for (unsigned attempt = 1; ; ++attempt) {
+        const int status = tb371fc_kbd_hid_read_report_descriptor(&k.bus, &k.descriptor, k.reportDescriptor,
+                                                                   sizeof(k.reportDescriptor), &k.reportLength);
+        if (status != TB371FC_I2C_ERR_TIMEOUT || attempt == 3) return status;
+        // The transport already requested ABORT. A fresh register read is
+        // safe only after the master and both FIFOs have become idle.
+        IOSleep(20 * attempt);
+        const uint32_t active = k.engine.read(GENI_SE_STATUS_OFF) & 1u;
+        const uint32_t rx = k.engine.read(GENI_SE_RX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK;
+        const uint32_t tx = k.engine.read(GENI_SE_TX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK;
+        IOLog("TB INPUT: keyboard descriptor timeout %u, active %u rx %u tx %u\n", attempt, active, rx, tx);
+        if (active || rx || tx) return status;
+    }
+}
+
 void keyboard(void *, wait_result_t) {
     auto *k = static_cast<Keyboard *>(IOMallocZero(sizeof(Keyboard)));
     if (!k || !(k->lock = IOLockAlloc()) || !powerKeyboard(*k)) return;
@@ -443,9 +479,7 @@ void keyboard(void *, wait_result_t) {
     }
     if (!status) status = tb371fc_kbd_hid_set_power(&k->bus, &k->descriptor, 0);
     if (!status) {IOSleep(60); status = resetKeyboard(*k);}
-    if (!status) status = tb371fc_kbd_hid_read_report_descriptor(&k->bus, &k->descriptor, k->reportDescriptor, sizeof(k->reportDescriptor),
-                                                                 &k->reportLength);
-    if (!status && k->descriptor.max_input_len > sizeof(k->wire)) status = TB371FC_I2C_ERR_RANGE;
+    if (!status) status = readKeyboardReportDescriptor(*k);
     IOLog("TB INPUT: keyboard cover %d, report descriptor %lu bytes, input %u\n", status, k->reportLength, k->descriptor.max_input_len);
     if (status) return;
     k->reportLength = nameKeys(k->reportDescriptor, k->reportLength, sizeof(k->reportDescriptor));
