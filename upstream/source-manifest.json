@@ -4802,9 +4802,16 @@
       "path": "scripts/route_a_volume_replay.m",
       "component": "route-a-macos",
       "source": "Project-owned read-only Foundation bookmark and CoreServices file reference probe for fixed system directories.",
-      "validation": "Rebuilt the arm64 macOS executable tested on owner-smc-08 byte for byte. See docs/ROUTE_A_NPU_AND_APP_STORE.md for the results and SDK build.",
-      "bytes": 10406,
-      "sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0"
+      "local_revision": {
+        "derived_from_commit": "42dc170c2eb6e63cf5033150846317790e52a475",
+        "previous_bytes": 10406,
+        "previous_sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0",
+        "reason": "Isolate direct volume root conversion from parent lookup and first-use ordering.",
+        "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. The new controls await native execution."
+      },
+      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands and owner-smc-08 results with the previous revision.",
+      "bytes": 13870,
+      "sha256": "a830a34992fb69b560109ef473dc33e29681f15ea36907163b4638cef91ca4f1"
     },
     {
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",

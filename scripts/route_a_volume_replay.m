@@ -23,8 +23,12 @@
 struct target {
     const char *name, *path, *physical_parent;
 };
+enum { SYSTEM_ROOT, DATA_ROOT, SYSTEM_CHILD, DATA_CHILD };
 static const struct target targets[] = {
-    {"root", "/", NULL}, {"data", DATA, NULL},
+    [SYSTEM_ROOT] = {"root", "/", NULL},
+    [DATA_ROOT] = {"data", DATA, NULL},
+    [SYSTEM_CHILD] = {"system", "/System", NULL},
+    [DATA_CHILD] = {"dsystem", DATA "/System", NULL},
     {"private", "/private", DATA}, {"dprivate", DATA "/private", DATA},
     {"library", "/Library", DATA}, {"dlibrary", DATA "/Library", DATA},
     {"caches", "/System/Library/Caches", DATA "/System/Library"},
@@ -168,27 +172,87 @@ static int resolve(const struct target *t, NSData *data) {
     return 0;
 }
 
-/* Optional public File Manager compatibility control. Never inspect opaque
- * FSRef bytes. This branch is separate from the default Foundation test. */
-static int carbon(const struct target *t) {
-    if (!FSPathMakeRef || !FSRefMakePath) {
-        puts("vr carbon_unavailable=1");
-        return 1;
-    }
-    FSRef ref;
+/* Keep a failing path-to-reference call distinguishable from the reverse
+ * conversion. FSRefs stay opaque even on the legacy compatibility path. */
+static int ref_path(const struct target *t, const FSRef *ref, const char *route) {
     unsigned char path[1024] = {0};
-    stage("FSPathMakeRef", t, 0);
-    OSStatus error = FSPathMakeRef((const unsigned char *)t->path, &ref, NULL);
-    if (!error) {
-        stage("FSRefMakePath", t, 0);
-        error = FSRefMakePath(&ref, path, sizeof(path));
-    }
+    stage("FSRefMakePath", t, 0);
+    OSStatus error = FSRefMakePath(ref, path, sizeof(path));
     if (error) {
-        printf("vr carbon_error=%d\n", (int)error);
+        printf("vr target=%s route=%s call=FSRefMakePath carbon_error=%d\n", t->name, route, (int)error);
         return 1;
     }
-    path[sizeof(path)-1] = 0;
-    return compare(t, (const char *)path, "carbon");
+    path[sizeof(path) - 1] = 0;
+    return compare(t, (const char *)path, route);
+}
+
+static int make_ref(const struct target *t, const char *path, const char *route, Boolean *directory, FSRef *ref) {
+    printf("vr target=%s route=%s stage=FSPathMakeRef\n", t->name, route);
+    fflush(stdout);
+    OSStatus error = FSPathMakeRef((const UInt8 *)path, ref, directory);
+    if (error) {
+        printf("vr target=%s route=%s call=FSPathMakeRef carbon_error=%d\n", t->name, route, (int)error);
+        return 1;
+    }
+    if (directory && !*directory) {
+        printf("vr target=%s route=%s directory=0\n", t->name, route);
+        return 1;
+    }
+    return 0;
+}
+
+static int path_control(const struct target *t, const char *path, const char *route, Boolean *directory) {
+    FSRef ref;
+    if (make_ref(t, path, route, directory, &ref)) return 1;
+    return ref_path(t, &ref, route);
+}
+
+static int carbon(const struct target *t) {
+    return path_control(t, t->path, "carbon", NULL);
+}
+
+/* Ask for the root via a known immediate child on the same device. Only the
+ * parent reference is requested, with no names or catalog data returned. */
+static int via_child(const struct target *root) {
+    const struct target *child = root == &targets[SYSTEM_ROOT] ? &targets[SYSTEM_CHILD] : &targets[DATA_CHILD];
+    struct stat parent, entry;
+    if (stat(root->path, &parent) || stat(child->path, &entry)) {
+        printf("vr target=%s route=child errno=%d\n", root->name, errno);
+        return 1;
+    }
+    int same_volume = parent.st_dev == entry.st_dev;
+    printf("vr target=%s child=%s root_object=%x:%llu child_object=%x:%llu same_volume=%d\n",
+           root->name, child->name, OBJECT(parent), OBJECT(entry), same_volume);
+    if (!same_volume) return 1;
+    FSRef child_ref, parent_ref;
+    Boolean directory = 0;
+    if (make_ref(child, child->path, "child", &directory, &child_ref)) return 1;
+    int failed = ref_path(child, &child_ref, "child");
+    if (!FSGetCatalogInfo) {
+        puts("vr catalog_unavailable=1");
+        return 1;
+    }
+    stage("FSGetCatalogInfo", child, 0);
+    OSStatus error = FSGetCatalogInfo(&child_ref, kFSCatInfoNone, NULL, NULL, NULL, &parent_ref);
+    if (error) {
+        printf("vr target=%s route=parent call=FSGetCatalogInfo carbon_error=%d\n", root->name, (int)error);
+        return 1;
+    }
+    return failed | ref_path(root, &parent_ref, "parent");
+}
+
+static int root_control(const struct target *root, int child_first) {
+    int failed = 0;
+    if (child_first) failed |= via_child(root);
+    failed |= carbon(root);
+    Boolean directory = 0;
+    failed |= path_control(root, root->path, "directory", &directory);
+    const char *dot = root == &targets[SYSTEM_ROOT] ? "/." : DATA "/.";
+    directory = 0;
+    failed |= path_control(root, dot, "dot", &directory);
+    if (!child_first) failed |= via_child(root);
+    failed |= carbon(root);
+    return failed;
 }
 
 static int parent_check(const struct target *t) {
@@ -229,13 +293,18 @@ static void *run_resolver(void *context) {
     return NULL;
 }
 
-static int run(const char *mode, const struct target *t) {
+static int run(const char *mode, const struct target *t, int root_control_mode) {
     if (!strcmp(mode, "parents")) {
         int rc = 0;
         for (size_t i = 0; i < COUNT(targets); ++i) rc |= parent_check(&targets[i]);
         return rc;
     }
     if (!strcmp(mode, "warm")) return resolve(t, original(t));
+    if ((root_control_mode || !strcmp(mode, "carbon")) && (!FSPathMakeRef || !FSRefMakePath)) {
+        puts("vr carbon_unavailable=1");
+        return 1;
+    }
+    if (root_control_mode) return root_control(t, !strcmp(mode, "child-first"));
     struct job job = {.target = t, .rc = 1};
     stage("spawn", t, 0);
     if (receive(t, job.bytes, &job.length)) return 1;
@@ -243,8 +312,8 @@ static int run(const char *mode, const struct target *t) {
     int failed = 0;
     if (!strcmp(mode, "carbon")) {
         failed |= carbon(t);
-        failed |= carbon(&targets[0]);
-        failed |= carbon(&targets[1]);
+        failed |= carbon(&targets[SYSTEM_ROOT]);
+        failed |= carbon(&targets[DATA_ROOT]);
         failed |= carbon(t);
     }
     if (!strcmp(mode, "worker")) {
@@ -268,15 +337,19 @@ int main(int argc, char **argv) {
         @autoreleasepool { return produce(t); }
     }
     int parents = argc == 2 && !strcmp(mode, "parents");
-    if (!parents && (!t || (strcmp(mode, "warm") && strcmp(mode, "cold") &&
-                           strcmp(mode, "worker") && strcmp(mode, "carbon")))) {
-        puts("usage: volume_replay parents | {warm|cold|worker|carbon} {root|data|private|dprivate|library|dlibrary|caches|dcaches|systemlib|dparent|local}");
+    int root_control_mode = !strcmp(mode, "root-first") || !strcmp(mode, "child-first");
+    int bookmark_mode = !strcmp(mode, "warm") || !strcmp(mode, "cold") ||
+                        !strcmp(mode, "worker") || !strcmp(mode, "carbon");
+    int valid_root = t == &targets[SYSTEM_ROOT] || t == &targets[DATA_ROOT];
+    if (!(parents || (root_control_mode && valid_root) || (bookmark_mode && t))) {
+        puts("usage: volume_replay parents | {root-first|child-first} {root|data} | "
+             "{warm|cold|worker|carbon} {root|data|system|dsystem|private|dprivate|library|dlibrary|caches|dcaches|systemlib|dparent|local}");
         return 64;
     }
     printf("vr mode=%s target=%s stage=start\n", mode, t ? t->name : "pairs");
     fflush(stdout);
     int rc;
-    @autoreleasepool { rc = run(mode, t); }
+    @autoreleasepool { rc = run(mode, t, root_control_mode); }
     printf("vr mode=%s stage=done rc=%d\n", mode, rc);
     return rc;
 }

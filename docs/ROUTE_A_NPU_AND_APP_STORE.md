@@ -197,8 +197,30 @@ fresh. In all six `parents` comparisons the parent ID matched the physical
 Data directory while `..` reached the System parent. `carbon private`
 returned 1. `FSPathMakeRef` succeeded for `/private` before and after
 returning `-50` for `/` and Data. Neither failure reached `FSRefMakePath`.
-The agent abort did not recur in this test. The tested executable had
+The probe completed without an abort. The original source in `42dc170`
+produced the tested executable with
 SHA-256 `95b68ca671f54ddc4991beb72f1e0e9ffce0f7a0f4ae3abd1d273723ca7ab371`.
+
+The following additional controls run in separate processes without creating
+bookmarks. Run the same build on a reference Mac for comparison.
+
+```sh
+for volume in root data
+do
+  "$probe" root-first "$volume"
+  "$probe" child-first "$volume"
+done
+```
+
+`root-first` begins with the original `FSPathMakeRef` call. `child-first`
+starts at `System` on the selected volume and asks `FSGetCatalogInfo` for
+its parent reference after checking the device numbers. Both modes try the
+root with a directory output pointer, with a final `/.`, and once more with
+the original arguments. A successful `op=parent` plus a direct `-50`
+isolates the path-to-reference conversion. A difference by order suggests
+first-use state. A failure shared by a reference Mac weakens the case for
+a TB371FC-specific mount issue. `-50` alone cannot establish a duplicate mount.
+Exit 1 flags a failed call or object comparison. Inspect `stale` separately.
 
 ### Planned
 
