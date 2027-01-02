@@ -4799,6 +4799,14 @@
       "sha256": "22ff43115f8c07bccc3aebe57e3ab42ab66bd63c22a6c3337542c740ad809df7"
     },
     {
+      "path": "scripts/route_a_volume_replay.m",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only Foundation bookmark and CoreServices file reference probe for fixed system directories.",
+      "validation": "Rebuilt the arm64 macOS executable tested on owner-smc-08 byte for byte. See docs/ROUTE_A_NPU_AND_APP_STORE.md for the results and SDK build.",
+      "bytes": 10406,
+      "sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0"
+    },
+    {
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",
       "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
       "bytes": 1812,
@@ -8550,5 +8558,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1003
+  "file_count": 1005
 }

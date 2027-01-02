@@ -163,6 +163,43 @@ The system job was still in its first run. A verified HTTPS request to
 `idmsa.apple.com` returned HTTP 200. Native Apple Account sign-in remains
 unresolved.
 
+### Replay a fresh bookmark on macOS
+
+[volume_replay](../scripts/route_a_volume_replay.m) accepts fixed system
+directories. Run it as the logged-in user. `warm` creates and resolves the
+bookmark in one process. `cold` and `worker` receive a new bookmark through
+an anonymous pipe from a copy of the same executable. The parent resolves it
+on its main thread or a worker, respectively. `carbon` adds the deprecated
+public File Manager calls before the first resolution. Each successful
+resolution feeds its URL into the next round, for three rounds in total.
+
+```sh
+probe_dir=$(mktemp -d)
+xcrun clang -arch arm64 -mmacosx-version-min=27.0 -O2 -fobjc-arc \
+  scripts/route_a_volume_replay.m -framework Foundation -framework CoreServices \
+  -o "$probe_dir/volume_replay"
+probe="$probe_dir/volume_replay"
+codesign --verify --strict "$probe"
+"$probe" parents
+for path in root data private dprivate library dlibrary caches dcaches systemlib dparent
+do
+  "$probe" cold "$path"
+done
+"$probe" warm private
+"$probe" worker private
+"$probe" carbon private
+```
+
+On `owner-smc-08` all 39 resolutions reached the original device and file
+ID. All 27 firmlink resolutions stayed stale through both re-creations.
+The 12 controls on `/`, Data and the two `System/Library` directories were
+fresh. In all six `parents` comparisons the parent ID matched the physical
+Data directory while `..` reached the System parent. `carbon private`
+returned 1. `FSPathMakeRef` succeeded for `/private` before and after
+returning `-50` for `/` and Data. Neither failure reached `FSRefMakePath`.
+The agent abort did not recur in this test. The tested executable had
+SHA-256 `95b68ca671f54ddc4991beb72f1e0e9ffce0f7a0f4ae3abd1d273723ca7ab371`.
+
 ### Planned
 
 1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.
