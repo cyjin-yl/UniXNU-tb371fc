@@ -331,7 +331,7 @@ static int set(struct request *request)
     }
     case SCAN_START:                    /* all channels, for everybody: what of the request would narrow it, is not looked at */
         if (scans) {
-            return EBUSY;
+            return 0;                   /* the one that runs is for this caller too */
         }
         if ((error = radio->scan())) {
             return error;
@@ -361,6 +361,10 @@ static errno_t ioctl(__unused void *cookie, __unused ifnet_t interface, __unused
     /* airportd runs as root, and decides who may know names of networks */
     int error = kauth_cred_issuser(kauth_cred_get()) ? EOPNOTSUPP : EPERM;
     if (error != EPERM) {
+        /* The framework waits for the event only if somebody listens for events; else it asks for the results at once. */
+        for (int i = 0; command == GET && request->type == SCAN_RESULT && scans && i < 160; i++) {
+            delay_for_interval(100, NSEC_PER_MSEC);
+        }
         if (radio) {
             radio->lock();
         }
