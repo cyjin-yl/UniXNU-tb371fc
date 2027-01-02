@@ -13,9 +13,10 @@
 
 ## 下一步（按顺序）
 
-1. **现在卡在：选完语言后闪一下登录窗口，然后系统自己重启**（真机，`v78` + `out6`；不是崩溃）。磁盘映像已好，临时目录和账户 `_mbsetupuser` 都建成了，
-   自动登录时 `pam_start failed: 4`（`no pam_krb5.so found`）：`/usr/lib/pam` 有 18 个模块没有转换，因为解包时按可执行权限挑文件，它们没有这个权限。
-   工作站 `full-root/miss.py`、`miss2.py` 在全根卷里按文件头找所有漏掉的代码（`miss2.json`），转换后做 `out7` 和差异 `delta7/`。
+1. **现在卡在：选完语言后黑屏**（真机，`v79` = `v78` 的内核 + `out7`）。不再重启：17 个 `/usr/lib/pam` 模块已转换，临时账户 `_mbsetupuser` 自动登录成功，
+   苹果的 `Setup Assistant -MiniBuddyYes` 在运行，也打开了显卡（413 MiB），但屏幕上什么都没有。原因未知，正在查。
+   另外：`PerfPowerServices` 一直占满一个核；`audiomxd` 不停向 `configd` 查一个系统配置项；`ctkd`、`SetStoreUpdateService` 和几个小组件反复崩溃。
+2. **AES 替身**：直接拒绝会让 AppleImage4 在启动时崩溃（QEMU：`encryption failed`）。改成了软件 AES-256-CBC、每次启动随机密钥；先在 QEMU 里验证，再上平板。
    **显存**：全屏 RGBA16F 纹理分配失败，原因是 256 MiB 的程序窗口满了（`v78` 真机证实：语言页用到 432 MiB，窗口改为 512 MiB 后没有一次失败）。用量看 `sysctl kern.tb_gpu_clients`。
    **正确做法（用户要求自适应）**：像 Linux 一样每个程序一张 GPU 页表（`CP_SMMU_TABLE_UPDATE`），各有 16 GiB 地址，就不需要固定窗口。未做。
    **换内核的步骤**：`kern/k1.json` 改名存档（不然拒绝覆盖）；`XA='panic_on_crash_disabled=1 first-light-run=forever first-light-profile=30 dk=0x1001' bash k5.sh 27776 xnu-macos-vNN`；
