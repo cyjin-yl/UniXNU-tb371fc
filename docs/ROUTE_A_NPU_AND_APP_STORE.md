@@ -212,6 +212,24 @@ The system job was still in its first run. A verified HTTPS request to
 `idmsa.apple.com` returned HTTP 200. Native Apple Account sign-in remains
 unresolved.
 
+### Account network checks on owner-smc-08
+
+On 2027-01-03 (UTC+8), Wi-Fi on `en0` held the default route. Two
+timestamp samples agreed with the workstation at one-second resolution.
+The tablet issued a GET of `/` to each of the four [Apple Account
+hosts](https://support.apple.com/en-us/101555). All four TLS verification
+results and curl exit codes were 0.
+
+| Host | HTTP status | Seconds through TLS setup |
+|---|---:|---:|
+| `account.apple.com` | 403 | 0.541 |
+| `idmsa.apple.com` | 200 | 0.487 |
+| `appleid.cdn-apple.com` | 302 | 0.126 |
+| `gsa.apple.com` | 404 | 0.577 |
+
+These were unauthenticated requests to the site roots. User `ctkd`
+reported 15 runs with signal 6.
+
 ### Replay a fresh bookmark on macOS
 
 [volume_replay](../scripts/route_a_volume_replay.m) accepts fixed system
@@ -244,7 +262,7 @@ ID. All 27 firmlink resolutions stayed stale through both re-creations.
 The 12 controls on `/`, Data and the two `System/Library` directories were
 fresh. In all six `parents` comparisons the parent ID matched the physical
 Data directory while `..` reached the System parent. `carbon private`
-returned 1. `FSPathMakeRef` succeeded for `/private` before and after
+returned 1 and the other 13 tests exited 0. `FSPathMakeRef` succeeded for `/private` before and after
 returning `-50` for `/` and Data. Neither failure reached `FSRefMakePath`.
 The probe completed without an abort. The original source in `42dc170`
 produced the tested executable with
