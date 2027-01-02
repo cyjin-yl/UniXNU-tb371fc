@@ -1,6 +1,6 @@
 # Sosetta：面向骁龙 870 的稀疏静态转译
 
-> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `84074b5611d9c972623804a88d04877cd2542249`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
+> **独立纯 Rust 仓库**：Sosetta 已拆分为零 Python、零外部 crate 依赖的独立公开仓库 [`cyjin-yl/sosetta`](https://github.com/cyjin-yl/sosetta)（锁定于 `upstream/sources.lock.json` `f15eb335e81e7047bbc3b45e0e66f5df3627b71b`，含纯 Rust `cache-cut --report-sizes` / `cache-translate --threads` / `cache-seal` / `cache-soft-links` / `build-macho-rt`、`sosetta-tables` 建表器，以及单一真相源 `configs/sosetta-targets.json` 与 `crates/sosetta-rt/include/sosetta_rt_{emulate,ffi,jit}.h`；内核/核心库与头文件保留 `BSD-2-Clause-Patent`，CLI 与建表工具为 `AGPL-3.0-only`）。本仓库作为纯消费侧通过 `SOSETTA_ROOT` / `SOSETTA_BIN` 消费该锁定仓库，原仓内重复的 Sosetta 源码、目标目录、运行时头文件、Python Mach-O 归档脚本与重复翻译夹具均已移除。
 
 下一步的方向是[透明转译](ROUTE_A_SOSETTA_TRANSPARENT.md)：程序文件和签名不变，读入代码页时才转译。
 
@@ -21,7 +21,7 @@
 - `cargo run --release --locked -p sosetta-core --example proof_frontier -- 16384 3` 分别测量独立函数和长依赖链的代码边界证明。长链是压力测试，只反映该阶段在这类输入上的开销。
 - `cargo run --release -p sosetta-accel --features std --example projection` 测试两种权重布局下的小批量半精度矩阵乘法。程序用标量有序乘加核对每个输出，再报告每次投影耗时。AArch64 用户态可运行时检测 FP16。调用方需要显式使用矩阵库，内核异常处理不调用它。
 
-## XNU 12377 透明运行时（84074b5）
+## XNU 12377 透明运行时（f15eb33）
 
 工作流从锁文件读取外部仓库和完整提交，校验 checkout 后设置 `SOSETTA_ROOT` 和 `SOSETTA_BIN`。内核只暂存外部 `sosetta_rt_ffi.h`，链接 `sosetta build-macho-rt` 审计过的归档。准备清单、头文件和运行时导出必须属于同一代。下文旧版探针的计数与整核链接记录只覆盖各自的历史输入。
 
@@ -105,7 +105,7 @@ Rosetta 2 把 x86-64 整体翻译成 arm64，地址全变，所以需要间接�
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_cnt`，覆盖两种位宽和全部寄存器组合，共 2,048 种编码。每个用例用 NOP 保留对照状态，再按位宽计算 `int.bit_count()` 作为目标寄存器的期望值。源模型缺少标量 CNT 时记录 `source_cnt_executed=false`。原指令须在目标上触发 SIGILL，改写后须与期望状态一致。
 
-锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/84074b5611d9c972623804a88d04877cd2542249/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
+锁定版本也优化了跳板查找和已证明页面的预热。XNU 的预热开关和 VM 接入条件保持原样。[上游位图基准](https://github.com/cyjin-yl/sosetta/blob/f15eb335e81e7047bbc3b45e0e66f5df3627b71b/docs/SM8250_CNT.md) 记录了 Linux 用户态 QEMU 的首轮和热态结果，以及按历史数据推算的单条指令成本。物理平板和 macOS 应用仍需单独测量。
 
 `scripts/sosetta_probe/run.py` 单列 `cssc_abs`，用有符号整数绝对值和位宽截断独立核对执行结果。若源模型对全部 ABS 均报告 SIGILL，记录 `source_abs_executed=false`，此时只有整数语义对照。测试仍要求各目标模型实际执行转译结果，且原指令均触发 SIGILL。历史计数和 C 运行时数据不包含这条 Rust 新规则。
 

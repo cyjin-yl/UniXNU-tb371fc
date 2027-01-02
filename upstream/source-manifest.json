@@ -52,7 +52,7 @@
     {
       "path": "NOTICE.md",
       "bytes": 4001,
-      "sha256": "bbf30542c26e98e4430fa8f63f08d9dc9e3b3a5f36a1dff6e5f123a773afc41e",
+      "sha256": "4e61e3b0c9389dc4d16153d81cb0123b1a80507daa7f6017f311af170a52302d",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
@@ -214,7 +214,7 @@
     {
       "path": "docs/SOSETTA.md",
       "bytes": 128819,
-      "sha256": "c097fc9860953d540c593ab6cdd009ecbf365835f5959d899c1ae5e14ed129dc",
+      "sha256": "35c9b888dda827ba86a34ee8477867abeec35ab10f55d81e6ddab0df0ba456c2",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
@@ -6915,7 +6915,7 @@
         }
       },
       "bytes": 51272,
-      "sha256": "7c92e5b6022eb70c629b20d1b37ace32a88fb3b6b21be22049de924d47ad72c5"
+      "sha256": "f06b5f08f12486c58219392cb49d6c8b3a7bed6ff5b96dca0657de1249c5a84e"
     },
     {
       "path": "tests/test_route_a_macos_service_probe.py",
@@ -7338,7 +7338,7 @@
     {
       "path": "upstream/sources.lock.json",
       "bytes": 2362,
-      "sha256": "ef71c94e836585b12e470165a985a90b687e967b9ee78146413f6a972bbd9542",
+      "sha256": "b0a7f89054d117184ef4cb0a6ef4c1b21288321a253f3a1d3c87555829ab4363",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
