@@ -325,3 +325,22 @@ the outcome unknown. The panic path skips the transport.
 The host test exercises each release failure, both together, missing
 mapping, a late request, timeout and a repeated shutdown. The images
 through `owner-smc-06` predate these diagnostics.
+
+On 2027-01-03 (UTC+8) the [owner-smc-07 tablet](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-07)
+reported one missing command completion during startup. Its last SD
+sample showed 4,751,369 KiB read and error 0. The polled console captured
+the following sequence on a normal Darwin restart.
+
+```text
+MACH Reboot
+[1014.661] RouteA SDCC2: shutdown isolated, ldoc9 and ldoc6 votes released
+```
+
+The Linux 7.3.11 menu returned 17 seconds after detach. At Linux time
+1.947809 s it found the card on the first probe. The preceding recovery
+restart and this return raised the total to 25 initial probes. Both
+negotiated SDR50 at 100 MHz, four lines, 1.80 V signalling and 2.9–3.0 V
+VDD, matched the full v83 digest and returned four zero error counters.
+The first observed successful release confirms the two RPMh completions.
+Pin voltage through the transition and a separate cold power-off test
+remain open.

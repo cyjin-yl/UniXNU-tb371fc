@@ -6,16 +6,16 @@ Updated on 2027-01-03.
 
 | Part | Linux reference | macOS state | Next step |
 |---|---|---|---|
-| Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. Brightness slider of System Settings sets the KTZ8866 (QEMU, 2027-01-01) | GPU copy of the frame, page flip; brightness on the tablet |
+| Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. GPU copy, [120 Hz AppKit callbacks](ROUTE_A_MACOS_METAL_BUNDLE.md#paired-refresh-measurements-on-owner-smc-06) and [backlight sleep and wake](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-07) observed. | Measure distinct displayed frames, repeat the high-refresh test and check slider response |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
 | Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). With it the pen moves the pointer and drags on the tablet, but at the wrong place: the driver took 20 units a pixel (`novatek,stylus-resol-double`) where the controller has the 10 of `novatek,super-resolution`, which comes first in the Linux driver. So the pointer went half the way. With the right scale the owner reports the pen as fixed on the tablet (2027-01-02 local time); pressure and tilt have not been looked at there yet. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
-| Keyboard cover, touchpad | `i2c-hid`, `0060` | The cover works on the tablet; events as for touch. QEMU: a command typed on the test keyboard ran in Terminal | A key on the tablet; touchpad gestures |
+| Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet. [Intermittent report descriptor timeout](#keyboard-cover-initialization) prevented publication on 3 of 11 boots. | Verify RESET completion, a physical key and touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet. `owner-smc-01` reports gauge and temperature data. Writable APFS Data and 100 MHz interrupt-driven SD reads work. [Orderly reboot checks](ROUTE_A_MICROSD_ROOTFS.md#warm-handoff-and-power-off-on-tb371fc-2027-01-02) | Clock offset, physical supply and signalling transitions during shutdown |
 | USB network | CDC-ECM gadget | Tablet. With `owner-smc-03`, macOS downloaded a 1,422,258-byte archive over IPv6 link-local TCP bound to `en1` alongside the USB console. Archive and executable digests matched, both signatures verified and the [Sosetta benchmark](https://github.com/cyjin-yl/sosetta/blob/48394c7424da99cfe547061aa80473d176db2076/docs/TRANSPARENT_RUNTIME.md#tb371fc-running-macos-273) ran. QEMU also configured DHCP and DNS. | Repeat across physical unplug and reconnect |
 | Wi-Fi | `ath11k` QCA6390 | Tablet. macOS reports Wi-Fi on `en2`. The new relay recovers after a radio cycle and the updated root obtains a default route. Two boots each logged three successful disassociation requests before stabilizing. | Identify the cause of the startup disassociations and test the Settings interface |
 | Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark (QEMU, 2026-12-31). macOS's display sleep switches the light off; the key or a touch wakes the display, and the lock screen can be unlocked (QEMU, 2026-12-31). No sleep of the machine: nothing could wake it | PSCI suspend with the key as wake source |
 | Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
-| Bluetooth | `hci_uart` QCA6390, UART6 | The QEMU model starts the stack. The tablet loads firmware for chip `0x400a0200`, ROM `0x200` and exposes `/dev/cu.BLTH`. On `owner-smc-05` the controller [rejects LE Scan Enable](#qca6390-scan-enable-on-the-tablet) with `0x12`. | Verify random address setup, sustained power-on and pairing |
+| Bluetooth | `hci_uart` QCA6390, UART6 | Tablet. On `owner-smc-07` the controller [accepted the initial scan and subsequent restarts](#qca6390-scan-enable-on-the-tablet). The same daemon remained active through display sleep and wake. | Pair a peripheral, use its profile and verify reconnect |
 | Cover switch | `0081`, `0082` | Written; protocol tested against a made-up DSP only (`package/MacSensors`) | The tablet's sensor files in the root; sleep on closing, once the machine can sleep |
 | Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | On the tablet the default input and output both report two channels at 48 kHz. `afplay` completed two seconds of silent 16-bit stereo PCM with status 0. | Audible output and microphone capture |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
@@ -65,6 +65,43 @@ address initialization for the captured request. The [controller
 model test](../tests/test_route_a_bluetooth_model.py) repeats the
 four trials over a local socket pair. Extended scans still receive
 the model's fixed reply.
+
+The `owner-smc-07` kernel includes `7550cdf`. On the tablet, the first
+open reset the chip and closed with no unread data. The next daemon run
+kept the port open. The first passive scan used the same parameters and
+enable flags as the failed trial.
+
+| HCI command | Driver-originated | Completion status | Command credits |
+|---|---|---|---:|
+| `200b` set scan parameters | No | `00` | 1 |
+| `2005` set random address | Yes | `00` | 1 |
+| `200c` enable scan | No | `00` | 1 |
+
+The first snapshot counted 155 legacy advertising reports. The next
+256-record window, sampled 471 seconds later, contained 43 successful
+enables and 42 successful disables. Every one of its 128 parameter and
+enable command completions returned `00`. At 14 min 59 s of process
+uptime the same `bluetoothd` had used 5.19 CPU seconds. The controller
+history counted 3,834 legacy advertising reports, zero extended reports
+and zero stray bytes. Counts include repeats. The test recorded no
+nearby device names, addresses or advertising contents.
+
+## Keyboard cover initialization
+
+The 11 tablet starts from the SD shutdown trial through `owner-smc-07`
+all returned length 9 on the first two-byte read after HID RESET. Eight
+went on to read a 604-byte report descriptor and publish a keyboard.
+One `owner-smc-04` start, the `owner-smc-06` refresh start and `owner-smc-07`
+reported a descriptor read timeout (`-6`) and length zero. The last had a
+32-byte maximum input length and no cover keyboard or touchpad in IORegistry.
+
+`62e3577` drains complete input frames while waiting for the zero-length
+RESET completion, records the pending count, and retries a descriptor
+timeout at most twice if SE13 is idle and both FIFOs are empty. The
+[host replay](../tests/test_route_a_tb371fc_i2c.py) includes pending
+input before the sentinel, a quiet or stuck line, a malformed report,
+repeated timeouts and a busy controller. The association between pending
+input and a timeout still needs a physical comparison.
 
 ## Interrupts
 

@@ -150,6 +150,25 @@ USB 模块加载，`PerfPowerServices` 同一进程 211 秒内从 6.22 增至 10
 `PerfPowerServices` 同一进程运行 314 秒累计使用 9.02 CPU 秒。
 `bluetoothd` 已启动 24 次。两个镜像均早于蓝牙地址修复与 SD 关机诊断。
 
+### owner-smc-07
+
+2027-01-03（UTC+8）以单次菜单项启动。集合 142,819,328 字节，SHA-256 为
+`10c5ee7d48dc74d6284eb32a13907142833c6804c1aee467972111c9f19b9f47`，
+启动镜像 38,715,392 字节，SHA-256 为
+`a2af2507c4c20ce732212d1e76737ed19dd79561e0d7197afe96d5c8eeea772e`。
+第 93 秒已有 Finder、Dock、SystemUIServer 和 WindowServer，累计第 11 次自动登录。
+Wi-Fi 在 `en2` 取得默认路由。`PerfPowerServices` 运行 935 秒，累计使用 12.44 CPU 秒。
+
+`pmset displaysleepnow` 返回 0，驱动报告 `off (4), status 0`。息屏约四分钟后
+CPU 45.1 °C、GPU 41.7 °C、电池 30.25 °C、3,633 mV、−969 mA。
+测试键盘按下和释放 Shift 后驱动报告 `on (0), status 0`。
+登录窗口仍锁定，经正常解锁回到原本地会话。Wi-Fi 仍有租约，
+[蓝牙进程](ROUTE_A_MACOS_PERIPHERALS_PLAN.md#qca6390-scan-enable-on-the-tablet)
+跨息屏和亮屏保持运行。此次验证覆盖显示器休眠，整机挂起和唤醒另需验证。
+
+测试还复现了[键盘盖启动超时](ROUTE_A_MACOS_PERIPHERALS_PLAN.md#keyboard-cover-initialization)。
+本次系统经正常重启返回 recovery，首次收到两路 [SD 关机应答](ROUTE_A_MICROSD_ROOTFS.md#reading-the-final-sdcc2-result)。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
