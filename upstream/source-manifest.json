@@ -7863,8 +7863,8 @@
     },
     {
       "path": "package/QcaWifi/Airport.c",
-      "sha256": "5a569380ac701030b441d006accebefd8beda5d5992a4b45a44e3feba6140a72",
-      "bytes": 14745,
+      "sha256": "15c74f153cfc1ba7e2ada4e8b21f4ea3dae87e5f67649a5aebc66fb1a8fb091f",
+      "bytes": 14906,
       "component": "route-a-macos"
     },
     {
