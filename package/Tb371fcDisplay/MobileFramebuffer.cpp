@@ -88,34 +88,48 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     uint32_t rateLimit, frameRegister;
     uint64_t windowStart, maxPresent, presentTotal;
     uint32_t windowSwaps, windowOver, windowUnchanged, windowLate;
+    void resetWindow(uint64_t startNs) {
+        windowStart = startNs;
+        maxPresent = presentTotal = 0;
+        windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+    }
     void sampleCadence() {
         uint64_t nowNs = 0;
         absolutetime_to_nanoseconds(mach_absolute_time(), &nowNs);
         uint32_t frames = 0;
-        const bool valid = load<uint32_t>(this, kPowerState) && dpuRead32(this, frameRegister, &frames);
+        const bool powered = load<uint32_t>(this, kPowerState) != 0;
+        const bool valid = powered && dpuRead32(this, frameRegister, &frames);
+        const uint64_t elapsed = cadence.seeded ? nowNs - cadence.start_ns : 0;
+        const uint32_t delta = cadence.seeded && valid ? frames - cadence.frames : 0;
         const uint32_t oldHz = cadence.hz;
         const uint32_t hz = tb371fc_cadence_sample(&cadence, rateLimit, nowNs, valid, frames);
         if (hz != oldHz) {
             clock_interval_to_absolutetime_interval(1000000000u / hz, 1, &interval);
-            IOLog("TB FB: work-loop %u Hz, DPU counter %u valid %u\n", hz, frames, unsigned(valid));
+            IOLog("TB FB: work-loop %u Hz, DPU counter %u valid %u, sample %llu us %u frames\n",
+                hz, frames, unsigned(valid), elapsed / 1000, delta);
+        }
+        if (!powered) {
+            resetWindow(0);
+            return;
         }
         if (!windowStart) windowStart = nowNs;
         if (nowNs - windowStart >= 10000000000ull) {
             uint64_t totalNs = 0, maxNs = 0;
             absolutetime_to_nanoseconds(presentTotal, &totalNs);
             absolutetime_to_nanoseconds(maxPresent, &maxNs);
-            IOLog("TB FB: window %llu us, tick %u Hz, counter %u valid %u, %u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us\n",
-                (nowNs - windowStart) / 1000, hz, frames, unsigned(valid), windowSwaps, windowUnchanged, windowLate,
+            // Subtract whole-microsecond endpoints so the reader can check continuity exactly.
+            const uint64_t endUs = nowNs / 1000;
+            IOLog("TB FB: window %llu us, end %llu us, tick %u Hz, counter %u valid %u, "
+                "%u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us\n",
+                endUs - windowStart / 1000, endUs, hz, frames, unsigned(valid), windowSwaps, windowUnchanged, windowLate,
                 windowOver, totalNs / 1000, maxNs / 1000);
-            windowStart = nowNs;
-            maxPresent = presentTotal = 0;
-            windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+            resetWindow(nowNs);
         }
     }
     uint32_t width, height, panelStride, reported;
     uint32_t presents, unchanged, engineCopies, late;
     uint64_t copyTime, statsAt;
-    bool armed;
+    bool frameArmed;
     // What a copied frame was made of. WindowServer shows the same surfaces again and again; the seeds change with every write of
     // a processor, the count with every submission to the GPU.
     struct Frame {
@@ -170,18 +184,31 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
 
     void arm() {
-        if (!blank || armed) return;
-        const uint64_t now = mach_absolute_time();
-        next = tb371fc_next_blank(next, now, interval);
-        armed = true;
-        blank->wakeAtTime(next);
+        if (!blank || frameArmed) return;
+        // A swap or fence notification replaces any pending idle sample.
+        const uint64_t deadline = tb371fc_next_blank(next, mach_absolute_time(), interval);
+        if (blank->wakeAtTime(deadline) == kIOReturnSuccess) {
+            next = deadline;
+            frameArmed = true;
+        }
     }
-    static void blankFired(OSObject *owner, IOTimerEventSource *) {static_cast<Tb371fcMobileFramebuffer *>(owner)->verticalBlank();}
+    static void blankFired(OSObject *owner, IOTimerEventSource *) {static_cast<Tb371fcMobileFramebuffer *>(owner)->timerFired();}
+    void timerFired() {
+        const bool frame = frameArmed;
+        frameArmed = false;
+        if (rateLimit) sampleCadence();
+        if (frame) verticalBlank();
+        else if (load<void *>(this, kVsyncClients)) arm();
+
+        // Keep the counter fresh without polling fences or advancing the frame phase.
+        // A family callback inside verticalBlank may already have armed the next frame.
+        if (blank && !frameArmed && rateLimit && load<uint32_t>(this, kPowerState)) {
+            blank->setTimeoutMS(500);
+        }
+    }
     bool ready(void *request) {return request && load<uint32_t>(this, kPowerState) && check_swap_unblocked_gated(request);}
 
     void verticalBlank() {
-        armed = false;
-        if (rateLimit) sampleCadence();
         retirePreviousDpuSurface();
         if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
             void *following = load<void *>(request, kNext);
@@ -526,8 +553,9 @@ public:
         PE_parse_boot_argn("tb371fc-display-hz", &rateLimit, sizeof(rateLimit));
         if (rateLimit != 90 && rateLimit != 120 && rateLimit != 144) rateLimit = 0;
         cadence = {};
-        next = windowStart = maxPresent = presentTotal = 0;
-        windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+        frameArmed = false;
+        next = 0;
+        resetWindow(0);
         if (dpuFlip || rateLimit) {
             IODeviceMemory *mdss = IODeviceMemory::withRange(TB371FC_MDSS_BASE, TB371FC_MDSS_MMIO_SIZE);
             if (mdss) dpuMmio = mdss->map(kIOMapAnywhere | kIOMapInhibitCache);
@@ -638,8 +666,10 @@ public:
     bool verify_swap(void *) override {return true;}
     void swap_begin_gated() override {arm();}
     int do_power_state_change_gated() override {
-        store(this, kPowerState, load<uint32_t>(this, kPowerTarget));
-        tb371fc_backlight_display(load<uint32_t>(this, kPowerTarget) != 0);    // the pipe and the panel go on; the user sees them dark
+        const uint32_t target = load<uint32_t>(this, kPowerTarget);
+        store(this, kPowerState, target);
+        if (rateLimit && !target) sampleCadence(); // Invalidate even if power returns before the next tick.
+        tb371fc_backlight_display(target != 0);    // the pipe and the panel go on; the user sees them dark
         arm();
         return kIOReturnSuccess;
     }
