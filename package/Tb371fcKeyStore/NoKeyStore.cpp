@@ -5,13 +5,16 @@
 // The one question that has an answer is the state of the "SIDP" protection of the system volume. The library knows kIOReturnUnsupportedMode as
 // the answer of a Mac that has no such protection, which is true here.
 // The first requests of each program are logged with their numbers only, as the work list for a real software key store.
+#include <IOKit/IOKitKeys.h>
 #include <IOKit/IOLib.h>
 #include <IOKit/IOPlatformExpert.h>
 #include <IOKit/IOUserClient.h>
 #include <kern/startup.h>
 #include <pexpert/pexpert.h>
+#include <sys/proc.h>
 
 namespace {
+constexpr uint32_t kOpen = 0;               // opens the connection, nothing else; the library gives up at once if it fails
 constexpr uint32_t kVolume = 0x54;          // the selector of every operation on a FileVault volume, the first number is the operation
 constexpr uint64_t kSidpStatus = 0x1a;
 constexpr unsigned kLogged = 96;
@@ -60,6 +63,7 @@ public:
     IOReturn externalMethod(uint32_t selector, IOExternalMethodArguments *arguments, IOExternalMethodDispatch *, OSObject *, void *) override {
         const uint64_t first = arguments && arguments->scalarInputCount ? arguments->scalarInput[0] : 0;
         const bool operation = selector == kVolume;                     // another selector's first number may be a handle
+        if (selector == kOpen) return kIOReturnSuccess;
         note(name, selector, operation ? first : 0);
         return operation && first == kSidpStatus ? kIOReturnUnsupportedMode : kIOReturnUnsupported;
     }
