@@ -16,6 +16,31 @@ Files of the own tree, none of them in this repository:
 | `/usr/local/lib/mcp-relay/node` | `bin/node` of `node-v24.24.0-darwin-arm64.tar.xz` from nodejs.org, checked against its `SHASUMS256.txt` |
 | `/usr/local/lib/mcp-relay/cli.cjs` | `dist/cli.cjs` of the npm package `@cyjin/mcp-relay` 0.1.15 |
 
+## Wi-Fi selection and recovery
+
+While `wifi` is present, the relay checks the hardware ports every five seconds. On the reported v83 layout,
+`networksetup -listallhardwareports` pairs Ethernet Adapter with `en1` and Wi-Fi with `en2`. The relay follows the
+Wi-Fi record across renumbering. It reads the values under localized labels and accepts both `:` and `：`.
+
+If the port list is unavailable, `ifconfig -av` can identify a single wireless interface. An older root can also have
+just `en0` and a running QCA driver. For that layout the relay checks for the built-in `Tb371fcEthernet` interface
+in IOKit or the early driver's direct registration outside both IOKit and the hardware port list. It skips ambiguous
+devices, wired adapters and the USB cable's fixed MAC, including the simulated Wi-Fi mode.
+
+The relay waits when Wi-Fi is switched off, the driver is starting or stopped, or a power reply is unrecognized.
+It requests the C locale and recognizes English and Chinese power replies. When the power query is unavailable,
+the QCA driver must report `running`. The relay reads only the first line of `debug.tb371fc_wifi` for driver state.
+
+| Observation | Relay action |
+|---|---|
+| Associated at startup or after a rewrite of the same network name | Adopt the link, even when the current name is hidden. |
+| Associated with only IPv6, a link-local address or no address | Request DHCP on that interface and retry after 30 seconds if needed. |
+| Disconnected | Bring up the interface and send the two-line profile to `tablet-wifi-join` on standard input. Retry after 30 seconds while disconnected. |
+| The owner changes the network name during a live connection | Try the new name once unless already associated with it. If the switch fails, keep the working link. |
+
+Run `python3 -B tests/test_route_a_mac_relay.py -v` from the repository root. The fixture runs the Wi-Fi loop with
+synthetic command output and a simulated clock. Physical v83 recovery and power cycling still need device verification.
+
 ## State
 
 QEMU, 2027-01-01: the root's own `node` runs JavaScript (`v24.24.0 arm64`). `cli.cjs --version` answers 0.1.15.

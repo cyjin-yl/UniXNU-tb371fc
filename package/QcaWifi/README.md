@@ -11,7 +11,7 @@ from an unchanged checkout, against OpenBSD's own headers; the two places that d
 |---|---|
 | `Host.h` | about 30 functions between the two kernels, with neither kernel's types |
 | `Shim.c` | the part of OpenBSD's kernel that the driver calls (mbuf pools, bus_dma, PCI, timeouts, tasks, sleep, ifnet), on `Host.h` |
-| `Host.c` | xnu's side: PCIe power and link, BAR, MSI, SMMU, memory, threads, the network card (`EthernetPort.cpp`; configd names it `en0`), sysctls |
+| `Host.c` | xnu's side: PCIe power and link, BAR, MSI, SMMU, memory, threads, the network card (`EthernetPort.cpp`, with a [unit assigned by configd](../MacRelay/README.md#wi-fi-selection-and-recovery)), sysctls |
 | `symbols.txt` | external names of the OpenBSD part; they get the prefix `obsd_` because xnu has many of them too |
 | `../../scripts/route_a_native_wifi.py` | gets the pinned OpenBSD commit; compile commands |
 
