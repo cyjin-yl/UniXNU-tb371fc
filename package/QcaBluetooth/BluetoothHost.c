@@ -21,6 +21,7 @@
 #include <sys/ioctl.h>
 #include <sys/param.h>
 #include <sys/proc.h>
+#include <sys/random.h>
 #include <sys/select.h>
 #include <sys/sysctl.h>
 #include <sys/systm.h>
@@ -100,6 +101,22 @@ extern vm_offset_t ml_io_map(vm_offset_t physical, vm_size_t size);
 
 bool bluetooth_port_publish(void);   // BluetoothPort.cpp
 
+enum {
+    HCI_RESET = 0x0c03, READ_COMMANDS = 0x1002, READ_ADDRESS = 0x1009,
+    LE_RANDOM_ADDRESS = 0x2005, LE_SCAN_PARAMETERS = 0x200b, LE_SCAN_ENABLE = 0x200c,
+    COMPLETE = 0x0e, STATUS = 0x0f,
+};
+
+/* One opportunity per successful host Reset. A host address command or another LE role owns the address thereafter. */
+struct scan_start {
+    uint16_t pending;
+    uint8_t credit;
+    bool ready, supported, distinct, passive;
+    uint8_t random[6];
+    bool waiting, complete;
+    uint8_t held[7], held_size;                                                /* one possible private H4 completion */
+};
+
 static LCK_GRP_DECLARE(group, "tb371fc-bluetooth");
 static LCK_MTX_DECLARE(lock, &group);                                           /* the ring and the state */
 static LCK_MTX_DECLARE(sending, &group);                                        /* acquired before lock when both are needed */
@@ -109,9 +126,11 @@ static struct {
     unsigned tx_words, rx_words, sampling;
     uint8_t ring[RING];
     uint32_t in, out;                                                           /* they only grow */
-    bool open, failed;
+    bool open, failed, qca6390;
     bool starting, silent;                                                      /* setup() has the engine; the chip needs it again */
     struct qca_bluetooth_monitor rx, tx;
+    struct scan_start scan;                                                    /* protected by lock */
+    uint8_t prefix[6], prefix_size;                                             /* under sending, before anything reaches the wire */
     bool awake, asked_awake;                                                    /* the chip listens; it wants to know if we do */
     uint64_t used;                                                              /* when a byte last came or went */
     uint64_t asked;                                                             /* command submitted since the last H4 input, or 0 */
@@ -139,7 +158,7 @@ static uint64_t milliseconds(void)
 
 /* Keep recent records across daemon exits. Format a snapshot outside the UART lock. */
 enum {HISTORY = 256};
-enum activity {OPENED, CLOSED, SUBMITTED, RECEIVED, TX_ERROR, SILENCE, WAKE_ERROR};
+enum activity {OPENED, CLOSED, SUBMITTED, RECEIVED, TX_ERROR, SILENCE, WAKE_ERROR, ADDRESS_TX, ADDRESS_RX, ADDRESS_TIMEOUT};
 struct hci_entry {
     uint64_t ms;
     enum activity action;
@@ -192,7 +211,7 @@ static int hci_history_read SYSCTL_HANDLER_ARGS
 {
 #pragma unused(arg1, arg2, oidp)
     enum {SIZE = 256 + HISTORY * 224};
-    static const char *const names[] = {"open", "close", "tx", "rx", "tx_error", "silence", "wake_error"};
+    static const char *const names[] = {"open", "close", "tx", "rx", "tx_error", "silence", "wake_error", "tx", "rx", "address_timeout"};
     struct hci_history *copy = kalloc_data(sizeof(*copy), Z_WAITOK);
     if (!copy) {
         return ENOMEM;
@@ -212,8 +231,11 @@ static int hci_history_read SYSCTL_HANDLER_ARGS
     for (uint64_t i = copy->total > HISTORY ? copy->total - HISTORY : 0; i < copy->total; i++) {
         const struct hci_entry *entry = &copy->entries[i % HISTORY];
         used += scnprintf(text + used, SIZE - used, "%llu %s", (unsigned long long)entry->ms, names[entry->action]);
-        if (entry->action == SUBMITTED || entry->action == RECEIVED) {
+        if (entry->action == SUBMITTED || entry->action == RECEIVED || entry->action == ADDRESS_TX || entry->action == ADDRESS_RX) {
             used += describe_hci(text + used, SIZE - used, &entry->record);
+            if (entry->action == ADDRESS_TX || entry->action == ADDRESS_RX) {
+                used += scnprintf(text + used, SIZE - used, " driver=1");
+            }
         } else if (entry->action == CLOSED || entry->action == SILENCE) {
             used += scnprintf(text + used, SIZE - used, " unread=%u", entry->queued);
         }
@@ -310,12 +332,148 @@ static int engine_speed(__unused void *context, uint32_t baud)
     return 0;
 }
 
+/* Core Vol 6 Part B 1.3.2.2. Compare against the host's existing Read BD_ADDR response as it
+ * passes the receiver. Never copy the public address into the monitor or the history. */
+static bool new_private_address(uint8_t address[6])
+{
+    for (unsigned attempt = 0; attempt < 4; attempt++) {
+        read_random(address, 6);
+        address[5] &= 0x3f;
+        unsigned ones = address[5], zeros = address[5] ^ 0x3f;
+        for (unsigned i = 0; i < 5; i++) {
+            ones |= address[i];
+            zeros |= address[i] ^ 0xff;
+        }
+        if (ones && zeros) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Track only the serialized startup sequence. Unknown LE activity, a host Set Random Address,
+ * an earlier Enable or overlapping commands all give address management back to the host. */
+static void scan_command(const struct qca_bluetooth_record *r)
+{
+    struct scan_start *s = &port.scan;
+    if (port.qca6390 && r->opcode == HCI_RESET && !r->length) {
+        *s = (struct scan_start){.pending = HCI_RESET};
+        return;
+    }
+    if (!s->ready || s->pending || !s->credit || s->passive || r->opcode == HCI_RESET) {
+        *s = (struct scan_start){0};
+        return;
+    }
+    switch (r->opcode) {
+    case READ_ADDRESS:
+        s->distinct = false;
+        if (r->length || !new_private_address(s->random)) {
+            *s = (struct scan_start){0};
+            return;
+        }
+        break;
+    case LE_SCAN_PARAMETERS:
+        if (r->count != 7 || r->data[0] != 0 || r->data[5] != 1 || r->data[6] != 0) {
+            *s = (struct scan_start){0};
+            return;
+        }
+        break;
+    case 0x2001: case 0x2002: case 0x2003: case 0x2007: case 0x200f: case 0x201c:
+    case 0x2024: case 0x202f: case 0x2031: case 0x080f:
+        break;                                                                  /* masks, reads and default parameters */
+    default:
+        if ((r->opcode >> 10) != 3 && (r->opcode >> 10) != 4) {
+            *s = (struct scan_start){0};
+            return;
+        }
+    }
+    s->pending = r->opcode;
+    s->credit--;
+}
+
+static void scan_reply(const struct qca_bluetooth_record *r)
+{
+    struct scan_start *s = &port.scan;
+    if (r->event == 0x10) {                                                     /* Hardware Error */
+        *s = (struct scan_start){0};
+        return;
+    }
+    if (r->event != COMPLETE && r->event != STATUS) {
+        return;
+    }
+    s->credit = r->credit;
+    if (!r->opcode || s->waiting) {
+        return;                                                                 /* credit update or unrelated response */
+    }
+    if (s->pending != r->opcode || r->event != COMPLETE || r->length < 4 || r->status) {
+        *s = (struct scan_start){0};
+        return;
+    }
+    s->pending = 0;
+    if (r->opcode == HCI_RESET) {
+        s->ready = r->length == 4;
+    } else if (r->opcode == READ_COMMANDS) {
+        s->supported = r->count == 64 && (r->data[25] & 0x10);
+    } else if (r->opcode == READ_ADDRESS) {
+        s->distinct = s->distinct && r->length == 10;
+    } else if (r->opcode == LE_SCAN_PARAMETERS) {
+        s->passive = r->length == 4 && s->supported && s->distinct;
+    }
+}
+
+/* Hold only the prefix of a possible private completion. A short FIFO read must never
+ * expose half of it to a reader. Forward every unrelated event, including credit updates. */
+static bool address_reply(uint8_t byte, bool boundary, int what)
+{
+    struct scan_start *s = &port.scan;
+    if (!s->waiting || s->complete || (!s->held_size && !(boundary && byte == QCA_HCI_EVENT))) {
+        return false;
+    }
+    s->held[s->held_size++] = byte;
+    if (s->held_size < 3) {
+        return true;
+    }
+    if ((s->held[1] == COMPLETE || s->held[1] == STATUS) && s->held[2] == 4) {
+        if (s->held_size < sizeof(s->held)) {
+            return true;
+        }
+        const struct qca_bluetooth_record *r = &port.rx.record;
+        if (what == QCA_HCI_EVENT && r->opcode == LE_RANDOM_ADDRESS) {
+            remember(ADDRESS_RX, r);
+            s->held_size = 0;
+            s->credit = r->credit;
+            s->complete = r->event == COMPLETE || r->status != 0;
+            return true;
+        }
+    }
+    /* Forward the prefix here and let sort handle the current byte normally. */
+    for (unsigned i = 0; i + 1 < s->held_size; i++) {
+        port.ring[port.in++ % RING] = s->held[i];
+    }
+    s->held_size = 0;
+    return false;
+}
+
 /* One byte for the program, unless it is one of the in-band sleep. */
 static void sort(uint8_t byte)
 {
-    const int what = port.starting ? 0 : qca_bluetooth_observe(&port.rx, byte);
+    if (port.starting) {
+        port.ring[port.in++ % RING] = byte;
+        return;
+    }
+    const bool boundary = !port.rx.stream.kind;
+    const uint32_t left = port.rx.stream.left;
+    const struct qca_bluetooth_record *r = &port.rx.record;
+    if (port.scan.pending == READ_ADDRESS && port.rx.stream.kind == QCA_HCI_EVENT && left && left <= 6 &&
+        r->event == COMPLETE && r->opcode == READ_ADDRESS && r->length == 10 && !r->status) {
+        port.scan.distinct |= port.scan.random[6 - left] != byte;
+    }
+    const int what = qca_bluetooth_observe(&port.rx, byte);
+    if (address_reply(byte, boundary, what)) {
+        return;
+    }
     if (what == QCA_HCI_EVENT) {
-        const struct qca_bluetooth_record *r = &port.rx.record;
+        scan_reply(r);
         if (r->event == 0x3e && r->status == 0x02) {
             history.reports++;
         } else if (r->event == 0x3e && r->status == 0x0d) {
@@ -344,7 +502,7 @@ static bool collect(void)
 {
     const uint32_t before = port.in;
     uint32_t four;
-    for (unsigned count; RING - (port.in - port.out) >= 4 && (count = take(&four)); ) {
+    for (unsigned count; RING - (port.in - port.out) >= 4u + port.scan.held_size && (count = take(&four)); ) {
         for (unsigned i = 0; i < count; i++) {
             sort((uint8_t)(four >> 8 * i));
         }
@@ -573,7 +731,7 @@ static void watch(__unused void *argument, __unused wait_result_t result)
             tell_silence();
         }
         uint32_t pause = now - port.used < 1000 ? 1000 : port.open ? 5000 : 100000;
-        const bool full = RING - (port.in - port.out) < 4;
+        const bool full = RING - (port.in - port.out) < 4u + port.scan.held_size;
         if (port.asked_awake && !port.tx.stream.kind) {
             lck_mtx_unlock(&lock);
             lck_mtx_lock(&sending);
@@ -625,6 +783,7 @@ static int setup(void)
     if (error) {
         pin(21, 1u << 9 | 7u << 6 | 3u, 0);
     } else {
+        port.qca6390 = version.soc == 0x400a0200 && version.rom == 0x0200;
         printf("BLUETOOTH: chip %#x, ROM %#x, patched, on /dev/cu.BLTH\n", version.soc, version.rom);
     }
     return error;
@@ -640,6 +799,8 @@ static int device_open(__unused dev_t device, __unused int flags, __unused int t
         error = EBUSY;
     } else {
         port.open = true;
+        port.scan = (struct scan_start){0};
+        port.prefix_size = 0;
         again = port.starting = port.failed || port.silent;
         port.failed = port.silent = false;
         port.asked = 0;
@@ -677,6 +838,10 @@ static int device_close(__unused dev_t device, __unused int flags, __unused int 
     if (port.tx.stream.kind) {
         port.failed = true;                                                     /* a new client cannot resume a partial H4 packet */
     }
+    port.prefix_size = 0;
+    if (!port.scan.waiting) {
+        port.scan = (struct scan_start){0};
+    }
     port.open = false;
     wakeup(&port);
     selwakeup(&port.waiting);
@@ -701,6 +866,108 @@ static int device_read(__unused dev_t device, struct uio *uio, int flags)
     return error ? error : uiomove((char *)part, (int)count, uio);
 }
 
+/* With sending held, the receiver may still run. Use its normal parser and answer crossed IBS WAKEs here.
+ * Preserve the controller's outcome even when it rejects the private command. The host still gets the real
+ * answer to its unchanged Enable. On loss of command credit, fail the write and recover on the next open. */
+static int prepare_scan(void)
+{
+    struct scan_start *s = &port.scan;
+    const uint64_t since = milliseconds();
+    bool sent = false;
+    for (;;) {
+        lck_mtx_lock(&lock);
+        (void)gather();
+        const bool answer = port.asked_awake;
+        if (!s->passive) {
+            lck_mtx_unlock(&lock);
+            return EIO;
+        }
+        if (s->complete && s->credit && !answer) {
+            *s = (struct scan_start){0};
+            lck_mtx_unlock(&lock);
+            return 0;
+        }
+        if (milliseconds() - since >= 2000) {
+            remember(ADDRESS_TIMEOUT, NULL);
+            lck_mtx_unlock(&lock);
+            return ETIMEDOUT;
+        }
+        if (!sent && s->credit && !answer && !port.rx.stream.kind) {
+            uint8_t command[10] = {QCA_HCI_COMMAND, LE_RANDOM_ADDRESS & 0xff, LE_RANDOM_ADDRESS >> 8, 6};
+            memcpy(command + 4, s->random, 6);
+            memset_s(s->random, sizeof(s->random), 0, sizeof(s->random));
+            s->waiting = sent = true;
+            s->credit--;
+            remember(ADDRESS_TX, &(struct qca_bluetooth_record){.opcode = LE_RANDOM_ADDRESS, .length = 6});
+            lck_mtx_unlock(&lock);
+            const int error = engine_send(NULL, command, sizeof(command));
+            memset_s(command, sizeof(command), 0, sizeof(command));
+            if (error) {
+                return error;
+            }
+            continue;
+        }
+        lck_mtx_unlock(&lock);
+        if (answer && answer_wake()) {
+            return EIO;
+        }
+        nap(200);
+    }
+}
+
+static int send_host(const uint8_t *part, size_t count)
+{
+    /* Arm before dispatch: watch may receive an answer before engine_send returns. */
+    lck_mtx_lock(&lock);
+    port.used = milliseconds();
+    for (size_t i = 0; i < count; i++) {
+        if (qca_bluetooth_observe(&port.tx, part[i]) == QCA_HCI_COMMAND) {
+            remember(SUBMITTED, &port.tx.record);
+            scan_command(&port.tx.record);
+            if (port.tx.record.opcode != QCA_HCI_HOST_COMPLETED_PACKETS && !port.asked) {
+                port.asked = port.used;
+            }
+        }
+    }
+    lck_mtx_unlock(&lock);
+    return engine_send(NULL, part, count);
+}
+
+/* After a successful passive Scan Parameters with Own_Address_Type=random, look ahead at the
+ * next command only. Hold a split Enable until its last byte. No fragment goes out ahead of 2005. */
+static int write_h4(const uint8_t *part, size_t count)
+{
+    static const uint8_t enable[] = {QCA_HCI_COMMAND, LE_SCAN_ENABLE & 0xff, LE_SCAN_ENABLE >> 8, 2, 1};
+    lck_mtx_lock(&lock);
+    const bool candidate = port.scan.passive && !port.tx.stream.kind;
+    lck_mtx_unlock(&lock);
+    if (!port.prefix_size && (!candidate || *part != QCA_HCI_COMMAND)) {
+        return send_host(part, count);
+    }
+    while (count) {
+        const unsigned i = port.prefix_size++;
+        port.prefix[i] = *part++;
+        count--;
+        if (i < sizeof(enable) && port.prefix[i] == enable[i]) {
+            continue;
+        }
+        const size_t length = port.prefix_size;
+        port.prefix_size = 0;
+        if (candidate && i == sizeof(enable) && port.prefix[i] <= 1) {
+            const int error = prepare_scan();
+            if (error) {
+                return error;
+            }
+        }
+        const int error = send_host(port.prefix, length);
+        if (error || !count) {
+            return error;
+        }
+        return send_host(part, count);
+    }
+    return 0;
+}
+
 static int device_write(__unused dev_t device, struct uio *uio, __unused int flags)
 {
     uint8_t part[512];
@@ -721,26 +988,13 @@ static int device_write(__unused dev_t device, struct uio *uio, __unused int fla
         if (error) {
             break;
         }
-        /* A command can span writes or share a write with data. Arm before dispatch: watch may receive the answer
-         * before engine_send returns. The silence detector deliberately measures all H4 input, not command status. */
-        lck_mtx_lock(&lock);
-        port.used = milliseconds();
-        for (int i = 0; i < count; i++) {
-            if (qca_bluetooth_observe(&port.tx, part[i]) == QCA_HCI_COMMAND) {
-                remember(SUBMITTED, &port.tx.record);
-                if (port.tx.record.opcode != QCA_HCI_HOST_COMPLETED_PACKETS && !port.asked) {
-                    port.asked = port.used;
-                }
-            }
-        }
-        lck_mtx_unlock(&lock);
-        if ((error = engine_send(NULL, part, (size_t)count))) {
+        if ((error = write_h4(part, (size_t)count))) {
             port.failed = true;                                                 /* until it is opened again */
             lck_mtx_lock(&lock);
             port.asked = 0;
             remember(TX_ERROR, NULL);
             lck_mtx_unlock(&lock);
-            printf("BLUETOOTH: the chip takes nothing any more\n");
+            printf("BLUETOOTH: H4 write failed, error %d\n", error);
         }
     }
     if (!error) {
