@@ -74,6 +74,10 @@ ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk"
 cc -fobjc-arc -fblocks -O1 -w -c "$here/symbol_check.m" -o "$out/symbol_check.o"
 ${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/symbol_check" \
   "$out/symbol_check.o" -framework Foundation -framework CoreGraphics -framework CoreFoundation -lobjc -lSystem
+# Screen limits and display-link timing in a logged-in GUI session
+cc -fobjc-arc -fblocks -O2 -c "$here/display_refresh_check.m" -o "$out/display_refresh_check.o"
+${LD:-ld64.lld} -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -dead_strip -o "$out/tree/usr/local/bin/display_refresh_check" \
+  "$out/display_refresh_check.o" -framework Foundation -framework CoreGraphics -framework CoreFoundation -framework IOKit -lobjc -lSystem
 # the shaders of metal_check: metal_check /usr/local/share/a650_compute.metallib /usr/local/share/a650_draw.metallib
 mkdir -p "$out/tree/usr/local/share"
 ${LLVM_AS:-llvm-as} "$here/a650_draw.ll" -o "$out/a650_draw.bc"

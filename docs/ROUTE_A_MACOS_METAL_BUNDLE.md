@@ -389,7 +389,7 @@ composition before the next fallback.
 
 With the native display enabled at the panel size, `tb371fc-display-hz=144` opts into measuring the already running DPU interface. The driver matches the boot framebuffer to its active pipe. No DSI clock changes are made. Page flips remain a separate opt-in. Without this option the work loop keeps its original 60 Hz timer.
 
-The work loop begins at 60 Hz. Two consecutive frame-counter windows of 0.5 to 2 seconds must agree on 90, 120 or 144 Hz within the selected cap. A missing counter, a stale sample or an unrecognized rate returns the timer to 60 Hz. The other accepted caps are 90 and 120. Use the 120 Hz panel mode for pen tests where the controller needs it. A timer cap alone cannot change the panel mode.
+The default work loop begins at 60 Hz. Two consecutive frame-counter windows of 0.5 to 2 seconds must agree on 90, 120 or 144 Hz within the selected cap. A missing counter, a stale sample or an unrecognized rate returns the timer to 60 Hz. The other accepted caps are 90 and 120. Use the 120 Hz panel mode for pen tests where the controller needs it. A timer cap alone cannot change the panel mode.
 
 With measurement enabled and the display powered, the same timer samples the counter
 every 500 ms when there are no vsync clients and the queue is empty or waiting on a fence.
@@ -424,6 +424,12 @@ The swap count includes unchanged frames and late copies. The over-budget count 
 Run `python3 scripts/route_a_display_timing.py serial.log` on a continuous capture from one boot.
 Keep the raw log private. The JSON includes the final timer setting, observed DPU rate and time
 inside `present()` for each window. A missing or reset counter can leave the rate unknown.
+`frame_timer_fires` counts calls to `verticalBlank()` and excludes idle samples.
+`vsync_dispatches` counts calls to the family's notification function with clients
+present. Both values are null for older logs. Divide by the actual window length
+in seconds to compare with display-link callbacks. A 120 Hz `tick` with zero
+dispatches is possible even while swaps are arriving.
+
 For a matching external trace, add `--scanout scans.csv` with header `timestamp_ns,frame_id`,
 one sample per physical scan and a stable ID for each displayed image. Record a moving test
 pattern with a visible sequence number. A buffer address or a submitted swap ID cannot identify
@@ -439,6 +445,65 @@ It stays null below 100 completed intervals. A repeated image extends its
 interval. An unfinished final hold counts toward elapsed time and appears
 as `trailing_hold_ms`. End a moving trace at a visible change to avoid
 leaving a long stall out of the slowest group.
+
+### Tracing the 60 Hz AppKit limit
+
+The owner observed `window.screen.maximumFramesPerSecond == 60`, a backing
+scale of 2 and about 120 DPU scans per second. The scale describes pixels per
+point. `Tb371fcMobileFramebuffer` derives from `IOMobileFramebufferLegacy`.
+The existing timer passes its interval to `swap_notify_dispatch_gated` for
+subscribed clients. The family's timing query and its `IOMFBDisplayRefresh`
+registry dictionary provide a separate path for reporting display limits.
+The generic macOS 27.3 query has been observed returning 1/60 second on
+another platform. The exact source of the AppKit limit on TB371FC still
+needs a paired guest measurement.
+
+For a baseline, use `tb371fc-display=1 tb371fc-display-hz=144`. For the
+comparison add `tb371fc-display-refresh=1` to the same build. Check
+`native_display.refresh_abi` in the build receipt. The generator requires
+unique timing query and publisher symbols from IOMobileGraphicsFamily,
+one family query slot, matching compiled relocations and the normal named
+function import checks. The macOS slot is discovered from the collection.
+`NativeLegacyDisplay.cpp` describes a different, older ABI.
+
+With the option enabled and a matched full panel, `start_hardware()` spends
+about 1.02 seconds sampling the DPU before registration. Two agreeing windows
+use the same checks as the timer. The driver preserves an existing dictionary.
+Otherwise it asks the family to publish the inherited values first. Look for
+`TB FB: inherited refresh` with minimum `0x4444444` in 32.32 seconds.
+Only a 1/60 minimum and a 1/60 or 1/24 maximum with matching Mach ticks qualify.
+The family then publishes the measured fixed period as both bounds, with
+zero step. `TB FB: IOMFBDisplayRefresh verified 120 Hz` means all six values
+matched on readback. Failure restores the inherited query and removes the
+trial publication. The measured period seeds the work loop. Its later
+fallbacks still apply. The display capability lasts for the single loader
+mode through backlight changes. A mode switch would require revalidation.
+
+Run `/usr/local/bin/display_refresh_check` from the Metal bundle in a logged-in
+desktop session on each boot. Match the `NSScreen` display ID to the window
+under test. The tool prints the first matching IOFramebuffer and TB371FC
+services as diagnostics, the current CG mode and AppKit limits, then observes
+the screen's default `CADisplayLink` for ten seconds. A zero CG refresh rate
+leaves the mode rate unknown. The driver supplies no new `TimingElements`
+or `DPTimingModeId`. A verified registry value alongside a 60 Hz CG or
+AppKit report would point to a separate mode or policy decision.
+
+Compare the capture's Mach `start_us` and `end_us` with the console windows.
+`duration` and `targetTimestamp - timestamp` describe the link's advertised
+and scheduled intervals. Arrival p50/p95/p99, maximum and `low_1pct_hz`
+use the main run loop's actual callback times. The last metric uses the mean
+of the slowest 1% of at least 100 completed intervals, rounding the count up.
+The first and trailing waits are separate. The probe draws nothing. Use the
+external frame-ID trace above for visible changes and end-to-end tail latency.
+
+The ABI reference is `lenzhang/UniXNU-xiaomipad8pro` at
+`10a5f74186b2c263a7a6c287e2112ed247dcf9bb`. The source manifest records
+the original file hashes and licenses. The TB371FC implementation uses its
+own DPU counter, generated declarations and registry checks. Validation here
+covers synthetic host callbacks and family responses, arm64 kernel object
+relocations against a synthetic class and an Objective-C compile with
+declaration stubs. Actual family binding, SDK linkage, desktop reports and
+performance on the panel remain unverified.
 
 
 ## Touch and the keyboard cover

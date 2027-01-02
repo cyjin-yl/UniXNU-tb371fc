@@ -14,7 +14,9 @@
 #include <IOKit/IOWorkLoop.h>
 #include <kern/clock.h>
 #include <kern/startup.h>
+#include <libkern/c++/OSDictionary.h>
 #include <libkern/c++/OSKext.h>
+#include <libkern/c++/OSNumber.h>
 #include <pexpert/pexpert.h>
 
 #include "MobileFramebufferCopy.h"
@@ -87,11 +89,12 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     Tb371fcCadence cadence;
     uint32_t rateLimit, frameRegister;
     uint64_t windowStart, maxPresent, presentTotal;
-    uint32_t windowSwaps, windowOver, windowUnchanged, windowLate;
+    uint32_t windowSwaps, windowOver, windowUnchanged, windowLate, windowFires, windowVsyncs;
     void resetWindow(uint64_t startNs) {
         windowStart = startNs;
         maxPresent = presentTotal = 0;
         windowSwaps = windowOver = windowUnchanged = windowLate = 0;
+        windowFires = windowVsyncs = 0;
     }
     void sampleCadence() {
         uint64_t nowNs = 0;
@@ -120,9 +123,9 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             // Subtract whole-microsecond endpoints so the reader can check continuity exactly.
             const uint64_t endUs = nowNs / 1000;
             IOLog("TB FB: window %llu us, end %llu us, tick %u Hz, counter %u valid %u, "
-                "%u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us\n",
+                "%u swaps, %u unchanged, %u late, %u over budget, present total %llu us max %llu us, %u fires %u vsync\n",
                 endUs - windowStart / 1000, endUs, hz, frames, unsigned(valid), windowSwaps, windowUnchanged, windowLate,
-                windowOver, totalNs / 1000, maxNs / 1000);
+                windowOver, totalNs / 1000, maxNs / 1000, windowFires, windowVsyncs);
             resetWindow(nowNs);
         }
     }
@@ -209,6 +212,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     bool ready(void *request) {return request && load<uint32_t>(this, kPowerState) && check_swap_unblocked_gated(request);}
 
     void verticalBlank() {
+        if (rateLimit && windowStart) ++windowFires;
         retirePreviousDpuSurface();
         if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
             void *following = load<void *>(request, kNext);
@@ -251,7 +255,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             if (reported < 8) {++reported; IOLog("TB FB: swap %u layers %x shown %x\n", swap, layers, shown);}
         }
         const bool clients = load<void *>(this, kVsyncClients) != nullptr;
-        if (clients) legacy_vsync(this, mach_absolute_time(), mach_continuous_time(), interval);
+        if (clients) {
+            if (rateLimit && windowStart) ++windowVsyncs;
+            legacy_vsync(this, mach_absolute_time(), mach_continuous_time(), interval);
+        }
         if (clients || ready(load<void *>(this, kSwapQueue))) arm();
     }
 
@@ -518,6 +525,112 @@ public:
         thread_terminate(current_thread());
     }
 
+#if TB371FC_IOMFB_REFRESH
+private:
+    // The firmware keeps one mode even while the backlight is off. Its period is
+    // separate from the work-loop interval, which can slow down after a stall.
+    uint64_t modeTiming[6] = {};
+    static constexpr const char *refreshKey = "IOMFBDisplayRefresh";
+    static bool familyPeriod(uint64_t fixed, uint64_t ticks, uint32_t hz) {
+        if (fixed != (1ull << 32) / hz || !ticks) return false;
+        uint64_t expected = 0;
+        clock_interval_to_absolutetime_interval(1000000000u / hz, 1, &expected);
+        return ticks == expected;
+    }
+
+    static bool familyDefault(const uint64_t *timing) {
+        return familyPeriod(timing[0], timing[1], 60) &&
+            (familyPeriod(timing[2], timing[3], 60) || familyPeriod(timing[2], timing[3], 24));
+    }
+
+    int get_timing_attributes_gated(IOMFB::RefreshTimingAttributes *out, bool fixed) const override {
+        if (!out) return 0;
+        const int result = legacy_query_timing(this, out, fixed);
+        if (result != 1 || !modeTiming[0]) return result;
+        // A subsequent query can ask for a fixed period or return new limits.
+        uint64_t original[4];
+        memcpy(original, out, sizeof original);
+        if (familyDefault(original)) memcpy(out, modeTiming, sizeof modeTiming);
+        return result;
+    }
+
+    bool readRefresh(uint64_t (&timing)[6]) const {
+        static const char *const keys[] = {
+            "displayMinRefreshInterval", "displayMinRefreshIntervalMachTime",
+            "displayMaxRefreshInterval", "displayMaxRefreshIntervalMachTime",
+            "displayRefreshStep", "displayRefreshStepMachTime",
+        };
+        OSObject *property = copyProperty(refreshKey);
+        auto *dict = OSDynamicCast(OSDictionary, property);
+        bool valid = dict != nullptr;
+        for (unsigned i = 0; valid && i < sizeof keys / sizeof keys[0]; ++i) {
+            auto *number = OSDynamicCast(OSNumber, dict->getObject(keys[i]));
+            if (number) timing[i] = number->unsigned64BitValue();
+            else valid = false;
+        }
+        OSSafeReleaseNULL(property);
+        return valid;
+    }
+
+    void clearRefresh() {
+        if (!modeTiming[0]) return;
+        uint64_t current[6];
+        if (readRefresh(current) && !memcmp(current, modeTiming, sizeof current)) removeProperty(refreshKey);
+        bzero(modeTiming, sizeof modeTiming);
+    }
+
+    void publishMeasuredRefresh() {
+        // The family registers the service after start_hardware. Confirm the
+        // inherited mode here, before WindowServer can cache the display limits.
+        if (getProperty(refreshKey)) {
+            IOLog("TB FB: keeping existing IOMFBDisplayRefresh\n");
+            return;
+        }
+        Tb371fcCadence measured = {};
+        for (unsigned sample = 0; sample < 3; ++sample) {
+            if (sample) IOSleep(510);
+            uint32_t frames = 0;
+            uint64_t nowNs = 0;
+            absolutetime_to_nanoseconds(mach_absolute_time(), &nowNs);
+            if (!dpuRead32(this, frameRegister, &frames)) break;
+            tb371fc_cadence_sample(&measured, rateLimit, nowNs, true, frames);
+        }
+        if (measured.hz <= 60 || getProperty(refreshKey)) {
+            IOLog("TB FB: no confirmed high refresh at registration, using family timing\n");
+            return;
+        }
+        // Before changing a query, ask the family to publish its own answer.
+        // Check the complete dictionary and both clock domains on this build.
+        uint64_t timing[6];
+        const bool complete = legacy_publish_refresh(this) && readRefresh(timing);
+        removeProperty(refreshKey);
+        if (complete)
+            IOLog("TB FB: inherited refresh min %#llx (%llu ticks), max %#llx (%llu ticks), step %#llx (%llu ticks)\n",
+                timing[0], timing[1], timing[2], timing[3], timing[4], timing[5]);
+        if (!complete || !familyDefault(timing)) {
+            IOLog("TB FB: unrecognized IOMFBDisplayRefresh, using family timing\n");
+            return;
+        }
+        // Minimum and maximum are one fixed period in 32.32 seconds and
+        // absolute ticks. Both step fields are zero for this single mode.
+        modeTiming[0] = modeTiming[2] = (1ull << 32) / measured.hz;
+        clock_interval_to_absolutetime_interval(1000000000u / measured.hz, 1, &modeTiming[1]);
+        modeTiming[3] = modeTiming[1];
+        if (!modeTiming[1] || !legacy_publish_refresh(this) || !readRefresh(timing) ||
+            memcmp(timing, modeTiming, sizeof timing)) {
+            bzero(modeTiming, sizeof modeTiming);
+            removeProperty(refreshKey);
+            IOLog("TB FB: IOMFBDisplayRefresh rejected for %u Hz, using family timing\n", measured.hz);
+            return;
+        }
+        cadence = measured;
+        interval = modeTiming[1];
+        IOLog("TB FB: IOMFBDisplayRefresh verified %u Hz, period %llu fixed %llu ticks\n",
+            measured.hz, modeTiming[0], modeTiming[1]);
+    }
+public:
+#endif
+
     bool start_hardware() override {
         PE_Video video = {};
         if (PE_current_console(&video)) return false;
@@ -571,6 +684,15 @@ public:
                 IOLog("TB FB: no matching DPU pipe, keeping 60 Hz work-loop and copy path\n");
             }
         }
+        uint32_t reportRefresh = 0;
+        if (PE_parse_boot_argn("tb371fc-display-refresh", &reportRefresh, sizeof(reportRefresh)) && reportRefresh == 1) {
+#if TB371FC_IOMFB_REFRESH
+            if (rateLimit && width == video.v_width && height == video.v_height) publishMeasuredRefresh();
+            else IOLog("TB FB: refresh reporting requires a matched full-size pipe and display-hz\n");
+#else
+            IOLog("TB FB: display family lacks the reviewed refresh ABI\n");
+#endif
+        }
         IOLog("TB FB: %ux%u stride %u\n", width, height, panelStride);
         uint32_t shotEvery = 0;
         thread_t shooter;
@@ -579,6 +701,9 @@ public:
         return true;
     }
     int stop_hardware_gated() override {
+#if TB371FC_IOMFB_REFRESH
+        clearRefresh();
+#endif
         if (blank) {
             blank->cancelTimeout();
             load<IOWorkLoop *>(this, kWorkLoop)->removeEventSource(blank);

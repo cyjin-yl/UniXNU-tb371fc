@@ -137,6 +137,8 @@ void run() {
     assert(!fb.syncs && timer.deadline == now + second / 120);
     fb.fire();
     assert(fb.syncs == 1 && timer.deadline == now + second / 120);
+    for (unsigned i = 0; i < 1200; ++i) fb.fire();
+    assert(fb.syncs == 1201 && fb.draws == 1);
     store(&fb, kVsyncClients, static_cast<void *>(nullptr));
     fb.fire();
     fb.fire(2 * second); // A real work-loop stall still invalidates the estimate.
@@ -148,7 +150,7 @@ void run() {
     fb.power(0);
     fb.power(1);
     fb.fire();
-    assert(fb.cadence.hz == 60 && fb.windowStart == now && !fb.windowSwaps);
+    assert(fb.cadence.hz == 60 && fb.windowStart == now && !fb.windowSwaps && !fb.windowVsyncs);
     fb.power(0);
     fb.fire();
     assert(!timer.deadline && !fb.cadence.seeded);
@@ -175,7 +177,12 @@ class DisplayTiming(unittest.TestCase):
                             "-x", "c++", "-", "-o", str(program)], input=timer_program(), text=True, check=True)
             log = subprocess.check_output([program], text=True)
         rows = windows(log.splitlines())
-        self.assertEqual([row["swaps"] for row in rows], [0, 0])
+        self.assertEqual([row["swaps"] for row in rows], [0, 0, 1])
+        self.assertEqual([row["frame_timer_fires"] for row in rows[:2]], [1, 0])
+        self.assertEqual([row["vsync_dispatches"] for row in rows[:2]], [0, 0])
+        self.assertGreater(rows[2]["vsync_dispatches"], 600)
+        # Blocked request, completed swap, then its reentrant callback, all without clients.
+        self.assertEqual(rows[2]["frame_timer_fires"] - rows[2]["vsync_dispatches"], 3)
         self.assertEqual(rows[1]["window_us"], 10_000_001)
         self.assertEqual(rows[1]["end_tick_hz"], 120)
         self.assertTrue(rows[1]["contiguous"])
@@ -186,10 +193,14 @@ class DisplayTiming(unittest.TestCase):
         self.assertEqual([row["dpu_counter_hz"] for row in rows], [None, 144, None, None, None, 120])
         self.assertEqual(rows[1]["present_mean_us"], 100)
         self.assertEqual(rows[-1]["end_tick_hz"], 144)
+        self.assertIsNone(rows[1]["vsync_dispatches"])
+        self.assertIsNone(rows[1]["frame_timer_fires"])
         self.assertNotIn("changes_per_second", rows[1])
 
     def test_bad_log(self):
         for bad in ["noise", window(0)[:-5], window(0).replace("720 swaps", "2 swaps"),
+                    window(0) + ", 720 fires 721 vsync", window(0) + ", 719 fires 0 vsync",
+                    window(0) + ", 1200 fires", window(0) + ", 4294967296 fires 0 vsync",
                     window(0, end=""), window(0, end=9_999_999), window(0, end=2**64)]:
             with self.assertRaises(ValueError):
                 windows([bad])

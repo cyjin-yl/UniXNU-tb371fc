@@ -32,6 +32,11 @@ DPU_HEADER = "package/Tb371fcDisplay/MobileFramebufferDpuFlip.h"
 CLASS, DRIVER = "IOMobileFramebufferLegacy", "Tb371fcMobileFramebuffer"
 PREFIX = f"__ZN{len(CLASS)}{CLASS}"
 PURE = "___cxa_pure_virtual"
+# Optional macOS 27.3 timing ABI. Only the original family can publish the
+# dictionary. Older collections still build with the inherited timing query.
+TIMING_SIGNATURE = "27get_timing_attributes_gatedEPN5IOMFB23RefreshTimingAttributesEb"
+TIMING_QUERY = f"__ZNK{len(CLASS)}{CLASS}{TIMING_SIGNATURE}"
+PUBLISH_REFRESH = PREFIX + "27setDisplayRefreshPropertiesEv"
 # The slot where IOService ends and the display family's own methods begin.
 OWN = 272
 # Methods of the family the driver replaces or calls, as this build's C++ ABI sees them.
@@ -131,9 +136,19 @@ class Family:
         require(len(sizes) == 1, "the family's static constructor does not register exactly one class size")
         return sizes[0]
 
+    def supports_refresh(self):
+        for symbol in (TIMING_QUERY, PUBLISH_REFRESH):
+            owners = self.owner.get(symbol, [])
+            if len(owners) != 1 or owners[0][0] != FAMILY:
+                return False
+        return sum(TIMING_QUERY in names for names, _ in self.slots[OWN:]) == 1
+
     def declaration(self):
         require(len(self.slots) > OWN and all("?" not in names for names, _ in self.slots), "an original slot has no name")
         methods, pure, own, inherited = dict(METHODS), dict(PURE_METHODS), [], []
+        refresh = self.supports_refresh()
+        if refresh:
+            methods[TIMING_QUERY] = "int get_timing_attributes_gated(IOMFB::RefreshTimingAttributes *, bool) const"
         for index, (names, diversity) in enumerate(self.slots):
             ours = [name for name in names if CLASS in name]
             if index < OWN:
@@ -149,9 +164,17 @@ class Family:
                 own.append(f'    virtual {methods.pop(name) if known else f"void slot{index}()"} __asm__("{name}");')
         require(not methods and not pure, "the family lacks a reviewed method: " + ", ".join([*methods, *map(hex, pure)]))
         functions = [f'extern "C" {text} __asm__("{name}");' for name, text in FUNCTIONS.items()]
+        if refresh:
+            # -mkernel turns a qualified virtual call into a reference to the
+            # parent's vtable. Bind the two functions directly, as for swap_submit.
+            functions.extend(["namespace IOMFB { struct RefreshTimingAttributes; }",
+                              'extern "C" int legacy_query_timing(const void *, IOMFB::RefreshTimingAttributes *, '
+                              f'bool) __asm__("{TIMING_QUERY}");',
+                              f'extern "C" bool legacy_publish_refresh(void *) __asm__("{PUBLISH_REFRESH}");'])
         return "\n".join([
             "// Made by scripts/route_a_native_display.py from the user's kernelcache. Private build output.", "#pragma once",
             "#include <IOKit/IOMemoryDescriptor.h>", "#include <IOKit/IOService.h>", "#include <IOKit/IOUserClient.h>",
+            f"#define TB371FC_IOMFB_REFRESH {int(refresh)}",
             "class IOSurface;", *functions, f"class {CLASS} : public IOService {{", "public:", *inherited, *own, "protected:",
             f"    explicit {CLASS}(const OSMetaClass *);", f"    ~{CLASS}() override;", "private:",
             f"    uint8_t family[{self.size():#x} - sizeof(IOService)];", "};",
@@ -165,6 +188,9 @@ class Family:
         for index, (names, diversity) in enumerate(self.slots):
             actual = relocations.get(table + 8 * index)
             require(actual is not None, f"driver vtable slot {index} is empty")
+            if TIMING_QUERY in names and self.supports_refresh():
+                require(actual == f"__ZNK12_GLOBAL__N_1{len(DRIVER)}{DRIVER}{TIMING_SIGNATURE}",
+                        "driver refresh query ABI differs from the reviewed family slot")
             if actual in names or actual == RESERVED.get(index):
                 continue
             require(DRIVER in actual, f"driver vtable slot {index} is {actual}, the original is {min(names)}")
@@ -181,6 +207,9 @@ class Family:
 
     def contract(self, undefined, kernel_names):
         """Bind what the driver leaves undefined and the kernel does not define."""
+        if self.supports_refresh():
+            require({TIMING_QUERY, PUBLISH_REFRESH} <= undefined - kernel_names,
+                    "display refresh functions must bind directly to IOMobileGraphicsFamily")
         starts = {owner: sorted(function_starts(self.raw, self.members[owner])) for owner in (FAMILY, SURFACE)}
         bindings = {}
         for name in sorted(undefined - kernel_names):
@@ -290,7 +319,7 @@ def compile_units(journal, root, environment, compiler_sha256, kernelcache, kern
                     "native-display-imports", env=environment)
     return dict(source=journal.protect(source), object=journal.protect(output), imports=journal.protect(cells),
                 declaration=journal.protect(declaration), contract=journal.protect(out / "contract.json"), kernelcache=cache,
-                vtable_slots=len(family.slots), replaced_slots=replaced, bindings=own,
+                vtable_slots=len(family.slots), replaced_slots=replaced, bindings=own, refresh_abi=family.supports_refresh(),
                 runs_only_with="tb371fc-display boot-arg", guest_execution_verified=False), [*rows, str(output), str(cells)]
 
 

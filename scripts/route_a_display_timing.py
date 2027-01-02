@@ -14,7 +14,7 @@ FASTEST_FRAME_CLOCKS = 2 * 636 * 2050
 WINDOW = re.compile(
     r"TB FB: window (\d+) us, (?:end (\d+) us, )?tick (\d+) Hz, counter (\d+) valid ([01]), "
     r"(\d+) swaps, (\d+) unchanged, (\d+) late, (\d+) over budget, "
-    r"present total (\d+) us max (\d+) us\b"
+    r"present total (\d+) us max (\d+) us\b(?:, (\d+) fires (\d+) vsync\b|(?!,))"
 )
 
 
@@ -27,11 +27,12 @@ def windows(lines):
         match = WINDOW.search(line)
         if not match:
             raise ValueError("incomplete framebuffer window")
-        us, end, tick, count, valid, swaps, same, late, over, total, maximum = (
+        us, end, tick, count, valid, swaps, same, late, over, total, maximum, fires, dispatches = (
             int(value) if value is not None else None for value in match.groups())
         if (us < 10_000_000 or count >= 2**32 or tick not in (60, 90, 120, 144)
                 or (end is not None and not us <= end <= (2**64 - 1) // 1000)
-                or max(same, late, over) > swaps or maximum > total or (not swaps and total)):
+                or max(same, late, over) > swaps or maximum > total or (not swaps and total)
+                or (fires is not None and (fires >= 2**32 or max(swaps, dispatches) > fires))):
             raise ValueError("inconsistent framebuffer window")
         # Only legacy pairs have to rely on a continuous serial capture.
         contiguous = None
@@ -46,6 +47,7 @@ def windows(lines):
                 hz = delta * 1_000_000 / us
         previous = count if valid else None
         result.append(dict(window_us=us, end_us=end, contiguous=contiguous, end_tick_hz=tick, dpu_counter_hz=hz,
+                           frame_timer_fires=fires, vsync_dispatches=dispatches,
                            swaps=swaps, unchanged=same, late=late, over_budget=over,
                            present_mean_us=total / swaps if swaps else None, present_max_us=maximum))
     if not result:
