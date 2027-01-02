@@ -357,11 +357,20 @@ both timeout counters stayed at zero.
 | `owner-smc-07` | 1014.661 | 1.947809 |
 | `owner-smc-08` | 1043.011 | 2.033980 |
 | `owner-smc-09` one-shot | 249.238 | 2.063515 |
+| `owner-smc-09` saved entry | 2128.325 | 2.049634 |
 
 The next recovery restart after changing the saved menu entry found
 the card at 2.071370 s. UniXNU counted one missing command completion
 on startup of `owner-smc-08`, one on the first `owner-smc-09` start
 and two on its saved-entry start. These counts are independent of
-Linux's error counters. Only the three rows above have direct evidence
+Linux's error counters. Only the four rows above have direct evidence
 of both releases. The unexpected `owner-smc-06` reset contributes one
 first probe only.
+
+The saved-entry return was probe 31. Linux reported SDR50 at 100 MHz
+on four lines, 1.80 V signalling and 2.9–3.0 V VDD. The full reference
+read matched and all four counters were zero. On the following recovery
+restart the card appeared at 1.996113 s and the debug console started
+before mount at 2.817590 s. The host missed the countdown. This brings
+the total to 32 successful first probes and 31 complete read and counter
+checks. The last probe supplied no new shutdown or pin-voltage data.

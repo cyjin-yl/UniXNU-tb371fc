@@ -118,6 +118,9 @@ whole descriptor from byte zero. The total remains bounded at three
 attempts. The host tests include the observed 16-word state and reject
 unexpected count changes or new activity. A tablet run must check for
 a complete descriptor, both devices in IORegistry and actual input.
+The `owner-smc-10` image with this change passed the offline audit
+and an SD write, sync and digest readback. The last serial capture
+ends in recovery before any Darwin output from this image.
 
 ## Interrupts
 
@@ -183,6 +186,17 @@ Seen working in QEMU on 2027-01-01 (host tests for the gestures). On the tablet 
   before it shows it, and a swap that only moves the pointer copies nothing else: before, each move redrew the whole panel and the pointer was away
   for that time. Not yet on the tablet.
 - **Keys.** The driver corrects the cover's report descriptor: the Windows key is Command, the key left of 1 is Escape. Ctrl stays Control, Alt is Option.
+
+### Pen service and raw reports
+
+On `owner-smc-09` IORegistry listed the SPI pen and its interface with
+vendor 6127, product 3 and usage 13/2. Both `hidutil` checks found five
+event services and zero devices. The second Pen Pad build opened the
+HID manager successfully but its device snapshot was empty. Zero of six
+pen points and zero of three touch points matched raw reports. The
+brush used its 0.300 fallback pressure. The plug-in passed strict
+signature verification. The [device creation probe](../package/MacPenPad/README.md#empty-device-snapshot)
+is built and awaits a run in the graphical session.
 
 ### Big and little processors
 

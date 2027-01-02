@@ -730,6 +730,24 @@ The next measurement needs to cover the time between ready surface
 submissions, timer arming and GPU fence completion. Distinct visible
 frames still require an independent capture.
 
+### Measuring the interval before a swap
+
+The offline `owner-smc-11` build includes `f318a23` with cadence and
+`tb371fc-display-latency=1` enabled. The collection and boot image passed
+the [offline checks](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-10-和-owner-smc-11).
+For the next tablet run, match the latency and delay records to the same
+framebuffer window by `end_us`. Keep the full six-trial sequence and
+the independent callback sample. The first tablet trace with these
+records is still pending.
+
+For a retained 2944 × 1840 RGBA8 image, the [Sosetta CPU benchmark](https://github.com/cyjin-yl/sosetta/blob/33f665f023459569f0191876595ccaeb6569201a/docs/GLASS_FILTER_OFFLOAD.md#paired-damage-benchmark-on-vm100)
+on x86-64 took 0.2313 ms median for a 512 × 256 edit and 6.8116 ms for
+its paired full pass. A full-screen edit took 8.6747 and 8.6952 ms
+respectively. All ten filter checks passed with the Linux CPU reference.
+Integration with a real compositor requires complete damage information
+and a retained destination. WindowServer and NPU execution remain untested
+for this filter.
+
 ## Touch and the keyboard cover
 
 `package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
