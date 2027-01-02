@@ -8129,21 +8129,35 @@
     },
     {
       "path": "package/MacPenPad/build.sh",
-      "sha256": "999c64bdca5fe6a7fc1bd68524c7ac6c5a7cb2e4f13782b8b6a4f2b6f6f549ad",
-      "bytes": 1476,
-      "component": "route-a-macos"
+      "sha256": "2c51b4acc64f1153adf8267a5ea30aa95ca8f983afdbeed75f6510ac4b111c61",
+      "bytes": 2539,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 1476,
+        "previous_sha256": "999c64bdca5fe6a7fc1bd68524c7ac6c5a7cb2e4f13782b8b6a4f2b6f6f549ad",
+        "reason": "Sign the project app and verify the resource seal and 4096-byte pages on macOS, including after a Linux build.",
+        "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree."
+      }
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
-      "bytes": 1918,
+      "sha256": "4d7e623cc2e0ff3b96e784ba30afee6bc65d4783914071453a261afc0457d736",
+      "bytes": 3517,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 932,
-        "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
-        "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
-        "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 1918,
+        "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
+        "reason": "Record the complete bundle workflow and the tablet event comparison through the local monitor and view.",
+        "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 932,
+          "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+          "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
+          "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+        }
       }
     },
     {
