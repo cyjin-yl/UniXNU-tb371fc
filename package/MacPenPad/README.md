@@ -3,8 +3,17 @@
 Pen Pad uses pressure for stroke width and lightens the stroke as the pen leans. The window subtitle shows pressure.
 `⌘K` clears the sheet. Drawings stay in memory.
 
-`build.sh SDK CLANG OUT` builds the app on Linux into the own tree. `AppKitParts.h` declares the few classes it uses
-for an SDK without AppKit. `PenHID.h` loads public IOHID functions from the system IOKit framework at runtime.
+`sh build.sh SDK CLANG OUT` cross-compiles the application. `AppKitParts.h` supplies declarations for an SDK without AppKit.
+On macOS the script also signs the bundle. After a Linux build, copy the complete `OUT/Applications/Pen Pad.app`
+and the script to macOS, run `sh build.sh --sign OUT` and copy the complete signed app back to the own tree.
+Keep `Contents/_CodeSignature/CodeResources` with `Info.plist` and `MacOS/PenPad`. Rebuilding the executable
+requires signing the bundle again. The script verifies the resource seal and the 4096-byte signing page size.
+
+The tablet's kernel uses 4096-byte VM pages. On `owner-smc-07` the same locally built application passed
+`codesign --verify --strict` with both the default 16384-byte pages and explicit 4096-byte pages. The first
+launch exited 137 with `load code signature error 4` and the second reached the drawing window.
+
+`PenHID.h` loads public IOHID functions from the system IOKit framework at runtime.
 
 ## TB371FC pen
 
@@ -63,14 +72,27 @@ The `monitor=local` line confirms that the app installed a local AppKit monitor.
 
 ## Why the two paths are compared
 
-On smc8 the owner saw only ordinary mouse events for pen, touch and pad at both AppKit observation points.
-Mouse pressure was 1 on down and drag, 0 on up. The diagnostic app drew at its default 0.300.
 The project driver emits a single stylus report with tip pressure and both tilt axes. Apple's published
 [IOHIDEventDriver](https://github.com/apple-oss-distributions/IOHIDFamily/blob/777ccd9698845aadf711e32d843c8c9b777431d9/IOHIDFamily/IOHIDEventDriver.cpp#L3577-L3602)
 can select a single-transducer path that reads those values. In that path the published
 [IOHIDEventService](https://github.com/apple-oss-distributions/IOHIDFamily/blob/777ccd9698845aadf711e32d843c8c9b777431d9/IOHIDFamily/IOHIDEventService.cpp#L1609-L1725)
 leaves tablet dispatch commented out and sends an absolute pointer with buttons and coordinates. This explains the
 observed pattern if the installed system takes that path. The exact macOS 27 dispatch branch remains unconfirmed.
+
+## State
+
+Runs on the tablet (2027-01-01, macOS 27 on this kernel). The pen moves the pointer and drags; pressure and tilt of a real stroke have not been looked at yet.
+
+On 2027-01-03 (UTC+8), `owner-smc-08` ran the diagnostic build from `6af8ec1` after `build.sh --sign`.
+The 57,888-byte executable had SHA-256 `ad8cbe93eb3338cf853075a0666a80cb68b32c2e95bdeb90c939802a753add96`.
+Replaying `make_launchd_root.own_tree()` on the returned bundle preserved the executable byte for byte.
+All 14 code pages and the `Info.plist` and `CodeResources` slots matched their SHA-256 digests.
+
+Synthetic pen pressure varied from 512 to 4095 and X tilt from 0° to 48°. The local monitor
+and view both received only mouse events with subtype 0 and pressure 1 while down, 0 on release.
+The pen, screen and cover pad produced respectively 4, 2 and 2 drags at both layers. Each reported
+zero tablet points, proximity events and pressure changes. The next comparison is between the pen's
+HID input report and the event delivered to the application.
 
 On smc9 the first HID build logged `hid matching` and zero paired samples. That build relied solely on the
 initial matching callback and logged only candidates that reached the property checks. The explicit manager

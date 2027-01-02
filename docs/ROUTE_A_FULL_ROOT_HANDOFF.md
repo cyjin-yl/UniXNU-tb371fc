@@ -169,6 +169,24 @@ CPU 45.1 °C、GPU 41.7 °C、电池 30.25 °C、3,633 mV、−969 mA。
 测试还复现了[键盘盖启动超时](ROUTE_A_MACOS_PERIPHERALS_PLAN.md#keyboard-cover-initialization)。
 本次系统经正常重启返回 recovery，首次收到两路 [SD 关机应答](ROUTE_A_MICROSD_ROOTFS.md#reading-the-final-sdcc2-result)。
 
+### owner-smc-08
+
+2027-01-03（UTC+8）单次启动。集合 142,819,328 字节，SHA-256 为
+`6fe558a6575b526cead398bd6aad599c0f65164255d6a3206671ee19e07eb7b5`，
+启动镜像 38,719,488 字节，SHA-256 为
+`a4f3582dd7a71dffe25e717630eea6bcd93e150a0cf709ffb9606601d68e1f9d`。
+第 94 秒自动进入桌面，累计第 12 次。屏幕以 2× 显示，桌面报告 120 Hz。
+[六轮窗口测试](ROUTE_A_MACOS_METAL_BUNDLE.md#six-120-hz-trials-on-owner-smc-08)全部退出 0。
+键盘报告描述符 604 字节，IORegistry 中有盖板键盘和触控板。测试触控板在
+[Pen Pad](../package/MacPenPad/README.md#state) 中完成拖动、松开和退出。
+
+这次 Wi-Fi 由 `en0` 取得租约和默认路由，USB 以太网为 `en1`。
+驱动状态为 `RUN`，连接保持。`bluetoothd` 第二次启动持续运行，息屏后
+累计 2,863 条广播，零杂散字节。`first-light-run=forever`。
+`PerfPowerServices` 在 485 秒和 534 秒时分别累计 10.50 和 10.60 CPU 秒，
+进程号相同。`watchdogd` 第 16 次仍以信号 5 退出，用户 `ctkd` 第 15 次
+以信号 6 退出。此次测试超过了 `owner-smc-06` 上次意外复位的时间。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，

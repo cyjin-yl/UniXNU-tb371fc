@@ -1,8 +1,35 @@
 #!/bin/sh
 # SPDX-License-Identifier: BSD-2-Clause-Patent
-# Build "Pen Pad.app" on Linux:  build.sh SDK CLANG OUT   (SDK, CLANG, LD: as for build_metal_bundle.sh). OUT is the own tree.
+# Build on Linux with the SDK, CLANG and LD used by build_metal_bundle.sh.
+# Seal the resulting app on macOS before including it in the own tree.
 set -eu
-here=$(cd "$(dirname "$0")" && pwd); sdk=$1; clang=$2; app="$3/Applications/Pen Pad.app/Contents"
+seal_pen_pad() {
+	bundle="$1/Applications/Pen Pad.app"
+	test "$(uname -s)" = Darwin || { echo 'Pen Pad signing requires macOS' >&2; exit 1; }
+	test -x "$bundle/Contents/MacOS/PenPad"
+	test "$(plutil -extract CFBundleIdentifier raw -o - "$bundle/Contents/Info.plist")" = org.tb371fc.penpad
+	test "$(plutil -extract CFBundleExecutable raw -o - "$bundle/Contents/Info.plist")" = PenPad
+	/usr/bin/codesign --force --sign - --pagesize 4096 --timestamp=none "$bundle"
+	test -s "$bundle/Contents/_CodeSignature/CodeResources"
+	/usr/bin/codesign --verify --strict "$bundle"
+	details=$(/usr/bin/codesign --display --verbose=4 "$bundle" 2>&1)
+	printf '%s\n' "$details" | grep -qx 'Page size=4096'
+}
+
+if [ "$#" = 2 ] && [ "$1" = --sign ]; then
+	seal_pen_pad "$2"
+	exit 0
+fi
+if [ "$#" != 3 ]; then
+	echo "usage: $0 SDK CLANG OUT | $0 --sign OUT" >&2
+	exit 2
+fi
+
+here=$(cd "$(dirname "$0")" && pwd)
+sdk=$1
+clang=$2
+out=$3
+app="$out/Applications/Pen Pad.app/Contents"
 mkdir -p "$app/MacOS"; work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 set --
@@ -26,3 +53,9 @@ fi
 "${LD:-ld64.lld}" -arch arm64 -platform_version macos 27.0 27.3 -syslibroot "$sdk" -undefined error -dead_strip -adhoc_codesign \
 	-o "$app/MacOS/PenPad" "$work/PenPad.o" "$@" -lSystem -lobjc -framework AppKit -framework Foundation -framework CoreFoundation
 cp "$here/Info.plist" "$app/Info.plist"
+if [ "$(uname -s)" = Darwin ]; then
+	seal_pen_pad "$out"
+else
+	rm -f "$app/_CodeSignature/CodeResources"
+	echo 'Seal the completed Pen Pad bundle on macOS with build.sh --sign OUT' >&2
+fi

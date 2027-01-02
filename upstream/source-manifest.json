@@ -2491,80 +2491,87 @@
       "path": "package/Tb371fcDisplay/MobileFramebuffer.cpp",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Crater host replay of present(), the timer and the mock A650 ring in tests/test_route_a_native_adreno_scanout.py and tests/test_route_a_display_timing.py. Physical scanout and kernel integration remain unverified.",
-      "bytes": 52377,
-      "sha256": "7a795829a3de890f9e9e3a59693446df2505a576a7f58ac28001925173de48a8",
+      "validation": "VM100 host replay of the gated callbacks in tests/test_route_a_display_latency.py with traces off and on, simulated blocked fences, reentry, power changes and delayed timers. Kernel integration and on-device latency remain unverified.",
+      "bytes": 56297,
+      "sha256": "bab8f8aca840b94f6f85fe57835632d4a855fce514672bcf8ce4fe419ec70755",
       "local_revision": {
-        "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
-        "previous_bytes": 48641,
-        "previous_sha256": "a1a7e612c0ac153eb058cc4e78e1f2dbdaec1a13b75066a60c624ff7b0582f91",
-        "reason": "Measure displayed layers and copy costs in existing cadence windows. Check the IOSurface allocation, offset and descriptor length before preparing a flip.",
-        "validation": "Crater host replay of present(), the timer and the mock A650 ring in tests/test_route_a_native_adreno_scanout.py and tests/test_route_a_display_timing.py. Physical scanout and kernel integration remain unverified.",
+        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+        "previous_bytes": 52377,
+        "previous_sha256": "7a795829a3de890f9e9e3a59693446df2505a576a7f58ac28001925173de48a8",
+        "reason": "Optionally measure gated notifications, timer deadlines, queue readiness and the wait for new work without vsync clients in the existing display windows.",
+        "validation": "VM100 host replay of the gated callbacks in tests/test_route_a_display_latency.py with traces off and on, simulated blocked fences, reentry, power changes and delayed timers. Kernel integration and on-device latency remain unverified.",
         "previous_revision": {
-          "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
-          "previous_bytes": 42790,
-          "previous_sha256": "7b6766e5d5a0ff2c8b32b6b4426f71bc7192bb7a52044003d6efa1f4dfbc7c8e",
-          "reason": "Report a measured fixed loader mode through the original IOMFB timing query and publisher on explicit request. Count frame callbacks and vsync dispatches in the same window as swaps.",
-          "validation": "Crater host replay of the registration, query, rollback and gated timer paths with synthetic DPU samples, registry and clients. Actual family binding and panel behavior remain unverified.",
+          "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
+          "previous_bytes": 48641,
+          "previous_sha256": "a1a7e612c0ac153eb058cc4e78e1f2dbdaec1a13b75066a60c624ff7b0582f91",
+          "reason": "Measure displayed layers and copy costs in existing cadence windows. Check the IOSurface allocation, offset and descriptor length before preparing a flip.",
+          "validation": "Crater host replay of present(), the timer and the mock A650 ring in tests/test_route_a_native_adreno_scanout.py and tests/test_route_a_display_timing.py. Physical scanout and kernel integration remain unverified.",
           "previous_revision": {
-            "derived_from_commit": "52ef77877d6d58dacabac1da2c15abb08b1b5889",
-            "previous_bytes": 41497,
-            "previous_sha256": "92064ef58f5e52f9f85bf46333cd9669f752a81b9f4e0201b301991fd5b7fe32",
-            "reason": "Keep DPU cadence samples fresh while the frame timer is idle or the swap fence is blocked. Timestamp serial windows to detect missing observations.",
-            "validation": "Crater host replay of the gated timer with a synthetic 120 Hz counter, mock fences, reentrant wakeups, power cycles, delayed delivery and serial continuity checks. Device timing remains unverified.",
+            "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
+            "previous_bytes": 42790,
+            "previous_sha256": "7b6766e5d5a0ff2c8b32b6b4426f71bc7192bb7a52044003d6efa1f4dfbc7c8e",
+            "reason": "Report a measured fixed loader mode through the original IOMFB timing query and publisher on explicit request. Count frame callbacks and vsync dispatches in the same window as swaps.",
+            "validation": "Crater host replay of the registration, query, rollback and gated timer paths with synthetic DPU samples, registry and clients. Actual family binding and panel behavior remain unverified.",
             "previous_revision": {
-              "derived_from_commit": "d9ca23c51b88c38e3054e48b1da6d646bd568ff6",
-              "previous_bytes": 40558,
-              "previous_sha256": "9c0fe173f41f969da97abc0e8e67fce6119e513b8dd5583b1566b1a9a8e189d3",
-              "reason": "Check clipped pointer coverage and overlay scaling before the A650 background batch. Track publication independently of CPU presentation and count completed nonempty batches.",
-              "validation": "Crater host display and fence tests, mock A650 batch and IOSurface publication counts, CPU fallback pixel checks and pinned standalone scanout models. Physical timing remains unmeasured.",
+              "derived_from_commit": "52ef77877d6d58dacabac1da2c15abb08b1b5889",
+              "previous_bytes": 41497,
+              "previous_sha256": "92064ef58f5e52f9f85bf46333cd9669f752a81b9f4e0201b301991fd5b7fe32",
+              "reason": "Keep DPU cadence samples fresh while the frame timer is idle or the swap fence is blocked. Timestamp serial windows to detect missing observations.",
+              "validation": "Crater host replay of the gated timer with a synthetic 120 Hz counter, mock fences, reentrant wakeups, power cycles, delayed delivery and serial continuity checks. Device timing remains unverified.",
               "previous_revision": {
-                "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
-                "previous_bytes": 40463,
-                "previous_sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
-                "reason": "Keep the work-loop phase after a late copy, bound cursor composition area and invalidate stale flip state.",
-                "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
+                "derived_from_commit": "d9ca23c51b88c38e3054e48b1da6d646bd568ff6",
+                "previous_bytes": 40558,
+                "previous_sha256": "9c0fe173f41f969da97abc0e8e67fce6119e513b8dd5583b1566b1a9a8e189d3",
+                "reason": "Check clipped pointer coverage and overlay scaling before the A650 background batch. Track publication independently of CPU presentation and count completed nonempty batches.",
+                "validation": "Crater host display and fence tests, mock A650 batch and IOSurface publication counts, CPU fallback pixel checks and pinned standalone scanout models. Physical timing remains unmeasured.",
                 "previous_revision": {
-                  "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
-                  "previous_bytes": 37624,
-                  "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
-                  "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
-                  "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+                  "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+                  "previous_bytes": 40463,
+                  "previous_sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
+                  "reason": "Keep the work-loop phase after a late copy, bound cursor composition area and invalidate stale flip state.",
+                  "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
                   "previous_revision": {
-                    "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-                    "previous_bytes": 37447,
-                    "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
-                    "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-                    "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+                    "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+                    "previous_bytes": 37624,
+                    "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+                    "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
+                    "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+                    "previous_revision": {
+                      "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+                      "previous_bytes": 37447,
+                      "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
+                      "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+                      "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+                    }
                   }
                 }
               }
+            },
+            "previous_validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+            "abi_reference": {
+              "repository": "https://github.com/lenzhang/UniXNU-xiaomipad8pro",
+              "commit": "10a5f74186b2c263a7a6c287e2112ed247dcf9bb",
+              "use": "Reference for macOS 27.3 function names, timing fields and units. Independent TB371FC implementation.",
+              "files": [
+                {
+                  "path": "package/NativeGopDisplay/NativeGopDisplay.cpp",
+                  "license": "GPL-2.0-or-later",
+                  "bytes": 573578,
+                  "sha256": "913252dfd77fbc29f06bbe50a84583601c67d69bbbcd2076ecd5013dd0471d65"
+                },
+                {
+                  "path": "package/NativeGopDisplay/GopRefresh.h",
+                  "license": "GPL-2.0-or-later",
+                  "bytes": 4653,
+                  "sha256": "1362d953b5e9517e11fbda611d132bdbe5c0239ff97543a10e6ccb8a2620d8a3"
+                },
+                {
+                  "path": "docs/drivers/native-gop-display.md",
+                  "bytes": 94615,
+                  "sha256": "6e1537048fcbdd7bebb6fb480815a32afb3a41023e5d6f6488e5749735332f64"
+                }
+              ]
             }
-          },
-          "previous_validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-          "abi_reference": {
-            "repository": "https://github.com/lenzhang/UniXNU-xiaomipad8pro",
-            "commit": "10a5f74186b2c263a7a6c287e2112ed247dcf9bb",
-            "use": "Reference for macOS 27.3 function names, timing fields and units. Independent TB371FC implementation.",
-            "files": [
-              {
-                "path": "package/NativeGopDisplay/NativeGopDisplay.cpp",
-                "license": "GPL-2.0-or-later",
-                "bytes": 573578,
-                "sha256": "913252dfd77fbc29f06bbe50a84583601c67d69bbbcd2076ecd5013dd0471d65"
-              },
-              {
-                "path": "package/NativeGopDisplay/GopRefresh.h",
-                "license": "GPL-2.0-or-later",
-                "bytes": 4653,
-                "sha256": "1362d953b5e9517e11fbda611d132bdbe5c0239ff97543a10e6ccb8a2620d8a3"
-              },
-              {
-                "path": "docs/drivers/native-gop-display.md",
-                "bytes": 94615,
-                "sha256": "6e1537048fcbdd7bebb6fb480815a32afb3a41023e5d6f6488e5749735332f64"
-              }
-            ]
           }
         }
       }
@@ -4799,6 +4806,21 @@
       "sha256": "22ff43115f8c07bccc3aebe57e3ab42ab66bd63c22a6c3337542c740ad809df7"
     },
     {
+      "path": "scripts/route_a_volume_replay.m",
+      "component": "route-a-macos",
+      "source": "Project-owned read-only Foundation bookmark and CoreServices file reference probe for fixed system directories.",
+      "local_revision": {
+        "derived_from_commit": "42dc170c2eb6e63cf5033150846317790e52a475",
+        "previous_bytes": 10406,
+        "previous_sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0",
+        "reason": "Isolate direct volume root conversion from parent lookup and first-use ordering.",
+        "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. The new controls await native execution."
+      },
+      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands and owner-smc-08 results with the previous revision.",
+      "bytes": 13870,
+      "sha256": "a830a34992fb69b560109ef473dc33e29681f15ea36907163b4638cef91ca4f1"
+    },
+    {
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",
       "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
       "bytes": 1812,
@@ -6883,6 +6905,14 @@
       }
     },
     {
+      "path": "tests/test_route_a_display_latency.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host replay extending the existing mobile framebuffer timer fixture.",
+      "validation": "VM100 C++17 replay and Clang ASan/UBSan. Compare two synthetic 761-swap windows at 120 Hz with identical presentation totals and different sources of delay.",
+      "bytes": 7836,
+      "sha256": "828157c5952328f423d5ece79580e24adae7f2bd014469ce3215790106cf7ded"
+    },
+    {
       "path": "tests/test_route_a_display_timing.py",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -7560,14 +7590,21 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay.",
-      "bytes": 5900,
-      "sha256": "061b244dc8ec8cef09e43ab1720f96de4b907039699447a41e74467d506ba6b6",
+      "bytes": 7148,
+      "sha256": "c03044e49b05b2c7a1f42a029a03d19af216c2f8dceed7834a1109ff12a62548",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 1974,
-        "previous_sha256": "d8ac28c3d772217c24f885cd676f64629855f3f1693029e12c4500487f01ff7d",
-        "reason": "Reproduce nonzero input before RESET completion and check timeout, retry and busy cases.",
-        "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay."
+        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+        "previous_bytes": 5900,
+        "previous_sha256": "061b244dc8ec8cef09e43ab1720f96de4b907039699447a41e74467d506ba6b6",
+        "reason": "Replay a full and partial aborted RX FIFO, stuck or refilling data, invalid depth and non-idle master or TX states.",
+        "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 1974,
+          "previous_sha256": "d8ac28c3d772217c24f885cd676f64629855f3f1693029e12c4500487f01ff7d",
+          "reason": "Reproduce nonzero input before RESET completion and check timeout, retry and busy cases.",
+          "validation": "Host C++17 I2C suite and production MacHidInput helpers with simulated GPIO and FIFO states, including Clang ASan and UBSan on the cover replay."
+        }
       }
     },
     {
@@ -7730,15 +7767,22 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
-      "bytes": 39321,
+      "sha256": "2ca1e3a3334edfead5598810b7db09b7bdf20f0000717ec82d1b0382ff60e3a5",
+      "bytes": 40197,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 37989,
-        "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
-        "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
-        "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+        "previous_bytes": 39321,
+        "previous_sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
+        "reason": "Handle an idle SE13 with unread RX words after a timed-out report descriptor, as observed on the second owner-smc-09 boot. Verify the word count after every pop before permitting a full retry.",
+        "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 37989,
+          "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
+          "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
+          "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+        }
       }
     },
     {
@@ -8173,27 +8217,34 @@
     },
     {
       "path": "package/MacPenPad/build.sh",
-      "sha256": "999c64bdca5fe6a7fc1bd68524c7ac6c5a7cb2e4f13782b8b6a4f2b6f6f549ad",
-      "bytes": 1476,
-      "component": "route-a-macos"
+      "sha256": "2c51b4acc64f1153adf8267a5ea30aa95ca8f983afdbeed75f6510ac4b111c61",
+      "bytes": 2539,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 1476,
+        "previous_sha256": "999c64bdca5fe6a7fc1bd68524c7ac6c5a7cb2e4f13782b8b6a4f2b6f6f549ad",
+        "reason": "Sign the project app and verify the resource seal and 4096-byte pages on macOS, including after a Linux build.",
+        "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree."
+      }
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "a430053bb316c70ce7c5b9d9c673344f3cdce794856f34e0cb6c7394317f7ea5",
-      "bytes": 6363,
+      "sha256": "c82627bd9e61bd1592c6cf3388498ceea4f218672168b383a4de7a5589495991",
+      "bytes": 7928,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "8a82decb63e5a661c5c95f9e2fb99e2e0c672369",
-        "previous_bytes": 5650,
-        "previous_sha256": "a0ede0649eca66ee54db642c7f2f91c71801646e6b0162052defedf60be727db",
-        "reason": "Distinguish manager access, initial device count and match notifications after the smc9 callback-only trial.",
-        "validation": "Check the log examples against the manager replay and the application source.",
+        "derived_from_commit": "f318a23f0fcdca0d21df37752d7bd26fccc31821",
+        "previous_bytes": 3517,
+        "previous_sha256": "4d7e623cc2e0ff3b96e784ba30afee6bc65d4783914071453a261afc0457d736",
+        "reason": "Combine the macOS signing instructions and smc8 evidence with the Pen Pad HID reader notes from e00dd18798ef3a19cbd94c704a6b2f7131d9ee68.",
+        "validation": "Compare the merged workflow and event evidence with the two parents.",
         "previous_revision": {
           "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
           "previous_bytes": 1918,
           "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
-          "reason": "Record the smc8 AppKit observation, the published event conversion path and how to check the optional HID reader.",
-          "validation": "Checked against the application log messages and the driver replay in tests/test_route_a_penpad.py.",
+          "reason": "Record the complete bundle workflow and the tablet event comparison through the local monitor and view.",
+          "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree.",
           "previous_revision": {
             "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
             "previous_bytes": 932,
@@ -8608,5 +8659,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1003
+  "file_count": 1006
 }

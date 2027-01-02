@@ -90,6 +90,28 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     uint32_t rateLimit, frameRegister;
     uint64_t windowStart, maxPresent, presentTotal;
     uint32_t windowSwaps, windowOver, windowUnchanged, windowLate, windowFires, windowVsyncs;
+    // Work-loop gated. A begin notification may be a fence wakeup for an existing request.
+    bool traceLatency;
+    struct Delay {
+        uint64_t total, peak;
+        uint32_t count;
+        void add(uint64_t ticks) {
+            ++count;
+            total += ticks;
+            if (ticks > peak) peak = ticks;
+        }
+    };
+    struct {
+        Delay arm, toDue, timerLate, emptyGap, blockedGap;
+        uint64_t waitingSince;
+        bool waitingBlocked;
+        uint32_t begins, coalesced, failed, past, fires, busy, empty, blocked;
+    } latency;
+    static uint64_t delayUs(uint64_t ticks) {
+        uint64_t ns = 0;
+        absolutetime_to_nanoseconds(ticks, &ns);
+        return ns / 1000;
+    }
     struct CopyCost {
         uint64_t ticks;
         uint32_t attempts, over;
@@ -114,10 +136,11 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         windowSwaps = windowOver = windowUnchanged = windowLate = 0;
         windowFires = windowVsyncs = 0;
         windowLayers = {};
+        latency = {};
     }
-    void sampleCadence() {
+    void sampleCadence(uint64_t now) {
         uint64_t nowNs = 0;
-        absolutetime_to_nanoseconds(mach_absolute_time(), &nowNs);
+        absolutetime_to_nanoseconds(now, &nowNs);
         uint32_t frames = 0;
         const bool powered = load<uint32_t>(this, kPowerState) != 0;
         const bool valid = powered && dpuRead32(this, frameRegister, &frames);
@@ -158,6 +181,19 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                     layers.pointerCopy.attempts, layers.pointerCopy.us(), layers.pointerCopy.over,
                     layers.multiCopy.attempts, layers.multiCopy.us(), layers.multiCopy.over,
                     layers.otherCopy.attempts, layers.otherCopy.us(), layers.otherCopy.over);
+            }
+            if (traceLatency && (latency.begins || latency.fires)) {
+                const auto &stats = latency;
+                IOLog("TB FB: latency end %llu us, noVsync begins %u coalesced %u failed %u past %u "
+                    "fires %u busy %u empty %u blocked %u\n", endUs, stats.begins, stats.coalesced, stats.failed,
+                    stats.past, stats.fires, stats.busy, stats.empty, stats.blocked);
+                IOLog("TB FB: delay end %llu us, count/total_us/max_us arm %u/%llu/%llu toDue %u/%llu/%llu "
+                    "timerLate %u/%llu/%llu emptyGap %u/%llu/%llu blockedGap %u/%llu/%llu\n", endUs,
+                    stats.arm.count, delayUs(stats.arm.total), delayUs(stats.arm.peak),
+                    stats.toDue.count, delayUs(stats.toDue.total), delayUs(stats.toDue.peak),
+                    stats.timerLate.count, delayUs(stats.timerLate.total), delayUs(stats.timerLate.peak),
+                    stats.emptyGap.count, delayUs(stats.emptyGap.total), delayUs(stats.emptyGap.peak),
+                    stats.blockedGap.count, delayUs(stats.blockedGap.total), delayUs(stats.blockedGap.peak));
             }
             resetWindow(nowNs);
         }
@@ -220,6 +256,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
 
     void arm() {
+        if (traceLatency) latency.waitingSince = 0;
         if (!blank || frameArmed) return;
         // A swap or fence notification replaces any pending idle sample.
         const uint64_t deadline = tb371fc_next_blank(next, mach_absolute_time(), interval);
@@ -232,8 +269,9 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     void timerFired() {
         const bool frame = frameArmed;
         frameArmed = false;
-        if (rateLimit) sampleCadence();
-        if (frame) verticalBlank();
+        const uint64_t firedAt = rateLimit ? mach_absolute_time() : 0;
+        if (rateLimit) sampleCadence(firedAt);
+        if (frame) verticalBlank(firedAt);
         else if (load<void *>(this, kVsyncClients)) arm();
 
         // Keep the counter fresh without polling fences or advancing the frame phase.
@@ -244,10 +282,17 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
     bool ready(void *request) {return request && load<uint32_t>(this, kPowerState) && check_swap_unblocked_gated(request);}
 
-    void verticalBlank() {
+    void verticalBlank(uint64_t firedAt) {
         if (rateLimit && windowStart) ++windowFires;
+        const bool measure = traceLatency && windowStart && !load<void *>(this, kVsyncClients);
+        if (measure) {
+            ++latency.fires;
+            if (firedAt > next) latency.timerLate.add(firedAt - next);
+        }
         retirePreviousDpuSurface();
-        if (void *request = load<void *>(this, kSwapQueue); !load<void *>(this, kCurrentSwap) && ready(request)) {
+        void *request = load<void *>(this, kSwapQueue);
+        const bool busy = load<void *>(this, kCurrentSwap) != nullptr;
+        if (!busy && ready(request)) {
             void *following = load<void *>(request, kNext);
             void **link = load<void **>(request, kPrevious);
             if (following) store(following, kPrevious, link); else store(this, kSwapQueue + 8, link);
@@ -286,13 +331,23 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
                 if (ticks > interval) ++windowOver;
             }
             if (reported < 8) {++reported; IOLog("TB FB: swap %u layers %x shown %x\n", swap, layers, shown);}
+        } else if (measure) {
+            if (busy) ++latency.busy;
+            else if (!request) ++latency.empty;
+            else ++latency.blocked;
         }
         const bool clients = load<void *>(this, kVsyncClients) != nullptr;
         if (clients) {
             if (rateLimit && windowStart) ++windowVsyncs;
             legacy_vsync(this, mach_absolute_time(), mach_continuous_time(), interval);
         }
-        if (clients || ready(load<void *>(this, kSwapQueue))) arm();
+        void *head = clients ? nullptr : load<void *>(this, kSwapQueue);
+        if (clients || ready(head)) arm();
+        else if (measure && !frameArmed) {
+            // No reentrant arm. Time the wait for the next gated notification, excluding idle sampler fires.
+            latency.waitingSince = mach_absolute_time();
+            latency.waitingBlocked = head != nullptr;
+        }
     }
 
     // Layer 0 by the GPU's 2D engine. The processor's read of a GPU surface is not cached: a 43 MB half float frame took it a second.
@@ -750,6 +805,8 @@ public:
                 IOLog("TB FB: no matching DPU pipe, keeping 60 Hz work-loop and copy path\n");
             }
         }
+        uint32_t latencyArg = 0;
+        traceLatency = rateLimit && PE_parse_boot_argn("tb371fc-display-latency", &latencyArg, sizeof(latencyArg)) && latencyArg == 1;
         uint32_t reportRefresh = 0;
         if (PE_parse_boot_argn("tb371fc-display-refresh", &reportRefresh, sizeof(reportRefresh)) && reportRefresh == 1) {
 #if TB371FC_IOMFB_REFRESH
@@ -855,11 +912,34 @@ public:
         return same ? kIOReturnSuccess : kIOReturnUnsupported;
     }
     bool verify_swap(void *) override {return true;}
-    void swap_begin_gated() override {arm();}
+    void swap_begin_gated() override {
+        if (!traceLatency || !windowStart || load<void *>(this, kVsyncClients)) {
+            arm();
+            return;
+        }
+        const bool pending = frameArmed;
+        const uint64_t previous = next, waitingSince = latency.waitingSince;
+        const uint64_t began = mach_absolute_time();
+        arm();
+        const uint64_t armed = mach_absolute_time();
+        ++latency.begins;
+        if (pending) ++latency.coalesced;
+        else if (!frameArmed) ++latency.failed;
+        else {
+            latency.arm.add(armed - began);
+            latency.toDue.add(next > armed ? next - armed : 0);
+        }
+        if (waitingSince) {
+            auto &gap = latency.waitingBlocked ? latency.blockedGap : latency.emptyGap;
+            gap.add(began - waitingSince);
+            // The previous phase's next slot has already passed at notification time.
+            if (began >= previous && began - previous >= interval) ++latency.past;
+        }
+    }
     int do_power_state_change_gated() override {
         const uint32_t target = load<uint32_t>(this, kPowerTarget);
         store(this, kPowerState, target);
-        if (rateLimit && !target) sampleCadence(); // Invalidate even if power returns before the next tick.
+        if (rateLimit && !target) sampleCadence(mach_absolute_time()); // Invalidate even if power returns before the next tick.
         tb371fc_backlight_display(target != 0);    // the pipe and the panel go on; the user sees them dark
         arm();
         return kIOReturnSuccess;

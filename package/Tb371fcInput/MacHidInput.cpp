@@ -455,14 +455,28 @@ int readKeyboardReportDescriptor(Keyboard &k) {
         const int status = tb371fc_kbd_hid_read_report_descriptor(&k.bus, &k.descriptor, k.reportDescriptor,
                                                                    sizeof(k.reportDescriptor), &k.reportLength);
         if (status != TB371FC_I2C_ERR_TIMEOUT || attempt == 3) return status;
-        // The transport already requested ABORT. A fresh register read is
-        // safe only after the master and both FIFOs have become idle.
+        // The transport requested ABORT. SE13 can stop with the failed
+        // descriptor's last 16 words still in RX. This thread exclusively
+        // owns the engine until it publishes the cover.
         IOSleep(20 * attempt);
         const uint32_t active = k.engine.read(GENI_SE_STATUS_OFF) & 1u;
         const uint32_t rx = k.engine.read(GENI_SE_RX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK;
         const uint32_t tx = k.engine.read(GENI_SE_TX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK;
         IOLog("TB INPUT: keyboard descriptor timeout %u, active %u rx %u tx %u\n", attempt, active, rx, tx);
-        if (active || rx || tx) return status;
+        if (active || tx || rx > GENI_I2C_FIFO_DEPTH_WORDS) return status;
+        for (uint32_t left = rx; left; --left) {
+            (void)k.engine.read(GENI_SE_RX_FIFOn_OFF);
+            const uint32_t remaining = k.engine.read(GENI_SE_RX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK;
+            if (remaining != left - 1) return status;
+        }
+        if (rx) {
+            // Reject a refill or a new transaction. Read the entire
+            // descriptor again from its register, starting at byte zero.
+            if ((k.engine.read(GENI_SE_STATUS_OFF) & 1u) ||
+                (k.engine.read(GENI_SE_TX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK) ||
+                (k.engine.read(GENI_SE_RX_FIFO_STATUS_OFF) & GENI_I2C_RX_FIFO_WC_MASK)) return status;
+            IOLog("TB INPUT: keyboard discarded %u words after descriptor abort\n", rx);
+        }
     }
 }
 

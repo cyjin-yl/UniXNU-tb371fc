@@ -31,10 +31,28 @@ static uint64_t milliseconds() { return now; }
 static void IOSleep(unsigned ms) { now += ms; }
 static void IOLog(const char *, ...) {}
 static std::deque<int> inputs, descriptors;
-static uint32_t busyRegister;
 struct Keyboard {
     struct Line { unsigned read(unsigned) { return inputs.empty() || now < 10; } } line;
-    struct Engine { unsigned read(unsigned reg) { return reg == busyRegister; } } engine;
+    struct Engine {
+        unsigned active = 0, tx = 0, rx = 0, pops = 0;
+        bool stuck = false, refill = false, drained = false;
+        unsigned read(unsigned reg) {
+            switch (reg) {
+            case GENI_SE_STATUS_OFF: return active;
+            case GENI_SE_TX_FIFO_STATUS_OFF: return tx;
+            case GENI_SE_RX_FIFO_STATUS_OFF:
+                if (drained && refill) rx = 1;
+                if (pops && !rx) drained = true;
+                return rx | (1u << 31);
+            case GENI_SE_RX_FIFOn_OFF:
+                assert(rx && !active && !tx);
+                ++pops;
+                if (!stuck) --rx;
+                return 0xdeadbeef;
+            default: assert(false); return 0;
+            }
+        }
+    } engine;
     tb371fc_geni_i2c_t bus{};
     tb371fc_kbd_hid_desc_t descriptor{};
     uint8_t wire[256], reportDescriptor[2048];
@@ -88,11 +106,34 @@ int main() {
     assert(!k.reportLength);
     descriptors = {TB371FC_I2C_ERR_PROTOCOL, 0};
     assert(readKeyboardReportDescriptor(k) == TB371FC_I2C_ERR_PROTOCOL && descriptors.size() == 1);
-    for (auto reg : {GENI_SE_STATUS_OFF, GENI_SE_RX_FIFO_STATUS_OFF, GENI_SE_TX_FIFO_STATUS_OFF}) {
-        busyRegister = reg;
+    for (unsigned words : {1u, 16u}) {
+        k.engine = {};
+        k.engine.rx = words;
+        descriptors = {TB371FC_I2C_ERR_TIMEOUT, 0};
+        assert(!readKeyboardReportDescriptor(k) && k.reportLength == 604);
+        assert(k.engine.pops == words && !k.engine.rx && descriptors.empty());
+    }
+    auto refuse = [&](unsigned expectedPops) {
         descriptors = {TB371FC_I2C_ERR_TIMEOUT, 0};
         assert(readKeyboardReportDescriptor(k) == TB371FC_I2C_ERR_TIMEOUT && descriptors.size() == 1);
-    }
+        assert(!k.reportLength && k.engine.pops == expectedPops);
+    };
+    k.engine = {};
+    k.engine.rx = 17;
+    refuse(0);
+    k.engine.rx = 16;
+    k.engine.active = 1;
+    refuse(0);
+    k.engine.active = 0;
+    k.engine.tx = 1;
+    refuse(0);
+    k.engine.tx = 0;
+    k.engine.stuck = true;
+    refuse(1);
+    k.engine = {};
+    k.engine.rx = 16;
+    k.engine.refill = true;
+    refuse(16);
 }
 '''
 
