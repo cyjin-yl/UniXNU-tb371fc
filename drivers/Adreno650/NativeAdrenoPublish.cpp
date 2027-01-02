@@ -113,17 +113,22 @@ struct NativeAdrenoAskerRecord native_adreno_metal_askers[12];
  * Metal device; whether the window is the cause is what the [gpu windows] log row decides before these sizes change. */
 /* A desktop has far more Metal processes than four: with only these windows the fifth got no device (2026-12-31: CoreImage in iconservicesagent
  * reported "No Metal renderer available" and System Settings showed no icon). The address space has 34 bits where the SMMU allows it (Linux gives
- * the A650 16 GiB per process), and the slots from NativeAdrenoLowClients on have 256 MiB each above 4 GiB. */
-enum : unsigned {NativeAdrenoLowClients=4};
+ * the A650 16 GiB per process), and the slots from NativeAdrenoLowClients on lie above 4 GiB: first NativeAdrenoLargeClients of 512 MiB, then 256 MiB
+ * each. A full screen RGBA16F drawable of 2944x1840 is 43 MiB, and the Language Chooser of the Setup Assistant ran out of textures with 256 MiB. */
+enum : unsigned {NativeAdrenoLowClients=4,NativeAdrenoLargeClients=8};
+static constexpr uint64_t kHighWindows=0x100000000ull,kLargeWindow=0x20000000ull,kSmallWindow=0x10000000ull;
 struct NativeAdrenoWindow {uint64_t start,bytes;};
 static const NativeAdrenoWindow kLowWindows[NativeAdrenoLowClients]={
     {0x20000000ull,0x40000000ull},{0x60000000ull,0x0AAA9000ull},{0x6AAA9000ull,0x0AAA9000ull},{0x75552000ull,0x0AAA9000ull}};
 static NativeAdrenoWindow clientWindow(unsigned slot)
 {
     if(slot<NativeAdrenoLowClients)return kLowWindows[slot];
-    return {0x100000000ull+(slot-NativeAdrenoLowClients)*0x10000000ull,0x10000000ull};
+    const unsigned high=slot-NativeAdrenoLowClients;
+    if(high<NativeAdrenoLargeClients)return {kHighWindows+high*kLargeWindow,kLargeWindow};
+    return {kHighWindows+NativeAdrenoLargeClients*kLargeWindow+(high-NativeAdrenoLargeClients)*kSmallWindow,kSmallWindow};
 }
-static_assert(0x100000000ull+(NativeAdrenoMaxClients-NativeAdrenoLowClients)*0x10000000ull==1ull<<34,"the windows end with the address space");
+static_assert(kHighWindows+NativeAdrenoLargeClients*kLargeWindow+
+    (NativeAdrenoMaxClients-NativeAdrenoLowClients-NativeAdrenoLargeClients)*kSmallWindow==1ull<<34,"the windows end with the address space");
 
 namespace {
 void shiftName(char names[3][17]) {

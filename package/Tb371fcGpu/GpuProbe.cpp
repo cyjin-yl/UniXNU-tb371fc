@@ -1756,6 +1756,30 @@ extern "C" void native_gpu_probe(void) {
 }
 #endif
 
+#ifndef TB371FC_FIRST_LIGHT_GPU
+// kern.tb_gpu_clients: one line per process name that opened Metal: slot (255 none), highest GPU address in MiB, opens, closes, refusals, then for
+// a live slot: objects, their peak, refused allocations with the last status, mappings outside the window with the last size in KiB.
+struct GpuClientRecord {char name[20]; uint32_t opens, refused, closes, slot, peak, lastRefusal;};
+extern "C" GpuClientRecord native_adreno_client_log[NativeAdrenoMaxClients];
+extern "C" volatile uint32_t native_adreno_client_stats[NativeAdrenoMaxClients + 1][6];
+extern "C" volatile uint32_t native_adreno_window_overflow[NativeAdrenoMaxClients][3];
+static int gpuClients SYSCTL_HANDLER_ARGS {
+    char line[224];
+    for (const auto &c : native_adreno_client_log) {
+        if (!c.name[0]) continue;
+        int n = snprintf(line, sizeof line, "\n%.19s slot %u peak %u MiB open %u close %u refused %u/%x", c.name, c.slot, c.peak, c.opens, c.closes,
+                         c.refused, c.lastRefusal);
+        if (c.slot < NativeAdrenoMaxClients && n > 0 && size_t(n) < sizeof line) {
+            const auto &s = native_adreno_client_stats[c.slot];
+            const auto &o = native_adreno_window_overflow[c.slot];
+            snprintf(line + n, sizeof line - n, " | live %u max %u norm %u/%x end %u MiB | outside %u last %u KiB", s[0], s[1], s[2], s[3], s[5], o[0], o[1]);
+        }
+        if (const int error = SYSCTL_OUT(req, line, strlen(line))) return error;
+    }
+    return SYSCTL_OUT(req, "", 1);
+}
+SYSCTL_PROC(_kern, OID_AUTO, tb_gpu_clients, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, nullptr, 0, gpuClients, "A", "Metal's clients and their GPU memory");
+#endif
 SYSCTL_INT(_kern, OID_AUTO, tb_gpu_stop, CTLFLAG_RW | CTLFLAG_LOCKED, &gStop, 0, "1: stop the GPU, to test its restart");
 
 // Submitted and completed work, never 0 once the GPU runs: the display shows a frame again without a copy while this stands still.

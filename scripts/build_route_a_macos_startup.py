@@ -92,7 +92,7 @@ LAUNCHD_PATCHES = {
     "lockdown": ("patches/route-a-macos27-lockdown-mode-public-sysctl-12377.patch",
                  "33674e5791bf48893238654eefedde171199314208b05058d47bb93a0347feb7"),
     "aes": ("patches/route-a-macos-dev-aes-provider-board-hw-12377.patch",
-            "946ce4b9d4226a8aa33cee25e889dd96f1dd3d2adc408e66eb8ff556950fce04"),
+            "94fb81e995b5c1b31f1c66bb363dc0ec840a1a1c8dfe8d653a94a2ae767a14b9"),
 }
 # overlay include path: source, its digest, digest after the patch
 LAUNCHD_HEADERS = {
@@ -142,7 +142,7 @@ LAUNCHD_UNITS = {
     "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
         "7ec28ed1bae153bbcd9dc9b5724115375c3ae8f8417f0c5baf6baa6eb827d924",
         "0c6430a6817e86ce625dc456cddc2cf97896bbadd6707f423222301bdd56bca8",
-        "aes", "217159212033a0a9f119f454a8db43e36bbb32e69b06e80e9d34298101f85b17"),
+        "aes", "14b31c4411b858ac52e39b0abec7bdb4132d3ef6686f7ea60c706781591ff645"),
 }
 LAUNCHD_DEFINES = {"IOStartIOKit": ("-DXNU_ROUTE_A_TB371FC_NATIVE_AES=1",)}
 STACK_PINS = {
@@ -799,7 +799,7 @@ def compile_launchd(journal, root, environment, kernel_compiler_sha256, runtime_
         units[name] = dict(compiler=compiler, object=journal.protect(out / object_name),
                            original_object=journal.protect(originals[0]), dependencies=dependencies)
     return dict(overlay=str(out / "overlay"), runtime_report=runtime_record, units=units,
-                stand_in="performAES of the IOAESAccelerator is a software placeholder, not AES and not a GID key",
+                stand_in="the IOAESAccelerator is registered without an engine and refuses every operation",
                 unchanged_objects="VM_KERNEL_STRIP_PTR still masks user pointers to 38 bits elsewhere"), rows
 
 
@@ -1091,7 +1091,7 @@ def main():
                              "the A77/A55 cores need for every user copy")
     parser.add_argument("--with-launchd", action="store_true",
                         help="also apply the reviewed changes Apple's launchd needs: 39-bit user addresses, "
-                             "the public lockdown sysctl and the software IOAESAccelerator stand-in")
+                             "the public lockdown sysctl and the IOAESAccelerator stand-in")
     parser.add_argument("--owner-ram-root-key", type=Path,
                         help="also accept, with rootdev=md0 only, a RAM root signed by the owner of this VerifiedRoot "
                              "public key file (route_a_owner_ram_root); this switches on the development owner policy")

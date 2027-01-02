@@ -1,49 +1,69 @@
 --- a/iokit/Kernel/IOStartIOKit.cpp
 +++ b/iokit/Kernel/IOStartIOKit.cpp
-@@ -73,11 +73,87 @@
+@@ -73,11 +73,107 @@
  int RouteATb371fcBoardHwInitialize(void);
  #endif
  
 +#if defined(XNU_ROUTE_A_TB371FC_NATIVE_AES) && XNU_ROUTE_A_TB371FC_NATIVE_AES
-+/* Dev-only non-GID software performAES override for QEMU bring-up (no silicon GID key). */
++/*
++ * This SoC has no AES engine of Apple's and no UID or GID key. AppleImage4
++ * panics at boot without one. So this is real AES-256-CBC in software with a
++ * random key for each boot: what it encrypts cannot be read after a restart,
++ * and nothing that Apple encrypted with a UID or GID key can be read at all.
++ * Only the two operations that are understood are done, others are refused.
++ */
++#include <libkern/crypto/aes.h>
++#include <sys/random.h>
++
 +static IOReturn
-+RouteATb371fcPerformAES(
-+	IOService * /*self*/,
-+	IOMemoryDescriptor *src,
-+	IOMemoryDescriptor *dst,
-+	uint64_t len,
-+	void * /*iv*/,
-+	uint32_t /*op*/,
-+	void * /*keyData*/,
-+	uint64_t srcOff,
-+	uint64_t dstOff,
-+	void (*cb)(void *, IOReturn),
-+	void *cbCtx)
++RouteATb371fcPerformAES(IOService * /*self*/, IOMemoryDescriptor *src,
++    IOMemoryDescriptor *dst, uint64_t len, void *iv, uint32_t op,
++    void * /*keyData*/, uint64_t srcOff, uint64_t dstOff,
++    void (*cb)(void *, IOReturn), void *cbCtx)
 +{
++	static uint8_t sKey[32];
++	static bool sHaveKey;
++	static unsigned sLogged;
++	uint8_t in[16], out[16], chain[16] = {};
++	IOReturn status = kIOReturnSuccess;
++
++	if (sLogged < 16) {
++		++sLogged;
++		IOLog("RouteA: software AES operation %x, %llu bytes\n", op, (unsigned long long)len);
++	}
++	if (op > 1 || len == 0 || (len & 15) != 0) {
++		return kIOReturnUnsupported;
++	}
 +	if (src == NULL || dst == NULL) {
 +		return kIOReturnBadArgument;
 +	}
-+	uint8_t buf[64];
-+	uint64_t done = 0;
-+	while (done < len) {
-+		uint64_t chunk = (len - done < sizeof(buf)) ? (len - done) : sizeof(buf);
-+		IOByteCount rd = src->readBytes(srcOff + done, buf, (IOByteCount)chunk);
-+		if (rd != chunk) {
-+			return kIOReturnUnderrun;
-+		}
-+		for (uint64_t i = 0; i < chunk; ++i) {
-+			buf[i] ^= (uint8_t)(0x5au ^ ((done + i) & 0xffu));
-+		}
-+		IOByteCount wr = dst->writeBytes(dstOff + done, buf, (IOByteCount)chunk);
-+		if (wr != chunk) {
-+			return kIOReturnOverrun;
-+		}
-+		done += chunk;
++	if (!sHaveKey) {        /* first used by AppleImage4 while one thread starts the kexts */
++		read_random(sKey, sizeof(sKey));
++		sHaveKey = true;
 +	}
-+	if (cb != NULL) {
-+		cb(cbCtx, kIOReturnSuccess);
++	aes_ctx *ctx = IOMallocType(aes_ctx);
++	if (iv != NULL) {
++		memcpy(chain, iv, sizeof(chain));
 +	}
-+	return kIOReturnSuccess;
++	if ((op == 0 ? aes_encrypt_key256(sKey, &ctx->encrypt) : aes_decrypt_key256(sKey, &ctx->decrypt)) != 0) {
++		status = kIOReturnError;
++	}
++	for (uint64_t at = 0; status == kIOReturnSuccess && at < len; at += sizeof(in)) {
++		if (src->readBytes(srcOff + at, in, sizeof(in)) != sizeof(in)) {
++			status = kIOReturnUnderrun;
++		} else if ((op == 0 ? aes_encrypt_cbc(in, chain, 1, out, &ctx->encrypt) :
++		    aes_decrypt_cbc(in, chain, 1, out, &ctx->decrypt)) != 0) {
++			status = kIOReturnError;
++		} else if (dst->writeBytes(dstOff + at, out, sizeof(out)) != sizeof(out)) {
++			status = kIOReturnOverrun;
++		}
++		memcpy(chain, op == 0 ? out : in, sizeof(chain));
++	}
++	IOFreeType(ctx, aes_ctx);
++	if (status == kIOReturnSuccess && cb != NULL) {
++		cb(cbCtx, status);
++	}
++	return status;
 +}
 +
 +static uintptr_t sRouteAAesVtable[288];
@@ -69,7 +89,7 @@
 +		if (svc->init((OSDictionary *)NULL) && svc->attach(gRootNub)) {
 +			svc->registerService();
 +			sRegistered = true;
-+			IOLog("RouteA: registered IOAESAccelerator provider natively (sw performAES)\n");
++			IOLog("RouteA: registered IOAESAccelerator provider natively (software, key of this boot)\n");
 +		}
 +	}
 +	obj->release();
@@ -88,7 +108,7 @@
  #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
  	(void)RouteATb371fcBoardHwInitialize();
  #endif
-@@ -191,6 +267,9 @@
+@@ -191,6 +287,9 @@
  	if (__improbable(!ok)) {
  		panic("Failed to start IOService matching");
  	}

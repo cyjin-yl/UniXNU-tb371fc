@@ -1,0 +1,90 @@
+diff --git a/crates/sosetta-core/src/cache.rs b/crates/sosetta-core/src/cache.rs
+index 5448ae5..7d18082 100644
+--- a/crates/sosetta-core/src/cache.rs
++++ b/crates/sosetta-core/src/cache.rs
+@@ -168,8 +168,10 @@ impl FipsTreatment {
+ /// that the closed cache was built from this exact public dyld revision.
+ pub const UNSEALED_FIPS_SOURCE: &str = "https://github.com/apple-oss-distributions/dyld/blob/fd8d0c4d52320ebf64db34f3cb280310d905c5ae/cache_builder/CacheDylib.cpp";
+ pub const UNSEALED_FIPS_SOURCE_SHA256: &str = "242740c6a6a42c5363789e35f97fd1d29806160d2998550eb91fdaa211996b76";
+-const UNSEALED_FIPS_VARIANTS: [&str; 2] = [
++/// The same rule leaves DriverKit's own libcorecrypto unsealed: its install name is not the main one either.
++const UNSEALED_FIPS_VARIANTS: [&str; 3] = [
+     "/usr/lib/system/libcorecrypto_noasm.dylib", "/usr/lib/system/libcorecrypto_trace.dylib",
++    "/System/DriverKit/usr/lib/system/libcorecrypto.dylib",
+ ];
+ 
+ /// Reservation closure of the selected images only. Unselected images have
+@@ -311,10 +313,10 @@ fn close_file(
+         for seal in file_seals {
+             let Some(preserved) = &seal.preserved else { continue };
+             let field = &output[seal.field_off..seal.field_off + 32];
+-            let consumer = &output[preserved.consumer_off..preserved.consumer_off + seal.text_size];
++            let consumer = preserved.consumer_off.map(|at| &output[at..at + seal.text_size]);
+             let header_range = preserved.header_off..preserved.header_off + preserved.header_size;
+             if field != preserved.original || output[header_range.clone()] != original[header_range]
+-                || field == hmac_sha256(&[0u8; 32], consumer)
++                || consumer.is_some_and(|bytes| field == hmac_sha256(&[0u8; 32], bytes))
+             {
+                 return Err(MachOError(format!("{}: unsealed FIPS field or original integrity-failure result changed", seal.path)));
+             }
+@@ -390,7 +392,8 @@ struct PreservedFips {
+     /// The actual !CC_KERNEL consumer hashes mach_header + section.offset.
+     /// Admission restricts this range to the same file as text and seal so its
+     /// post-write integrity result can be checked before that file is emitted.
+-    consumer_off: usize,
++    /// None: the range is in no mapping of the cache, so the consumer cannot read it, before or after.
++    consumer_off: Option<usize>,
+     header_off: usize,
+     header_size: usize,
+     original: [u8; 32],
+@@ -492,20 +495,28 @@ fn fips_seal(image: &Image<'_>, file: usize, policy: UnsealedFips) -> Result<Opt
+             return Err(fail("unsealed FIPS variant does not have the known cache-relative offset/seal form"));
+         }
+         let consumer = image.address.checked_add(text.fileoff).ok_or_else(|| fail("FIPS consumer address overflow"))?;
+-        let (consumer_file, consumer_off, room) = image.cache.locate(consumer.into()).map_err(cache_error)?;
+-        if consumer_file != file || room < text.size || overlap(consumer, text.size, field.addr, field.size) {
+-            return Err(fail("unsealed FIPS consumer must be a bounded, disjoint range in the instruction subcache"));
+-        }
+-        let bytes = image.cache.read(consumer.into(), text.size.into()).map_err(cache_error)?;
+-        if field_bytes == hmac_sha256(&[0u8; 32], bytes) {
+-            return Err(fail("unsealed FIPS consumer unexpectedly has a valid original seal"));
+-        }
++        // DriverKit's cache is small: there the stale offset can point past
++        // its instructions, where nothing is mapped. A range that begins or
++        // ends in some mapping still has to pass the checks below.
++        let last = consumer.checked_add(text.size - 1).ok_or_else(|| fail("FIPS consumer address overflow"))?;
++        let unmapped = image.cache.regions.iter().all(|region| last < region.address || u128::from(consumer) >= region.end());
++        let consumer_off = if unmapped { None } else {
++            let (consumer_file, consumer_off, room) = image.cache.locate(consumer.into()).map_err(cache_error)?;
++            if consumer_file != file || room < text.size || overlap(consumer, text.size, field.addr, field.size) {
++                return Err(fail("unsealed FIPS consumer must be a bounded, disjoint range in the instruction subcache"));
++            }
++            let bytes = image.cache.read(consumer.into(), text.size.into()).map_err(cache_error)?;
++            if field_bytes == hmac_sha256(&[0u8; 32], bytes) {
++                return Err(fail("unsealed FIPS consumer unexpectedly has a valid original seal"));
++            }
++            Some(consumer_off as usize)
++        };
+         let (header_file, header_off, header_room) = image.cache.locate(image.address.into()).map_err(cache_error)?;
+         if header_file != file || header_room < header_size {
+             return Err(fail("unsealed FIPS header must share the instruction subcache"));
+         }
+         Some(PreservedFips {
+-            consumer_off: consumer_off as usize, original: field_bytes.try_into().unwrap(),
++            consumer_off, original: field_bytes.try_into().unwrap(),
+             header_off: header_off as usize, header_size: header_size as usize,
+         })
+     };
+diff --git a/crates/sosetta-core/src/dyld_cache.rs b/crates/sosetta-core/src/dyld_cache.rs
+index a585087..2a08491 100644
+--- a/crates/sosetta-core/src/dyld_cache.rs
++++ b/crates/sosetta-core/src/dyld_cache.rs
+@@ -214,7 +214,7 @@ pub struct Region {
+ }
+ 
+ impl Region {
+-    fn end(&self) -> u128 {
++    pub(crate) fn end(&self) -> u128 {
+         u128::from(self.address) + u128::from(self.size)
+     }
+ }

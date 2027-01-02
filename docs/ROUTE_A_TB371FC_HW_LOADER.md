@@ -499,8 +499,8 @@ Digests and details: [evidence](evidence/route-a-tb371fc-hw-loader-launchd-20261
 
 ### What is stood in for, and what this does not show
 
-- **AES.** The `IOAESAccelerator` is a software placeholder. It is not AES and holds no device key; nothing
-  encrypted with it is secure.
+- **AES.** In this run the `IOAESAccelerator` was a software placeholder: it XORed the data and reported success; nothing
+  encrypted with it is secure. Since 2027-01-01 the source refuses every operation instead ([list](ROUTE_A_STAND_INS.md)).
 - **Boot policy.** The manifest hash is the digest of a fixed text, not of a manifest. The policy allows an
   unauthenticated root. No Image4 manifest or signature was verified.
 - **Signatures.** The trust cache lists our new hashes and takes the place of Apple's static one. Apple's own
@@ -684,7 +684,8 @@ What differs from a Mac:
 
 - The boot tasks in `BOOT_TASKS_LEFT_OUT` are not there. launchd restarts the machine when one of them fails, and they are for the Secure
   Enclave, exclaves and EndpointSecurity.
-- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. 3467 of its files are lost,
+- The cryptex's files are in the volume, and its `System/Library/dyld` is a link to the one cache. What only the cryptex has gets a link on
+  the system volume, because dyld does not look into the cryptex here (see [the first starts](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)). 3467 of its files are lost,
   programs among them, and Safari (a cryptex of its own) is missing. The list, the causes and what is open:
   [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
 - DriverKit's shared cache is missing for the same reason, so no driver extension starts.

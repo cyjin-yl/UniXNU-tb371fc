@@ -131,7 +131,9 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
     u32 = lambda value: struct.pack("<I", value)
     u64 = lambda value: struct.pack("<Q", value)
     node = entry.adt_node
-    return node("device-tree", [("model", b"route-a-tb371fc-hw-first-light\0" if hardware
+    # The tablet's own name, written as macOS expects one ("NAMEn,n"): without the numbers MobileGestalt has no ProductType, and apsd
+    # ends with an exception. It is not the name of any Mac.
+    return node("device-tree", [("model", b"TB371FC1,1\0" if hardware
                                  else b"route-a-tb371fc-primary-probe\0"),
                 ("compatible", (b"lenovo,tb371fc-first-light" if hardware and not ufs and (first_light or not sd_part_guid) else b"lenovo,tb371fc")
                  + b"\0qcom,sm8250\0")], [
@@ -167,7 +169,7 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
         # wants it from outside. "-b" is the value for after the start, which machine_timeout_bsd_init() otherwise sets back to the built-in one.
         *([node("machine-timeouts", [("interrupt-masked", u64(35500000000)), ("interrupt-masked-b", u64(35500000000))])] if hardware else []),
         node("options"),
-        node("product", [("product-name", b"TB371FC first-light probe\0" if hardware
+        node("product", [("product-name", b"Lenovo TB371FC\0" if hardware
                           else b"QEMU TB371FC primary CPU probe\0"),
                          ("model", b"lenovo,tb371fc\0")]),
         node("arm-io", [("device_type", b"qcom,sm8250\0"),

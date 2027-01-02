@@ -1,14 +1,23 @@
 # The first starts of the full macOS root on the tablet: pitfalls
 
 State: 2027-01-01, macOS 27.3 (26C5035r), new 256 GB card without Linux. How the root is made:
-[ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md). What it lacks: [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
+[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md) (Chinese), [ROUTE_A_TB371FC_HW_LOADER.md](ROUTE_A_TB371FC_HW_LOADER.md). What it lacks: [ROUTE_A_FULL_ROOT_LOSSES.md](ROUTE_A_FULL_ROOT_LOSSES.md).
+
+Handoff with the next steps: [ROUTE_A_FULL_ROOT_HANDOFF.md](ROUTE_A_FULL_ROOT_HANDOFF.md) (Chinese).
 
 ## How far it gets
 
-Root and Data mount, `launchd` ends its boot tasks ("Early boot complete"), the services start, `en0` is up, the touch screen and the card answer, and
-there is a root shell on the USB console. **The login window does not come: `loginwindow` crashes and is started again.** Its crash report names the reason: `/usr/lib/libLaunchServicesSupport.dylib`
-is missing, one of the files lost in unpacking. `watchdogd`, `apsd` and `IOMFB_bics_daemon` crash again and again too, and `init_featureflags` once. Their
-causes are open. No Setup Assistant yet.
+**Apple's Setup Assistant appears on the tablet (2027-01-01, kernel `v77`, root `out5`).** The owner saw its first page, the Language Chooser. Before it:
+root and Data mount, the services start, Wi-Fi joins without help, `WindowServer` draws with NativeMetal (263 frames in two minutes). `fskitd` runs, now
+that LiveFS is in the collection. The owner chose a language by touch; it is stored (`AppleLanguages` = `zh-Hans`). **Then the chooser comes back:**
+`SetupAssistantSpringboard` ends after one second with "Failed to create SetupUserSession", and `loginwindow` begins again. The cause: `mbsystemadministration` puts the temporary
+home folder into a RAM disk image, and the kernel has no `com.apple.driver.AppleDiskImages2` ("Cannot find IO object of class AppleDiskImagesController").
+
+The Language Chooser's animation is slow: "Failed to allocate MTLTexture for 2944x1840 RGhA IOSurface", and `nextDrawable` returns nil. Its threads
+wait for GPU memory (boot-arg `tb371fc-gpu-pool=256`). Whether a larger pool is enough has not been tried.
+
+`watchdogd`, `IOMFB_bics_daemon` and `apsd` (no `ProductType`, also with the model `TB371FC1,1`) still crash, `mobileactivationd` does not start
+(`posix_spawn`: Operation not permitted). DriverKit's converted cache and programs are in this root but driver extensions are switched off (`dk=0x1001`).
 
 ## The pitfalls, in the order met
 
@@ -21,7 +30,23 @@ causes are open. No Setup Assistant yet.
 | the tablet restarts about 50 s after the kernel's start, without a panic | **Our mistake:** the image had no `first-light-run=`. Without it nothing feeds the watchdog | `first-light-run=3600` for a test, `first-light-run=forever` for a system that is used (new; the first run with it was up for four minutes when this was written). A kernel that stands still is reset in all cases |
 | the console is silent and takes no input, as if the system had stopped | The USB console had stalled, several times and after much output. The system went on running. Why it stalls is open | Switch the host's USB port off and on: `echo 1` and then `echo 0` to `…/9-2-port2/disable` under `/sys/bus/usb/devices`. Do this **before** calling it a hang |
 | typed commands reach the tablet's shell with letters missing, or with `AT` in front | Two readers on one line: a `head` left from a broken transfer on the tablet, and ModemManager on the PC, which sends `AT` to every new serial port | `killall head` on the tablet; begin each command with Ctrl-U and a new line |
+| `loginwindow` ends at once: `Library not loaded: /usr/lib/libLaunchServicesSupport.dylib … not in dyld cache`. **It went on after the lost file was back in the cryptex** | The library lives in the OS cryptex. dyld looks there only if `libignition` hands it the cryptex. At `ignition_level=0` every stage that could do so is skipped ("ignition level insufficient"), and the higher levels want a Preboot volume and grafts, which this root has not. `ignition_force_dylib_root=cryptex` alone changes nothing: tried | Links from the system volume into the cryptex, as Apple's own root has them for WebKit and others. 38 were missing. `make_full_root.py` makes them now (`cryptex_links`) |
+| `watchdogd` ends at once with SIGTRAP, again and again | It finds no watchdog service in the kernel and stops on purpose (read from its code: `connect_to_kext() unexpectedly failed`). Harmless here | open: a service on the SoC's watchdog |
+| `init_featureflags` aborts at the start of the system | Cause open. Started by hand in the running system it ended with 0 | `panic_on_crash_disabled=1`, as above |
+| a file sent over the USB console arrives broken right after the tablet came up | ModemManager's `AT` went into the middle of it | Compare the SHA-256 on the tablet before the file is used, and send it again |
+| every file of the cryptex belonged to user 1000 | Unpacked as a normal user and copied back with those owners | `chown -R 0:0` on the cryptex. `make_full_root.py` had it right (`-O 0:0`); the repair by hand had not |
 | the boot menu does not start an image named in `bootmenu.once` | Not looked into. The name of an entry (`macos`) works | Change `bootimg` in `entries/macos.conf` and write `macos` to `bootmenu.once` |
+| `WindowServer` waits for `clocksyncd` without an end, no `IOTimeSync` service in the registry | Only a kext named as a root of the collection keeps its personalities. As a mere dependency it is there and never starts | Name `IOTimeSyncFamily`, `IOgPTPPlugin` and `IONetworkingFamily` as roots (`scripts/route_a_native_network.py`) |
+| `IOTimeSyncClockManager` is there but never registers | It wants an `IOEthernetInterface` with a BSD name. Our cards were attached to the network stack only | `package/Tb371fcInput/EthernetPort.cpp` |
+| `ifconfig -l` shows only `lo0`; `configd` logs "waiting for quiet"; `IOUserResources` stays busy | A driver extension of Apple's wants `com.apple.driver.driverkit.serial`. The kernel waits for a missing kext and does not give up (watched for 4 minutes). `dk=0x1001` (no start of driver extensions) did not help | The kext as a root |
+| `WindowServer`: "No suitable Metal devices present after 30 seconds", then abort. `metal_check` can open the kernel service and gets no device | Our bundle in `/System/Library/Extensions` lacked the `restricted` flag, which the small root sets. Metal loads a bundle only from a place the Sandbox protects. **Confirmed on the tablet:** with the flag the same kernel service is used and frames are drawn | `protected_own()` in `make_full_root.py` |
+| `apsd` ends with "object cannot be nil (key: ProductType)" | The device tree's `model` was no name of the form `NAMEn,n`, so MobileGestalt has no ProductType. **Not confirmed:** with a readable model `apsd` still ends with signal 6 | `TB371FC1,1` in `route_a_tb371fc_boot.py`, a name of our own |
+| the signed root is larger than the file on the card | `hash_table.py` puts its table behind the volume. A root copied from a signed one already has one | `truncate -s 24G` before signing again |
+| Language Chooser runs, the screen shows the pointer and no window | Its main thread waits for StorageKit, `storagekitd` for FSKit, and `fskitd` ends with "sending mach port to kernel: -536870911": no `com.apple.filesystems.lifs` in the kernel | `com.apple.filesystems.lifs` as a root of the collection (also `autofs` and `hfs.kext`). **Confirmed:** the window appears |
+| `/dev/ttyACM0` on the PC is a plain file, and the tablet's console is silent | Our script wrote with `tee` while the tablet was away, so `tee` made the file, and the kernel could not make the device | Check `-c /dev/ttyACM0` before writing. Repair: delete the file, `mknod -m 660 /dev/ttyACM0 c 166 0` |
+| A language is chosen and the Language Chooser comes back | `SetupAssistantSpringboard`: "Failed to create SetupUserSession", because the RAM disk image for its home folder cannot be attached (error 153) | `com.apple.driver.AppleDiskImages2` as a root of the collection. **Confirmed with `v78`:** the home folder and the setup user are made |
+| A language is chosen, a login window flashes, the tablet restarts ("SessionAssistantSpringboard_MiniBuddy_ERROR") | The automatic login of `_mbsetupuser` ends with "pam_start failed: 4": "no pam_krb5.so found". `/usr/lib/pam/*.so.2` has no execute permission, and the list of files to convert had been chosen by that permission | Choose code by its first bytes, never by its mode. A look at the other 51,605 files of the root found exactly these 17 modules. **Confirmed with `out7`:** `su root -c id` works, `_mbsetupuser` is logged in |
+| After a language is chosen the screen stays black, no restart (`v79` + `out7`) | Setup Assistant logs "SIPD check - bad security state!" and waits behind its own black window for an answer to a repair alert. It had asked for the key store of the Secure Enclave, whose node does not exist here | `package/Tb371fcKeyStore`: the node exists and says that this machine has no such protection. **`v80`: the check is passed** and Setup Assistant goes on to its pages (log) |
 
 ## What to do differently
 
@@ -31,3 +56,7 @@ causes are open. No Setup Assistant yet.
    a fault of the SD card.
 3. **Change the kernel without taking the card out.** In the menu's diagnostic shell, send the 38 MB image over the USB console (2 s), compare its
    SHA-256 there, point the entry to it and restart.
+4. **Write only what changed.** The repaired root is 24 GiB, and 183 MiB of it differed. Compare old and new image in 64 KiB blocks, send the blocks
+   over the USB console, write them in place (`dd conv=notrunc`, so the file keeps its place on the card), then drop the cache, read the same blocks
+   back and compare their SHA-256. 40 s in all, and the card stays in the tablet.
+5. **When a library is "not loaded", ask two questions:** is the file there, and does dyld look there? The first repair answered only the first, and cost a start.

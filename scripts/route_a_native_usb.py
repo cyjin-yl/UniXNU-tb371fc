@@ -85,6 +85,9 @@ def discriminator(name):
 class Family(hid.Family):
     FAMILY, CLASS, DRIVER, SOURCE, NAME = "com.apple.iokit.IOPCIFamily", "IOPCIHostBridge", "Tb371fcUsbHostBridge", SOURCE, "PCI"
     HASHES = {discriminator("_ZN11IOPCIBridge" + name): name for name in PURE}
+    METHODS, FUNCTIONS, PURE, INHERITED, PREFIXES = METHODS, FUNCTIONS, PURE, INHERITED, ("IOPCI",)
+    PRELUDE = ("#include <IOKit/IODeviceMemory.h>", "#include <IOKit/IOService.h>", "#include <IOKit/IOUserClient.h>",
+               "class IOPCIDevice;", "union IOPCIAddressSpace {uint32_t bits;};")
 
     def size(self):
         """The constructors of the two bridge classes' metaclasses share a file: "add x0, x0, #page offset" and "mov w3, #size" in any order."""
@@ -108,13 +111,13 @@ class Family(hid.Family):
 
     def declaration(self):
         require(len(self.slots) > hid.OWN and all("?" not in names for names, _ in self.slots), "an original slot has no name")
-        methods, pure, own, inherited = dict(METHODS), dict(PURE), [], []
+        methods, pure, own, inherited = dict(self.METHODS), dict(self.PURE), [], []
         for index, (names, diversity) in enumerate(self.slots):
             if index < hid.OWN:
-                ours = any("IOPCI" in name for name in names)
-                require(ours == (index in INHERITED), f"IOService slot {index} is not overridden as reviewed")
-                if ours and INHERITED[index]:
-                    inherited.append(f'    {INHERITED[index]} override __asm__("{min(names)}");')
+                ours = any(prefix in name for name in names for prefix in self.PREFIXES)
+                require(ours == (index in self.INHERITED), f"IOService slot {index} is not overridden as reviewed")
+                if ours and self.INHERITED[index]:
+                    inherited.append(f'    {self.INHERITED[index]} override __asm__("{min(names)}");')
             elif display.PURE in names:
                 require(self.HASHES.get(diversity) in pure, f"unknown pure virtual slot {index}")
                 own.append(f"    virtual {pure.pop(self.HASHES[diversity])} = 0;")
@@ -125,10 +128,8 @@ class Family(hid.Family):
         require(not methods and not pure, "the family lacks a reviewed method: " + ", ".join([*methods, *pure]))
         size = self.size()
         return "\n".join([
-            "// Made by scripts/route_a_native_usb.py from the user's kernelcache. Private build output.", "#pragma once",
-            "#include <IOKit/IODeviceMemory.h>", "#include <IOKit/IOService.h>", "#include <IOKit/IOUserClient.h>",
-            "class IOPCIDevice;", "union IOPCIAddressSpace {uint32_t bits;};",
+            f"// The {self.NAME} family's class, made by scripts/ from the user's kernelcache. Private build output.", "#pragma once", *self.PRELUDE,
             f"class {self.CLASS} : public IOService {{", "public:", *inherited, *own, "protected:",
             f"    explicit {self.CLASS}(const OSMetaClass *);", f"    ~{self.CLASS}() override;", "private:",
             f"    uint8_t family[{size:#x} - sizeof(IOService)];", "};", f"static_assert(sizeof({self.CLASS}) == {size:#x});",
-            *(f'{text} __asm__("{name}");' for name, text in FUNCTIONS.items()), ""])
+            *(f'{text} __asm__("{name}");' for name, text in self.FUNCTIONS.items()), ""])

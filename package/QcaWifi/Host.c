@@ -38,6 +38,7 @@
 #include "Host.h"
 #include "../QcomDsp/Rpmh.h"
 #include "../RootFile/RootFile.h"
+#include "../Tb371fcInput/EthernetPort.h"
 #include "../Tb371fcCpu/SharedInterrupts.h"
 #include "tb371fc_pcie0_wifi.h"
 
@@ -64,7 +65,6 @@ static struct {
     uint64_t arena;
     uint32_t bar_size;
     bool started;
-    ifnet_t interface;
     int error;
 } card;
 static tb371fc_pcie0_wifi_t root_complex;
@@ -339,7 +339,6 @@ static void receive_msi(void)
 
 /* ---- the interface ---- */
 
-static const uint8_t everyone[ETHER_ADDR_LEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
 
 /* The last TCP packets, without addresses, ports or content: what was lost, what came twice, what waited. */
 enum {TRACE = 128};
@@ -381,7 +380,7 @@ static int packets SYSCTL_HANDLER_ARGS
 }
 SYSCTL_PROC(_debug, OID_AUTO, tb371fc_wifi_packets, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, NULL, 0, packets, "A", "the last TCP packets");
 
-static errno_t output(ifnet_t interface, mbuf_t packet)
+static errno_t output(mbuf_t packet)
 {
     static uint8_t frame[2048];
     const size_t size = mbuf_pkthdr_len(packet);
@@ -391,118 +390,40 @@ static errno_t output(ifnet_t interface, mbuf_t packet)
         error = mbuf_copydata(packet, 0, size, frame);
         if (!error) {
             remember(frame, (uint32_t)size, true);
-            bpf_tap_out(interface, DLT_EN10MB, packet, NULL, 0);
             tbw_lock();
             error = tbw_send(frame, (uint32_t)size);
             tbw_unlock();
         }
         lck_mtx_unlock(&sending);
     }
-    ifnet_stat_increment_out(interface, error ? 0 : 1, error ? 0 : (uint32_t)size, error ? 1 : 0);
-    mbuf_freem(packet);
-    return 0;
+    return error;
 }
-
+static struct tb371fc_ethernet port = {.model = "QCA6390", .medium = IFM_IEEE80211 | IFM_AUTO, .builtin = true, .send = output};
 static volatile bool link_up;
-static errno_t control(ifnet_t interface, unsigned long command, void *data)
-{
-    switch ((uint32_t)command) {
-    case SIOCSIFFLAGS:
-    case SIOCADDMULTI:
-    case SIOCDELMULTI:
-        return 0;
-    case SIOCGIFMEDIA32:
-    case SIOCGIFMEDIA64: {              /* the fields before the list of media are the same in both */
-        struct ifmediareq *media = data;
-        int word = IFM_IEEE80211 | IFM_AUTO;
-        const user_addr_t list = (uint32_t)command == SIOCGIFMEDIA64 ? ((struct ifmediareq64 *)data)->ifmu_ulist :
-            ((struct ifmediareq32 *)data)->ifmu_ulist;
-        const errno_t error = list && media->ifm_count > 0 ? copyout(&word, list, sizeof(word)) : 0;
-        media->ifm_current = media->ifm_active = word;
-        media->ifm_mask = 0;
-        media->ifm_status = IFM_AVALID | (link_up ? IFM_ACTIVE : 0);
-        media->ifm_count = 1;           /* with none the state counts as unknown, and DHCP waits for a known one on Wi-Fi */
-        return error;
-    }
-    default:
-        return ether_ioctl(interface, (uint32_t)command, data);
-    }
-}
 
 void tbw_link(int up)
 {
-    struct {
-        struct kern_event_msg header;
-        uint32_t unit;
-        char name[IFNAMSIZ];
-    } message = {.header = {.total_size = sizeof(message), .vendor_code = KEV_VENDOR_APPLE, .kev_class = KEV_NETWORK_CLASS,
-                            .kev_subclass = KEV_DL_SUBCLASS, .event_code = up ? KEV_DL_LINK_ON : KEV_DL_LINK_OFF}};
     if (link_up == !!up) {
         return;
     }
     link_up = up;
     printf("WiFi: link %s\n", up ? "up" : "down");
-    if (card.interface) {
-        message.header.event_data[0] = ifnet_family(card.interface);
-        message.unit = ifnet_unit(card.interface);
-        strlcpy(message.name, ifnet_name(card.interface), sizeof(message.name));
-        ifnet_event(card.interface, &message.header);
-    }
+    tb371fc_ethernet_link(&port, up);
 }
 
 void tbw_receive(const uint8_t *frame, uint32_t size)
 {
-    struct ifnet_stat_increment_param count = {.packets_in = 1, .bytes_in = size};
-    mbuf_t packet = NULL;
-    if (!card.interface) {
-        return;
-    }
     remember(frame, size, false);
-    /* One piece: of two, mbuf_copyback would leave the first empty, and the IP header is looked for there. */
-    unsigned int pieces = 1;
-    if (mbuf_allocpacket(MBUF_DONTWAIT, size, &pieces, &packet) || mbuf_copyback(packet, 0, size, frame, MBUF_DONTWAIT)) {
-        if (packet) {
-            mbuf_freem(packet);
-        }
-        ifnet_stat_increment_in(card.interface, 0, 0, 1);
-        return;
-    }
-    mbuf_pkthdr_setlen(packet, size);
-    mbuf_pkthdr_setrcvif(packet, card.interface);
-    mbuf_pkthdr_setheader(packet, mbuf_data(packet));
-    bpf_tap_in(card.interface, DLT_EN10MB, packet, NULL, 0);
-    mbuf_adj(packet, ETHER_HDR_LEN);
-    ifnet_input(card.interface, packet, &count);
+    tb371fc_ethernet_receive(&port, frame, size);
 }
 
 static int attach(const uint8_t *address)
 {
-    uint32_t usb = 0;
-    PE_parse_boot_argn("usb-ethernet", &usb, sizeof(usb));          /* that one is en0 */
-    struct ifnet_init_params setup = {
-        .uniqueid = address, .uniqueid_len = ETHER_ADDR_LEN, .name = "en", .unit = usb ? 1 : 0, .family = IFNET_FAMILY_ETHERNET,
-        .type = IFT_ETHER, .output = output, .demux = ether_demux, .add_proto = ether_add_proto, .del_proto = ether_del_proto,
-        .check_multi = ether_check_multi, .framer = ether_frameout, .ioctl = control,
-        .broadcast_addr = everyone, .broadcast_len = sizeof(everyone)};
-    struct sockaddr_dl name = {.sdl_len = sizeof(name), .sdl_family = AF_LINK, .sdl_type = IFT_ETHER, .sdl_alen = ETHER_ADDR_LEN};
-    ifnet_t interface;
-    errno_t error = ifnet_allocate(&setup, &interface);
-    if (!error) {
-        memcpy(LLADDR(&name), address, ETHER_ADDR_LEN);
-        ifnet_set_mtu(interface, ETHERMTU);
-        ifnet_set_hdrlen(interface, ETHER_HDR_LEN);
-        ifnet_set_addrlen(interface, ETHER_ADDR_LEN);
-        ifnet_set_flags(interface, IFF_BROADCAST | IFF_MULTICAST | IFF_SIMPLEX | IFF_RUNNING, 0xffff);
-        error = ifnet_attach(interface, &name);
+    memcpy(port.address, address, sizeof(port.address));
+    if (!tb371fc_ethernet_attach(&port)) {
+        return ENXIO;
     }
-    if (!error) {
-        bpfattach(interface, DLT_EN10MB, ETHER_HDR_LEN);        /* DHCP sends and receives through this */
-    }
-    if (error) {
-        printf("WiFi: no interface, error %d\n", error);
-        return error;
-    }
-    card.interface = interface;
+    tb371fc_ethernet_link(&port, link_up);      /* it may have come up in the meantime */
     return 0;
 }
 

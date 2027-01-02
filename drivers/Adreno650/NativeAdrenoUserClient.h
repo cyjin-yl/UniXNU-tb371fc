@@ -17,7 +17,7 @@
 /* The render server needs many objects (i567: backboardd crashed twice at 4096); the table is about 5 MiB then, so every other process gets
  * a smaller one. */
 /* Client slots: 0 the render server, 1..3 beside it below 2 GiB, the others above 4 GiB (NativeAdrenoPublish.cpp). */
-enum : unsigned {NativeAdrenoMaxClients=52};
+enum : unsigned {NativeAdrenoMaxClients=44};
 enum : size_t {NativeAdrenoClientMaxObjects=16384,NativeAdrenoClientSmallObjects=4096,NativeAdrenoClientContiguousFirstBytes=65536};
 class NativeAdrenoUserClient final {
     struct Queue {uint32_t id=0;bool active=false;};

@@ -1215,21 +1215,28 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoPublish.cpp",
-      "sha256": "3ad5e1eb675ddfe143d72cb5b3e8c3b0789f8894aed8ce825da400887ebf6424",
-      "bytes": 60654,
+      "sha256": "5a306544ed248073162eaa05be544d9f476f2c1eafe3be1cd768b6eefb826531",
+      "bytes": 61223,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-        "previous_bytes": 60011,
-        "previous_sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
-        "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-        "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run.",
+        "derived_from_commit": "ceb91677a01d6603d14115440be0bcb336756fc4",
+        "previous_bytes": 60654,
+        "previous_sha256": "3ad5e1eb675ddfe143d72cb5b3e8c3b0789f8894aed8ce825da400887ebf6424",
+        "reason": "Give the first eight high Metal client windows 512 MiB each, the rest 256 MiB, and therefore 44 client slots.",
+        "validation": "The static assertion checks that the windows end with the 34-bit address space. No hardware run.",
         "previous_revision": {
-          "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
-          "previous_bytes": 48729,
-          "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
-          "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
-          "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+          "previous_bytes": 60011,
+          "previous_sha256": "2bc5c97c2843070b5b5c630c8796a43c8daea6e1cc86edcf5d5bea1e77f75d75",
+          "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+          "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run.",
+          "previous_revision": {
+            "derived_from_commit": "bf90576dd09eaf6520c81f978f389b621fc3a3ee",
+            "previous_bytes": 48729,
+            "previous_sha256": "013e43c09db8e5d3e444a3a0f1f56d14e381df47097689478811b20a162f5183",
+            "reason": "Keep the legacy framebuffer queue head alive through copy completion or a CPU retry and bind the presenter to the serving connection.",
+            "validation": "Compile extracted presenter and queue paths with authored IOKit stand-ins, then verify full-size BGRA copy, fill and differential recovery on padded rows."
+          }
         }
       }
     },
@@ -1386,9 +1393,16 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoUserClient.h",
-      "sha256": "0030c87cbcbcee7b8a95707c797d8c56644ceef7e06bc96f90245e64d513218e",
+      "sha256": "1698180ae9176418a07393ce60e834f0c5c08bf7b94650b80aaa2dcdc3559e6e",
       "bytes": 8415,
-      "component": "gpu-backend-v129"
+      "component": "gpu-backend-v129",
+      "local_revision": {
+        "derived_from_commit": "ceb91677a01d6603d14115440be0bcb336756fc4",
+        "previous_bytes": 8415,
+        "previous_sha256": "0030c87cbcbcee7b8a95707c797d8c56644ceef7e06bc96f90245e64d513218e",
+        "reason": "Give the first eight high Metal client windows 512 MiB each, the rest 256 MiB, and therefore 44 client slots.",
+        "validation": "The static assertion checks that the windows end with the 34-bit address space. No hardware run."
+      }
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoVm.cpp",
@@ -2629,8 +2643,8 @@
     },
     {
       "path": "package/Tb371fcGpu/GpuProbe.cpp",
-      "sha256": "4115448b1959ff6125cc66f3b7e9807a2193ff146e4f0c0dfbe6b52fc503b840",
-      "bytes": 111583,
+      "sha256": "f0a176aa957e9fb89e928814add9c431766c6e8703ce78f632eb63753d6358b9",
+      "bytes": 113275,
       "component": "gpu-board-v126",
       "local_revision": {
         "derived_from_commit": "e90ea9e1681b37b65946b26bc993075991725189",
@@ -2837,7 +2851,7 @@
     {
       "path": "patches/route-a-first-light-phase2a-12377.patch",
       "bytes": 5676,
-      "sha256": "a89a260ded8fe3c82c191aa51ab3ebf3ad1563054c3e947a10836c16ac463691"
+      "sha256": "855ea2b8d532ed6510c1a95d21fa6b99fb51ff346783c4af30a78720508b6a94"
     },
     {
       "path": "patches/route-a-macos-boot-progress-12377.patch",
@@ -2990,7 +3004,7 @@
       "source": "Project-owned source. Recompiles nine XNU units, adds boot_progress.c and relinks a verified launchd kernel for the first try on the tablet.",
       "validation": "QEMU tb371fc board: docs/ROUTE_A_TB371FC_FIRST_LIGHT.md. Not yet run on the physical tablet.",
       "bytes": 28300,
-      "sha256": "baac68755f502d6ec05bfa36faa76d5625ed393b2c7d85b55b4daac6977ce08f",
+      "sha256": "eb620fcba09c384338acac443856d9b7faf112ba551d64c0bf7dc67f9fcb1fb3",
       "local_revision": {
         "derived_from_commit": "b4755a65a63c511c081ece422868601883d26899",
         "previous_bytes": 26728,
@@ -3124,8 +3138,8 @@
     },
     {
       "path": "scripts/build_route_a_macos_startup.py",
-      "bytes": 72109,
-      "sha256": "a20e09c2cb33b3610a4b75e1b28bfb0ae9be494034d3ff45e0d19f771dde416e",
+      "bytes": 72093,
+      "sha256": "cfe1cbedcc3d5b24a7d773ab090702aa2db0db1fcdeeeb5e802b243af5f8be0a",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime."
     },
@@ -4614,6 +4628,14 @@
       "sha256": "a86bcc3c428de06c37242d709c3a1f5810ad3a85aa6a39b5098300eae4ee42ef"
     },
     {
+      "path": "scripts/route_a_absent_service/unixnu_absentd.c",
+      "sha256": "9039a0fa1318092d48633bfd3630a5f42fd798247dc4ec2a81cc34ba1623fa38",
+      "bytes": 1812,
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Compiled for arm64 macOS. Not run."
+    },
+    {
       "path": "scripts/route_a_native_metal/window_check.c",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -5463,8 +5485,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12831,
-      "sha256": "31ee9fa06cf281b8201c2a17d893b41cfc749e996478911594fb3a0fc35bab77"
+      "bytes": 12995,
+      "sha256": "23c1b4557d37c02a751fa0a2fc7b930efe09a0572be9bd9fa8a7339cc91283bc"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7415,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "923d4ad22829c2a2eee60ac205b57996ff5df5c9fc024bd8f1c74cc56d2fa563",
-      "bytes": 19988,
+      "sha256": "19482e4c4a1266834d7033edffccd9ea89d7a4a3c754bcad8fd496ee4427e8be",
+      "bytes": 20572,
       "component": "route-a-macos"
     },
     {
@@ -7462,9 +7484,21 @@
       "component": "route-a-macos"
     },
     {
+      "path": "package/Tb371fcInput/EthernetPort.cpp",
+      "sha256": "9cd0095aebad99a447438fef413a9b8fb9477fa443d736d3dced6d576cef5941",
+      "bytes": 6892,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/EthernetPort.h",
+      "sha256": "18da013331a6a94ea2cd1350b7dc4fe1cd6b5dd00b28f0dc600286dca3e8392c",
+      "bytes": 1365,
+      "component": "route-a-macos"
+    },
+    {
       "path": "package/Tb371fcInput/UsbNetwork.c",
-      "sha256": "1972622ade9ce178747275261bdcc677646f4481a148f4d36ecd0dc97e8eebfd",
-      "bytes": 7006,
+      "sha256": "6b04c084a418dbac773953242e9bac9d5b180c212453c0fea9c509c4f3f35531",
+      "bytes": 3367,
       "component": "route-a-macos"
     },
     {
@@ -7477,6 +7511,12 @@
       "path": "package/Tb371fcInput/Tb371fcEngine.h",
       "sha256": "e2bc65e5fbe73a66fc3a5b5f1e45a283fc46f41ed6cd35e38f33b8d2bfd658cf",
       "bytes": 2378,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcKeyStore/NoKeyStore.cpp",
+      "sha256": "16635b376be460394586ac80fb7d06406d18b9cab9221fc404508804a00c36bd",
+      "bytes": 5236,
       "component": "route-a-macos"
     },
     {
@@ -7691,8 +7731,8 @@
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "10b58017153cbb4529acdb6cbf7b187717fa7a9825d3286bc35568f6bf20eed4",
-      "bytes": 1977,
+      "sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
+      "bytes": 2051,
       "component": "route-a-macos"
     },
     {
@@ -7823,8 +7863,8 @@
     },
     {
       "path": "package/QcaWifi/Host.c",
-      "sha256": "88842fd25bf08ec13682c602d2e3870f9c78ca54197a78c29defbb096fecb549",
-      "bytes": 24887,
+      "sha256": "a935d3f3029c6ada063cf7d79512ec46f9dbdbecbeb4c0c496be6634aaac4c00",
+      "bytes": 21071,
       "component": "route-a-macos"
     },
     {
@@ -7835,8 +7875,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "ae7e752015b4835a9ae6c0e82ffd744207a9b5e5034b956ca19d0930dc0401be",
-      "bytes": 3780,
+      "sha256": "e568b4cc37d987854255e1627c0f701f516e7fa989f190921daa9ed12193998c",
+      "bytes": 3794,
       "component": "route-a-macos"
     },
     {
@@ -7858,5 +7898,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 967
+  "file_count": 971
 }
