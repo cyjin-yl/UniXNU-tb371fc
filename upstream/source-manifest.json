@@ -7437,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "1594e795bc180c8867d10968a28959eedaca8e7cce734a2c954929adbfdd2422",
-      "bytes": 20705,
+      "sha256": "1b31e6f3d9eef8c1ca2136dea3052635662ec2c798bfcdb6ebd526dc65badb7a",
+      "bytes": 20742,
       "component": "route-a-macos"
     },
     {
@@ -7869,8 +7869,8 @@
     },
     {
       "path": "package/QcaWifi/AirportTest.c",
-      "sha256": "6205cc78194fc3efb1d32e5b2292c28822baa8cc6ae77a119791782ec1959484",
-      "bytes": 3857,
+      "sha256": "a6e10107b88e356adde745b2d5c51939f228cd2f7fe467d33debe5c4732e6549",
+      "bytes": 4040,
       "component": "route-a-macos"
     },
     {
@@ -7883,6 +7883,12 @@
       "path": "package/QcaWifi/Host.c",
       "sha256": "87abadcf4874faa286fff5b6d1d7469f4e85ae1d195a6b1fe0f6334f01511099",
       "bytes": 21354,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/QcaWifi/TestScanFixture.h",
+      "sha256": "c9291beb11c49326425cd408ab333b281205f3f37a2f9103270bd98e50ac32b5",
+      "bytes": 1147,
       "component": "route-a-macos"
     },
     {
@@ -7916,5 +7922,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 974
+  "file_count": 975
 }
