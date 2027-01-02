@@ -505,6 +505,54 @@ relocations against a synthetic class and an Objective-C compile with
 declaration stubs. Actual family binding, SDK linkage, desktop reports and
 performance on the panel remain unverified.
 
+### AppKit glass window on the tablet
+
+Build [glass_check.m](../scripts/route_a_native_metal/glass_check.m)
+with an SDK that includes AppKit's glass views. Run it in an unlocked
+desktop session. The window draws its own moving color tiles. `separate`
+adds twelve `NSGlassEffectView` instances. `grouped` uses the same views
+and positions under one `NSGlassEffectContainerView` with zero spacing.
+The plain run draws the moving tiles and counter alone.
+
+```sh
+xcrun clang -arch arm64 -O2 -fobjc-arc -Wall -Wextra -Werror \
+  scripts/route_a_native_metal/glass_check.m -framework AppKit \
+  -framework QuartzCore -framework Foundation -o /tmp/glass_check
+for mode in grouped separate plain plain separate grouped; do
+  /usr/bin/caffeinate -du /tmp/glass_check "$mode" || break
+done
+```
+
+The probe warms up for two seconds, then samples at least 15 seconds.
+It exits with status 2 if the window becomes hidden during sampling,
+receives fewer than 100 intervals or misses its deadline. A locked
+session produced zero intervals and status 2. The 16 tiles along the
+edge show the sequence number in binary with the low bit on the left.
+Use only that strip for an external trace. The counter increments in
+the same transaction as the backdrop.
+
+On 2027-01-03 (UTC+8) a cross-compiled arm64 build passed strict signature
+verification on macOS 27.3 `owner-smc-04`. All six visible runs in order
+reported a 60 Hz screen maximum and a 2× backing scale. The table uses
+callback arrival times. Low Hz is the reciprocal of the mean of the
+slowest 1% of intervals, rounding the interval count up. `Past` counts
+callbacks that began at or after `targetTimestamp`.
+
+| Mode | Intervals | Hz | Low Hz | p50 ms | p99 ms | Max ms | Past |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Grouped | 901 | 60.029 | 53.731 | 16.667 | 16.742 | 27.173 | 0 |
+| Separate | 901 | 60.000 | 51.692 | 16.667 | 16.772 | 26.885 | 0 |
+| Plain | 900 | 59.978 | 47.561 | 16.667 | 16.763 | 30.550 | 0 |
+| Plain | 900 | 59.933 | 45.380 | 16.667 | 16.980 | 35.185 | 0 |
+| Separate | 900 | 60.000 | 49.363 | 16.666 | 16.745 | 30.007 | 0 |
+| Grouped | 901 | 60.000 | 47.353 | 16.667 | 16.729 | 39.368 | 1 |
+
+Six contiguous DPU counter deltas captured during this series measured
+119.981–120.047 Hz. The two glass configurations both reached the
+AppKit callback ceiling. Their low rates changed order on the reverse
+pass. Distinct images on the panel and their 1% low still need the
+[frame-ID measurement](#measuring-high-refresh-scanout-on-tb371fc).
+
 
 ## Touch and the keyboard cover
 

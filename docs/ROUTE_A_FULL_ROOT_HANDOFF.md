@@ -93,6 +93,28 @@ Wi-Fi 取得地址，AirPort `set 16` 随后增至四次。
 | 播放航拍动画 | 95.0 °C | 72.9 °C | 3,181 mA |
 | 显示器休眠后 | 48.2 °C | 44.8 °C | 910 mA |
 
+### 2027-01-03 的 macOS 菜单入口与锁屏
+
+`owner-smc-04` 在 `03` 基础上合入 `b54ee63` 的 SMC 元类注册与电池并发读取修复。
+集合 SHA-256 为 `4eb0b129bb5cffa6bb6a82e0b9d265feebcbc2dc91e6417a029456708dc91762`，
+启动镜像为 `db451da0b4149587e9646039ca9a84ac2c38a7d99766443d80aea8a1ed08e03f`。
+单次启动在 94 秒采样时已进入桌面。确认 Wi-Fi 租约、SMC 绑定、AppleSMC 和
+USB 模块加载，`PerfPowerServices` 同一进程 211 秒内从 6.22 增至 10.42 CPU 秒，
+平均占单核 1.99%。首次 YPC 索引读取成功 11 次，结束 1 次，随后遥测表有 12 个键。
+下一次启动索引读取成功 12 次，结束 1 次。两次的拒绝和未知命令计数均为零。
+
+在 recovery 下保存 `macos.conf` 原件，核验新旧镜像和匹配当前根卷的
+`v83-wifi1`，原子替换入口并清空缓存读回。重新启动菜单后选择 `macos`，
+96 秒采样时已进入桌面。菜单设置区仍为 `default=android`、`timeout=30`、`debug=1`。
+
+登录到用户会话和屏幕解锁是两个独立条件。前一次在锁屏状态重启时，
+`loginwindow` 的 `lockScreenIfNeeded` 读取了 `screenWasLocked`，
+随后出现 reason 7 和 `SASetAutoLoginUserScreenLocked`。此时系统报告的
+空闲时间只有 21.3 秒，屏保阈值为 1,200 秒。限时亮屏和测试键盘的 Shift 事件
+都无法解除已有锁定。使用本机登录窗口正常解锁后，
+[六轮 AppKit 实测](ROUTE_A_MACOS_METAL_BUNDLE.md#appkit-glass-window-on-the-tablet)
+均成功。测试结束后在确认屏幕仍解锁时正常重启。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，

@@ -4757,6 +4757,14 @@
       "validation": "Compiled for arm64 macOS. Not run."
     },
     {
+      "path": "scripts/route_a_native_metal/glass_check.m",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Arm64 cross-build with AppKit declarations, strict signature verification and six visible runs on the TB371FC running macOS 27.3 owner-smc-04. Hidden window timeout verified separately. See docs/ROUTE_A_MACOS_METAL_BUNDLE.md for the callback measurements.",
+      "bytes": 6086,
+      "sha256": "a0043710a43e77dc8ef9801ff5d2e322dae802987212d8fc119ecf3512ffb1e9"
+    },
+    {
       "path": "scripts/route_a_native_metal/window_check.c",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -8368,5 +8376,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 997
+  "file_count": 998
 }

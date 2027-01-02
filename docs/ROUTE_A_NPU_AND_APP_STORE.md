@@ -94,6 +94,12 @@ request timed out while the screen was locked. A previous unbounded run
 was interrupted after more than 100 seconds. Neither run exported a
 key or contacted an account service through the test.
 
+On 2027-01-03 (UTC+8) the same check ran on `owner-smc-04` immediately
+after six visible AppKit window tests in an unlocked session. The default
+provider again verified the signature with error 0. The Secure Enclave
+request again timed out with status 124 after 30 seconds. Unlocking the
+local desktop alone did not resolve the timeout.
+
 In a separate twelve-minute observation, `akd` recorded 16 key pair
 generation failures, four DeviceIdentity certificate failures and 12
 occurrences of `NSOSStatusErrorDomain` code `-26276`. The two
