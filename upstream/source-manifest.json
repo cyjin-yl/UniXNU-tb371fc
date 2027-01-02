@@ -7965,9 +7965,16 @@
     },
     {
       "path": "scripts/route_a_page_patch/sosetta_page_patch.h",
-      "sha256": "0a62c552b3891c7fdda7ff2d23fc9035519da28ae6be8abfcd2f3eda1aae4e1d",
-      "bytes": 5885,
-      "component": "route-a-macos"
+      "sha256": "747c77d88873f769a98afde0e1c877d3836534b668c22d2d797f6f540762f20f",
+      "bytes": 4849,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 5885,
+        "previous_sha256": "0a62c552b3891c7fdda7ff2d23fc9035519da28ae6be8abfcd2f3eda1aae4e1d",
+        "reason": "Validate immutable SOSP v1 application text against complete signed vnode pages.",
+        "validation": "Pinned Rust replay, synthetic Mach-O translation, XNU patch round trip and host page validation."
+      }
     },
     {
       "path": "scripts/route_a_page_patch/test_abi_layout.c",
@@ -7977,15 +7984,29 @@
     },
     {
       "path": "scripts/route_a_page_patch/sosetta_page_patch_cache.h",
-      "sha256": "e1e5f57d646ebb8b720d18662c1e42880da0febfd01939b3ce33fa85166fa986",
-      "bytes": 2935,
-      "component": "route-a-macos"
+      "sha256": "1598c4d1e0eced1330857af0d877c8d59d593abf44880742a8d890e6d88c78e1",
+      "bytes": 4561,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 2935,
+        "previous_sha256": "e1e5f57d646ebb8b720d18662c1e42880da0febfd01939b3ce33fa85166fa986",
+        "reason": "Validate immutable SOSP v1 application text against complete signed vnode pages.",
+        "validation": "Pinned Rust replay, synthetic Mach-O translation, XNU patch round trip and host page validation."
+      }
     },
     {
       "path": "scripts/route_a_page_patch/sosetta_page_patch_cache.c",
-      "sha256": "2da21996fcc405740fe5e1d51d1b51bed06a5089fda1e8af244203c29eb574d3",
-      "bytes": 3279,
-      "component": "route-a-macos"
+      "sha256": "c3f17a10a0755d5649a8eb9f96baaef9f5daa99068ab067e2f1a031630adba0d",
+      "bytes": 12182,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 3279,
+        "previous_sha256": "2da21996fcc405740fe5e1d51d1b51bed06a5089fda1e8af244203c29eb574d3",
+        "reason": "Validate immutable SOSP v1 application text against complete signed vnode pages.",
+        "validation": "Pinned Rust replay, synthetic Mach-O translation, XNU patch round trip and host page validation."
+      }
     },
     {
       "path": "scripts/route_a_page_patch/test_cache_glue.c",
@@ -8024,6 +8045,62 @@
       "component": "route-a-macos"
     },
     {
+      "path": "scripts/route_a_page_patch/test_cache_hit.c",
+      "component": "route-a-sosetta",
+      "source": "UniXNU SOSP v1 signed-vnode cache consumer and synthetic validation.",
+      "sha256": "6b0938cbf5256e5ed22ada91eded04657c3751a1fa8d3b02cba087418ad35ca7",
+      "bytes": 7134
+    },
+    {
+      "path": "scripts/route_a_page_patch/test_vnode.h",
+      "component": "route-a-sosetta",
+      "source": "UniXNU SOSP v1 signed-vnode cache consumer and synthetic validation.",
+      "sha256": "829ee93e3524dce94eff3726f9ff1e7556d4287097176c4e6a563a9d1ff07022",
+      "bytes": 5950
+    },
+    {
+      "path": "scripts/route_a_page_patch/README.md",
+      "component": "route-a-sosetta",
+      "source": "UniXNU SOSP v1 signed-vnode cache consumer and synthetic validation.",
+      "sha256": "d203d37bc2fda7ee0f05ea1ce15a23343256f6c82cbdc673114d3201a0147ec9",
+      "bytes": 6242
+    },
+    {
+      "path": "tests/test_route_a_sosetta_page_patch.py",
+      "component": "route-a-sosetta",
+      "source": "UniXNU SOSP v1 signed-vnode cache consumer and synthetic validation.",
+      "sha256": "268ba4c28888430441ec3a0f7077af591b136a7294fe8ba8b00053ce9af9bb13",
+      "bytes": 10472
+    },
+    {
+      "path": "patches/route-a-sosetta-transparent-hooks-12377.patch",
+      "component": "route-a-sosetta",
+      "source": "UniXNU cache integration against apple-oss-distributions/xnu ac9718fb1af618d5ce8678d0dc6e8a58f252216f. Preserve the APSL headers in the patched source.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 1556,
+        "previous_sha256": "6abae5d391d640d1ef7b3c25e5cc9e96f39e6d8d30e3c3e5136ef3552e2c83e2",
+        "reason": "Validate immutable SOSP v1 application text against complete signed vnode pages.",
+        "validation": "Pinned Rust replay, synthetic Mach-O translation, XNU patch round trip and host page validation."
+      },
+      "sha256": "b978de54d3a1124716ad432e6321e6c80676b1e3dba391ac0d352445467397af",
+      "bytes": 4102
+    },
+    {
+      "path": "docs/ROUTE_A_SOSETTA_TRANSPARENT.md",
+      "component": "route-a-sosetta",
+      "source": "UniXNU SOSP v1 signed-vnode cache consumer and synthetic validation.",
+      "local_revision": {
+        "derived_from_commit": "1a046f497a4220f0d8c671a4c93f0fd13b3e09c8",
+        "previous_bytes": 8133,
+        "previous_sha256": "1f9dc2dce937bde9d5492afed0144a634e7e2d39cf0c2dc70a5bb409122d1ea4",
+        "reason": "Validate immutable SOSP v1 application text against complete signed vnode pages.",
+        "validation": "Pinned Rust replay, synthetic Mach-O translation, XNU patch round trip and host page validation."
+      },
+      "sha256": "51814933709dc607575ba516850290d7493b298104e6f55eeb813a0948231b36",
+      "bytes": 8422
+    },
+    {
       "path": "package/Tb371fcSmc/Tb371fcAppleSmc.cpp",
       "sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
       "bytes": 12930,
@@ -8036,5 +8113,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 987
+  "file_count": 993
 }

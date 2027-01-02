@@ -32,6 +32,21 @@ class DisplayTiming(unittest.TestCase):
         self.assertEqual(out["changes_per_second"], 72)
         self.assertEqual(out["repeated_scans"], 72)
         self.assertAlmostEqual(out["change_interval_p99_ms"], 1000/72, places=5)
+        self.assertIsNone(out["one_percent_low_fps"])
+
+    def test_slowest_percent_uses_mean_duration_and_completed_frames(self):
+        rows = ["timestamp_ns,frame_id", "0,0"]
+        for i in range(1, 100):
+            rows.append(f"{i * 5_000_000},{i}")
+        self.assertIsNone(scanout(rows)["one_percent_low_fps"])
+        rows.extend(["500000000,99", "505000000,100"])
+        self.assertEqual(scanout(rows)["one_percent_low_fps"], 100)
+        rows.extend(["510000000,100", "515000000,100", "520000000,101", "600000000,101"])
+        report = scanout(rows)
+        self.assertEqual(report["slowest_interval_count"], 2)
+        self.assertEqual(report["one_percent_low_fps"], 80)
+        self.assertEqual(report["trailing_hold_ms"], 80)
+        self.assertAlmostEqual(report["changes_per_second"], 101 / 0.6)
 
     def test_static_or_broken_trace(self):
         out = scanout(["timestamp_ns,frame_id", "0,a", "10000000,a"])

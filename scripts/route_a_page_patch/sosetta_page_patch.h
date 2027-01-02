@@ -1,13 +1,12 @@
 /*
- * Authenticated SOSP v1 page-patch ABI and kernel hook declarations.
+ * Authenticated SOSP v1 page-patch ABI.
  *
  * Wire format matches cyjin-yl/sosetta crates/sosetta-core/src/page_patch.rs:
  *   - 100-byte little-endian header (SOSP magic, version 1, HMAC-SHA256)
  *   - edit_count * 16-byte little-endian page-edit entries
  *
- * Prototype only: gated behind CONFIG_ROUTE_A_SOSETTA_PAGE_PATCH (default 0)
- * and runtime boot-arg "sosetta-page-patch=1" so default boot behavior is
- * unchanged until QEMU and real-hardware verification complete.
+ * The optional XNU consumer checks an independently supplied AOT page
+ * after normal vnode page validation. See sosetta_page_patch_cache.h.
  */
 #ifndef ROUTE_A_SOSETTA_PAGE_PATCH_H
 #define ROUTE_A_SOSETTA_PAGE_PATCH_H
@@ -80,7 +79,7 @@ _Static_assert(offsetof(struct sosetta_page_patch_entry, new_word) == 12, "new_w
 
 /*
  * Return codes for the Rust no_std verifier/applier FFI bridge
- * (sosetta-core::page_patch). Values mirror a future C ABI wrapper.
+ * (sosetta-rt::page_patch_ffi). UniXNU-only errors follow the Rust values.
  */
 enum sosetta_page_patch_status {
 	SOSETTA_PP_OK = 0,
@@ -95,40 +94,8 @@ enum sosetta_page_patch_status {
 	SOSETTA_PP_ERR_HMAC_INVALID = -8,
 	SOSETTA_PP_ERR_BAD_ENTRY = -9,
 	SOSETTA_PP_ERR_ORIG_WORD_MISMATCH = -10,
+	SOSETTA_PP_ERR_PAGE_MISMATCH = -11,
+	SOSETTA_PP_ERR_ALREADY_REGISTERED = -12,
 };
-
-#ifdef KERNEL
-struct vnode;
-struct _vm_map;
-struct vm_named_entry;
-
-/* Returns non-zero only when boot-arg sosetta-page-patch=1 is present. */
-int sosetta_page_patch_enabled(void);
-
-/*
- * Called from bsd/kern/mach_loader.c (non-SG_PROTECTED_VERSION_1 branch at
- * line 2853) when mapping an unencrypted executable segment via execve/posix_spawn.
- * Implementations must look up an authenticated SOSP blob bound to the vnode's
- * original CDHash, slice offset, target CPU ID, and translator ABI rev.
- */
-int sosetta_page_patch_attach_exec(
-	struct vnode *vp,
-	uint64_t pager_offset,
-	struct _vm_map *map,
-	uint64_t vm_start,
-	uint64_t vm_size);
-
-/*
- * Called from bsd/kern/kern_mman.c (non-swap vnode-backed mmap() path at
- * lines 824-833) when a caller maps a file with PROT_EXEC.
- * Returning NULL leaves the normal ubc_getobject() control untouched.
- */
-void *sosetta_page_patch_wrap_mmap_control(
-	struct vnode *vp,
-	void *orig_control,
-	int prot,
-	uint64_t file_offset,
-	uint64_t map_size);
-#endif /* KERNEL */
 
 #endif /* ROUTE_A_SOSETTA_PAGE_PATCH_H */

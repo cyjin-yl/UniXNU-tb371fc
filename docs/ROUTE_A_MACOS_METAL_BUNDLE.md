@@ -364,6 +364,15 @@ an image on screen. The tool reports repeated scans, changes per second, complet
 between changes and the final hold separately. Missing scan samples or mismatched capture intervals
 invalidate the comparison. Without this trace the external result stays null.
 
+For the 144 FPS mean and 120 FPS 1% low targets, use `changes_per_second`
+over the full recording and `one_percent_low_fps` from the same trace.
+The latter divides one second by the mean duration of the slowest 1% of
+completed intervals between visible changes, rounding the sample count up.
+It stays null below 100 completed intervals. A repeated image extends its
+interval. An unfinished final hold counts toward elapsed time and appears
+as `trailing_hold_ms`. End a moving trace at a visible change to avoid
+leaving a long stall out of the slowest group.
+
 
 ## Touch and the keyboard cover
 

@@ -65,14 +65,20 @@ def scanout(lines):
     if scans < 2:
         raise ValueError("need at least two scan samples")
     intervals.sort()
+
     def percentile(p):
         return intervals[(len(intervals) * p - 1) // 100] / 1e6 if intervals else None
 
+    # A trailing hold is still in progress. Count it in elapsed time and
+    # report it separately, since its full duration is unknown.
+    slow_count = (len(intervals) + 99) // 100 if len(intervals) >= 100 else 0
+    low_fps = slow_count * 1e9 / sum(intervals[-slow_count:]) if slow_count else None
     return dict(scans=scans, duration_ns=last - first, observed_scan_hz=(scans - 1) * 1e9 / (last - first),
                 changes=len(intervals), changes_per_second=len(intervals) * 1e9 / (last - first),
                 repeated_scans=scans - 1 - len(intervals), trailing_hold_ms=(last - changed) / 1e6,
                 change_interval_p50_ms=percentile(50), change_interval_p95_ms=percentile(95),
-                change_interval_p99_ms=percentile(99))
+                change_interval_p99_ms=percentile(99), one_percent_low_fps=low_fps,
+                slowest_interval_count=slow_count)
 
 
 if __name__ == "__main__":
