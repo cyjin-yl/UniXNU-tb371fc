@@ -12,7 +12,7 @@ DRIVER = Path(__file__).resolve().parents[1] / "drivers/Adreno650"
 
 def program():
     cpu = (DRIVER / "NativeAdrenoCpu.cpp").read_text()
-    cpu = cpu[cpu.index("IOReturn NativeAdrenoMaintainPhysicalPages("):cpu.index("/* A user BO's pages")]
+    cpu = cpu[cpu.index("template <NativeAdrenoCacheOperation operation>"):cpu.index("/* A user BO's pages")]
     cpu = cpu.replace('__asm__ volatile("mrs %0, ctr_el0":"=r"(ctr))', 'ctr = lineCode << 16')
     cpu = cpu.replace('__asm__ volatile("dsb sy":::"memory")', 'barrier()')
     for instruction, op in (("cvac", "Clean"), ("civac", "CleanInvalidate"), ("ivac", "Invalidate")):
@@ -29,22 +29,29 @@ STUBS = r'''
 #include <vector>
 using vm_offset_t = uintptr_t;
 constexpr uint64_t gPhysBase = 0x10000000, gPhysSize = 0x40000000;
-uint64_t lineCode = 4, failedPage, barriers, passes, maintained, lines;
+uint64_t lineCode = 4, failedPage, overflowPage, barriers, passes, maintained, lines;
+uintptr_t nextLine, rangeEnd;
 bool pinned;
 std::vector<uint64_t> translated;
 NativeAdrenoCacheOperation expected;
 uint64_t mach_absolute_time() { return 7; }
 void disable_preemption() { assert(!pinned); pinned = true; }
 void enable_preemption() { assert(pinned && !(barriers % 2)); pinned = false; }
-void barrier() { assert(pinned); ++barriers; }
+void barrier() { assert(pinned && (!(barriers % 2) || nextLine == rangeEnd)); ++barriers; }
 vm_offset_t phystokv(uint64_t page) {
-    assert(pinned && barriers % 2 && page >= gPhysBase && page - gPhysBase < gPhysSize);
+    assert(pinned && barriers % 2 && nextLine == rangeEnd);
+    assert(page >= gPhysBase && page - gPhysBase < gPhysSize);
     translated.push_back(page);
-    return page == failedPage ? 0 : page;
+    if (page == failedPage) return 0;
+    if (page == overflowPage) return UINTPTR_MAX - 4095;
+    nextLine = page;
+    rangeEnd = page + 4096;
+    return page;
 }
 void touch(uintptr_t address, NativeAdrenoCacheOperation op) {
     assert(pinned && barriers % 2 && op == expected);
-    assert(address == translated.back() + (lines % 64) * 64);
+    assert(address == nextLine && nextLine < rangeEnd);
+    nextLine += 4u << lineCode;
     ++lines;
 }
 void noteMaintenance(uint64_t start, size_t bytes) {
@@ -93,6 +100,27 @@ int main() {
     lineCode = 11;
     assert(NativeAdrenoMaintainPhysicalPages(pages, 1, expected) == kIOReturnUnsupported);
     assert(!pinned && translated.size() == 2 && barriers == 338);
+
+    lineCode = 4;
+    overflowPage = gPhysBase;
+    assert(NativeAdrenoMaintainPhysicalPages(pages, 1, expected) == kIOReturnUnsupported);
+    assert(!pinned && passes == 168 && barriers == 340);
+    overflowPage = 0;
+    // Cover all supported CTR values, including one and two lines per page.
+    for (auto op : {NativeAdrenoClean, NativeAdrenoCleanInvalidate, NativeAdrenoInvalidate}) {
+        expected = op;
+        for (lineCode = 0; lineCode <= 10; ++lineCode) {
+            const auto before = lines, started = barriers, reports = passes;
+            assert(NativeAdrenoMaintainPhysicalPages(pages, 1, op) == kIOReturnSuccess);
+            assert(lines == before + page / (4u << lineCode));
+            assert(barriers == started + 2 && passes == reports + 1 && !pinned);
+            nextLine = gPhysBase;
+            rangeEnd = gPhysBase + 3 * page;
+            assert(NativeAdrenoMaintainOwnedPages(reinterpret_cast<void *>(gPhysBase), 3 * page, op) == kIOReturnSuccess);
+            assert(lines == before + 4 * page / (4u << lineCode));
+            assert(barriers == started + 4 && passes == reports + 2 && !pinned);
+        }
+    }
 }
 '''
 

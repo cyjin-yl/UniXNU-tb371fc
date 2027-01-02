@@ -41,6 +41,39 @@ IOReturn NativeAdrenoQueryCpu4K(NativeAdrenoCpuState *out)
         (out->sctlr&1) && (out->ttbr1&UINT64_C(0x0000fffffffff000));
     return native?kIOReturnSuccess:kIOReturnUnsupported;
 }
+/* The operation is constant over the entire range. Keep its selection out
+ * of the line loop, including in size-optimized kernel builds. */
+template <NativeAdrenoCacheOperation operation>
+static inline void maintainLines(uintptr_t base, size_t bytes, size_t line)
+{
+    const auto apply = [](uintptr_t address) {
+        if (operation == NativeAdrenoClean) __asm__ volatile("dc cvac, %0"::"r"(address):"memory");
+        else if (operation == NativeAdrenoCleanInvalidate) __asm__ volatile("dc civac, %0"::"r"(address):"memory");
+        else __asm__ volatile("dc ivac, %0"::"r"(address):"memory");
+    };
+    // Each range is a whole number of 4 KiB pages. At 64 bytes per line,
+    // one loop test covers four operations with no tail or division.
+    if (line == 64) {
+        for (size_t offset = 0; offset < bytes; offset += 256) {
+            apply(base + offset);
+            apply(base + offset + 64);
+            apply(base + offset + 128);
+            apply(base + offset + 192);
+        }
+        return;
+    }
+    for (size_t offset = 0; offset < bytes; offset += line) apply(base + offset);
+}
+
+static inline void maintainRange(uintptr_t base, size_t bytes, size_t line, NativeAdrenoCacheOperation op)
+{
+    switch (op) {
+    case NativeAdrenoClean: return maintainLines<NativeAdrenoClean>(base, bytes, line);
+    case NativeAdrenoCleanInvalidate: return maintainLines<NativeAdrenoCleanInvalidate>(base, bytes, line);
+    case NativeAdrenoInvalidate: return maintainLines<NativeAdrenoInvalidate>(base, bytes, line);
+    }
+}
+
 static IOReturn maintainOwnedPages(void *mapping,size_t bytes,NativeAdrenoCacheOperation op)
 {
     /* Whole owned pages avoid IVAC corruption of a neighbour's dirty line.
@@ -53,13 +86,8 @@ static IOReturn maintainOwnedPages(void *mapping,size_t bytes,NativeAdrenoCacheO
     uint64_t ctr;__asm__ volatile("mrs %0, ctr_el0":"=r"(ctr));
     size_t line=(size_t)4<<((ctr>>16)&15);
     if(line>4096) {enable_preemption();return kIOReturnUnsupported;}
-    uintptr_t address=(uintptr_t)mapping,end=address+bytes;
     __asm__ volatile("dsb sy":::"memory");
-    for(;address<end;address+=line) {
-        if(op==NativeAdrenoClean)__asm__ volatile("dc cvac, %0"::"r"(address):"memory");
-        else if(op==NativeAdrenoCleanInvalidate)__asm__ volatile("dc civac, %0"::"r"(address):"memory");
-        else __asm__ volatile("dc ivac, %0"::"r"(address):"memory");
-    }
+    maintainRange((uintptr_t)mapping, bytes, line, op);
     __asm__ volatile("dsb sy":::"memory");
     enable_preemption();return kIOReturnSuccess;
 }
@@ -94,15 +122,11 @@ IOReturn NativeAdrenoMaintainPhysicalPages(const uint64_t *pages, size_t count, 
         const uint64_t page = pages[i];
         if (page < gPhysBase || page - gPhysBase >= gPhysSize) continue;
         const vm_offset_t alias = phystokv(page);
-        if (!alias) {
+        if (!alias || alias > UINTPTR_MAX - 4096) {
             status = kIOReturnUnsupported;
             break;
         }
-        for (uintptr_t address = alias; address < alias + 4096; address += line) {
-            if (op == NativeAdrenoClean) __asm__ volatile("dc cvac, %0"::"r"(address):"memory");
-            else if (op == NativeAdrenoCleanInvalidate) __asm__ volatile("dc civac, %0"::"r"(address):"memory");
-            else __asm__ volatile("dc ivac, %0"::"r"(address):"memory");
-        }
+        maintainRange(alias, 4096, line, op);
     }
     /* Complete even a partial batch on the issuing CPU before it can migrate. */
     __asm__ volatile("dsb sy":::"memory");

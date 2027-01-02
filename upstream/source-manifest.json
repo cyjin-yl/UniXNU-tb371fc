@@ -1107,15 +1107,22 @@
     },
     {
       "path": "drivers/Adreno650/NativeAdrenoCpu.cpp",
-      "sha256": "8cf0741df05b9201e7ddcc95483deb4ff6ec0a3edda8ccb28d2b2f14d27fb656",
-      "bytes": 8622,
+      "sha256": "3726fc1b4d829cbc5eb0587d79447fc8fe1b0a9e830e4427252e31fc169f0aae",
+      "bytes": 9549,
       "component": "gpu-backend-v129",
       "local_revision": {
-        "derived_from_commit": "459154337bf54c67aeeb649e120f876a27d4efd9",
-        "previous_bytes": 8858,
-        "previous_sha256": "b22d613d1c8a73e33ef1ccaf02e0e5096a96c7a7c08ec911dea7b6df4e5e0515",
-        "reason": "Maintain up to 64 physical pages under one matched pair of barriers on the issuing CPU, including fragmented imports.",
-        "validation": "The native Adreno host suite passed 11 tests. The new physical page replay also passed Clang ASan and UBSan. It checks every cache line, range clipping, the aperture, partial errors and preemption bounds with callbacks. ARM ordering and device performance need hardware verification."
+        "derived_from_commit": "4772c8e1e70ea10a1b9f6ae7e2326f353acbe775",
+        "previous_bytes": 8622,
+        "previous_sha256": "8cf0741df05b9201e7ddcc95483deb4ff6ec0a3edda8ccb28d2b2f14d27fb656",
+        "reason": "Select the Adreno cache operation before walking lines. Group four 64-byte lines per iteration for whole pages, preserving the runtime CTR stride on other CPUs and both DSB SY barriers. Reject an overflowing physical alias.",
+        "validation": "Eleven native Adreno and 29 display tests passed on VM100. The extracted physical and owned walkers passed Clang ASan/UBSan across the three operations and eleven line sizes. Extracted ARM64 assembly at -O2 and -Os has four cache instructions in each fast loop. Actual tablet timings require a new boot.",
+        "previous_revision": {
+          "derived_from_commit": "459154337bf54c67aeeb649e120f876a27d4efd9",
+          "previous_bytes": 8858,
+          "previous_sha256": "b22d613d1c8a73e33ef1ccaf02e0e5096a96c7a7c08ec911dea7b6df4e5e0515",
+          "reason": "Maintain up to 64 physical pages under one matched pair of barriers on the issuing CPU, including fragmented imports.",
+          "validation": "The native Adreno host suite passed 11 tests. The new physical page replay also passed Clang ASan and UBSan. It checks every cache line, range clipping, the aperture, partial errors and preemption bounds with callbacks. ARM ordering and device performance need hardware verification."
+        }
       }
     },
     {
@@ -7321,8 +7328,15 @@
       "component": "route-a-macos",
       "source": "Project-owned source.",
       "validation": "Replay the production cache walk with simulated ARM instructions on the host. Repeat under Clang ASan and UBSan.",
-      "bytes": 5485,
-      "sha256": "68d42c57d00e999e0a466ca0b3536429febb218f4ede3d6baaa4aab418bd7d4d"
+      "bytes": 6904,
+      "sha256": "29fa99620f918c4354256fb8a7d75a7ab6bf603d4f1a9076b7c8baae0e7f7b1d",
+      "local_revision": {
+        "derived_from_commit": "4772c8e1e70ea10a1b9f6ae7e2326f353acbe775",
+        "previous_bytes": 5485,
+        "previous_sha256": "68d42c57d00e999e0a466ca0b3536429febb218f4ede3d6baaa4aab418bd7d4d",
+        "reason": "Exercise all three maintenance operations over both owned and physical memory, all supported CTR line sizes, and overflow handling. Check the full sequence against the original page ranges.",
+        "validation": "Eleven native Adreno and 29 display tests passed on VM100. The extracted physical and owned walkers passed Clang ASan/UBSan across the three operations and eleven line sizes. Extracted ARM64 assembly at -O2 and -Os has four cache instructions in each fast loop. Actual tablet timings require a new boot."
+      }
     },
     {
       "path": "tests/test_route_a_native_adreno_fence.py",

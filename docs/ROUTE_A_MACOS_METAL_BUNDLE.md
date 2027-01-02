@@ -748,6 +748,25 @@ Integration with a real compositor requires complete damage information
 and a retained destination. WindowServer and NPU execution remain untested
 for this filter.
 
+### Cache maintenance before the 2D copy
+
+For a complete 2944 × 1840 BGRA image, a 64-byte line size gives
+338,560 lines across 5,290 pages. The old ARM64 inner loop tested the
+operation on each line. `NativeAdrenoCpu.cpp` selects the operation
+once per mapped range or physical page. Its 64-byte path issues four
+ordered operations per iteration, giving 84,640 loop iterations for
+the same 338,560 lines. Other line sizes use the stride reported by
+`CTR_EL0`. Each imported batch still covers at most 64 pages between
+two `dsb sy` instructions with preemption disabled.
+
+Clang produced the four-operation loops in extracted ARM64 builds at
+`-O2` and `-Os`. The [host replay](../tests/test_route_a_native_adreno_cache.py)
+checks the addresses, operation and barriers for all three operations
+and all eleven supported line sizes, including partial failure. For
+a tablet comparison use the same window sequence, cache bytes, elapsed
+time per MiB and `present()` tail as in the `owner-smc-08` run. The
+iteration counts above describe generated code. Tablet timings are pending.
+
 ## Touch and the keyboard cover
 
 `package/Tb371fcInput/MacHidInput.cpp` gives macOS two HID devices. Both are subclasses of the unchanged `IOHIDDevice` of the user's own IOHIDFamily, registered late like the display service. `scripts/route_a_native_input.py` makes the class declaration from the names and the vtable in the kernelcache and compares the compiled vtable with the original slot by slot. Build with `--with-native-input` next to `--display-kernelcache`; the collection needs `com.apple.iokit.IOHIDFamily`, and its contract is `native-input/contract.json`.
