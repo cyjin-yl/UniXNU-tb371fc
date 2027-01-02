@@ -11,8 +11,8 @@
 |---|---|---|---|
 | `unixnu-absentd`（`scripts/route_a_absent_service`） | `mobileactivationd` | 接管服务名，立刻断开连接；不回答，不造数据 | 它向安全芯片要设备身份，本板没有。**不伪造激活或设备身份**，所以只能如实报"没有" |
 | `unixnu-absentd` | `cryptexd` | 同上 | 让系统用真正的 cryptex 卷（嫁接），而不是根卷里的普通目录 |
-| `IOAESAccelerator` 的 `performAES`（`patches/route-a-macos-dev-aes-provider-board-hw-12377.patch`） | 苹果的硬件 AES | **到 `v79` 为止：只做异或，却返回成功。** 一律拒绝会让 `AppleImage4` 在启动时崩溃（QEMU）。现在的源码是真正的软件 AES-256-CBC，每次启动一个随机密钥：重启后解不开，苹果用 UID/GID 密钥加密的东西也解不开。QEMU 里能启动，只有 `AppleImage4` 来过（每次 16 字节）；**真机还没有** | 需要跨重启时，密钥要存到 RPMB 或可信环境里 |
-| `AppleKeyStore` 节点（`package/Tb371fcKeyStore/NoKeyStore.cpp`） | 安全芯片的密钥库 | 每个请求都答"没有"；只有系统卷保护状态这一问答"本机没有这种保护"。不造钥匙、不造状态。**还没有启动过** | 软件密钥库：日志 `TB KEYSTORE` 列出谁问了什么。必须标明不是安全芯片 |
+| `IOAESAccelerator` 的 `performAES`（`patches/route-a-macos-dev-aes-provider-board-hw-12377.patch`） | 苹果的硬件 AES | **到 `v79` 为止：只做异或，却返回成功。** 一律拒绝会让 `AppleImage4` 在启动时崩溃（QEMU）。现在的源码是真正的软件 AES-256-CBC，每次启动一个随机密钥：重启后解不开，苹果用 UID/GID 密钥加密的东西也解不开。QEMU 和真机 `v80` 都能启动，QEMU 里只有 `AppleImage4` 来过（每次 16 字节） | 需要跨重启时，密钥要存到 RPMB 或可信环境里 |
+| `AppleKeyStore` 节点（`package/Tb371fcKeyStore/NoKeyStore.cpp`） | 安全芯片的密钥库 | 每个请求都答"没有"；只有系统卷保护状态这一问答"本机没有这种保护"。不造钥匙、不造状态。真机 `v80` 上有效 | 软件密钥库：日志 `TB KEYSTORE` 列出谁问了什么。必须标明不是安全芯片 |
 | 启动清单哈希 `PLACEHOLDER_MANIFEST_HASH`（`pack.py`） | 苹果签名的启动清单 | 一个可认出的固定值，内容是 "route-a: no boot manifest" | 我们自己的启动签名链；不会是苹果的签名 |
 
 `unixnu-absentd` 在 `out6` 里（系统服务必须在信任清单里），真机 `v78` 上两个都在运行。
