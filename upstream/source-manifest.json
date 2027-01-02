@@ -7863,8 +7863,8 @@
     },
     {
       "path": "package/QcaWifi/Airport.c",
-      "sha256": "15c74f153cfc1ba7e2ada4e8b21f4ea3dae87e5f67649a5aebc66fb1a8fb091f",
-      "bytes": 14906,
+      "sha256": "e407d3b9620155d3639b5fa6a0d9877a988fe80a2d39801192d06fed6280bc95",
+      "bytes": 15251,
       "component": "route-a-macos"
     },
     {
@@ -7893,8 +7893,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "868d27a0095a23fffb2c193317cf0ba6341e0dce35f4ab3d8f82289c5fa6e43f",
-      "bytes": 7574,
+      "sha256": "57687b8e4b2cc31c35ccb9574ced451c4252c0cbabf1fcfba8039056ca34c605",
+      "bytes": 8007,
       "component": "route-a-macos"
     },
     {

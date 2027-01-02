@@ -100,6 +100,10 @@ Only root may ask: `airportd` is root, and it decides which program may know the
 For QEMU, which has no radio, the card of the USB cable can take its part: with `usb-ethernet-as-wifi=1` as a Wi-Fi card without a radio, with
 `=2` with the three invented networks of `AirportTest.c`.
 
-**State, 2027-01-02, QEMU, `=1`:** `networksetup` lists "Wi-Fi", `airportd` opens the card through the two ioctls and asks it, and
-`networksetup -getairportpower en0` says "Off", which is right there. Seen in the list of requests and not answered yet: get 5f to 61 (virtual
-interfaces), 73 (2,600 bytes), set 5, 200, 23f, 1d5; `airportd` goes on without them. **Scanning and joining have not been tried, nor has the tablet.**
+**State, 2027-01-02, QEMU.** With `=1`: `networksetup` lists "Wi-Fi", `airportd` opens the card through the two ioctls and asks it, and
+`networksetup -getairportpower en0` says "Off", which is right there. With `=2`: "On", and a scan is started. Its results were asked for at once, without
+waiting for the event, and we answered "busy"; now the answer waits for the scan. **That has not run yet, nor has the tablet.**
+Seen in the list of requests and not answered: get 5f to 61 (virtual interfaces), 73, cf; set 5, 200, 23f, 1d5. `airportd` goes on without them.
+
+**A system from before** has a network service of the type Ethernet for `en0`, and then all of this answers "All Wi-Fi network services are disabled".
+Once: `networksetup -createnetworkservice Wi-Fi en0`, then `networksetup -removenetworkservice USB` (the old one's name). Seen to help in QEMU.
