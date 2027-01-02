@@ -41,6 +41,8 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
     }
 }
 
+#include "PenHID.h"
+
 @interface Sheet : NSView
 @end
 
@@ -48,7 +50,7 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
     NSMutableArray<NSBezierPath *> *strokes;
     NSMutableArray<NSColor *> *colours;
     NSPoint last;
-    unsigned points;
+    unsigned points, paired;
     double least, most, tilt;
     BOOL pen;
 }
@@ -71,8 +73,24 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
 - (void)take:(NSEvent *)event {
     const NSPoint at = [self convertPoint:event.locationInWindow fromView:nil];
     const BOOL tablet = event.subtype == NSEventSubtypeTabletPoint;
-    const double pressure = tablet ? event.pressure : 0.3, lean = tablet ? hypot(event.tilt.x, event.tilt.y) : 0;
-    pen |= tablet;
+    double pressure = tablet ? event.pressure : 0.3, lean = tablet ? hypot(event.tilt.x, event.tilt.y) : 0;
+    BOOL fromHID = NO;
+    if (event.subtype == 0 && penInput.device && self.window.isKeyWindow) {
+        NSRect screen = self.window.screen.frame;
+        NSPoint point = [self.window convertPointToScreen:event.locationInWindow];
+        PenSample sample;
+        const char *miss = penMatch(&penInput.contact, event.type == NSEventTypeLeftMouseDown, event.timestamp,
+            point.x - NSMinX(screen), NSMaxY(screen) - point.y, screen.size.width, screen.size.height, &sample);
+        if (!miss) {
+            pressure = sample.pressure / 4095.0;
+            lean = hypot(sample.tiltX, sample.tiltY) / 90.0;
+            fromHID = YES;
+            ++paired;
+        }
+        if (logging && points < 12) fprintf(stderr, "penpad hid pair=%s reports=%u invalid=%u\n",
+            miss ? miss : "ok", penInput.reports, penInput.invalid);
+    }
+    pen |= tablet || fromHID;
     least = MIN(least, pressure); most = MAX(most, pressure); tilt = MAX(tilt, lean);
     ++points;
     NSBezierPath *path = [NSBezierPath bezierPath];
@@ -84,12 +102,14 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
     [colours addObject:[NSColor.textColor colorWithAlphaComponent:1 - 0.6 * MIN(lean, 1)]];
     last = at;
     [self setNeedsDisplayInRect:NSInsetRect(path.bounds, -20, -20)];
-    self.window.subtitle = tablet ? [NSString stringWithFormat:@"%.0f %%", pressure * 100] : @"no pen";
+    self.window.subtitle = tablet || fromHID ? [NSString stringWithFormat:@"%.0f %%", pressure * 100] : @"no pen";
 }
 - (void)mouseDown:(NSEvent *)event {
     traceEvent(&sheetEvents, "sheet.mouseDown", event);
     last = [self convertPoint:event.locationInWindow fromView:nil];
-    points = 0; least = 1; most = tilt = 0; pen = NO;
+    points = paired = 0; least = 1; most = tilt = 0; pen = NO;
+    penInput.contact.mouseDown = 0;
+    penInput.contact.paired = false;
     [self take:event];
 }
 - (void)mouseDragged:(NSEvent *)event {
@@ -98,7 +118,9 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
 }
 - (void)mouseUp:(NSEvent *)event {
     traceEvent(&sheetEvents, "sheet.mouseUp", event);
+    penInput.contact = (PenContact){0};
     if (logging) {
+        fprintf(stderr, "penpad hid matched points=%u/%u\n", paired, points);
         fprintf(stderr, "penpad totals drag/point/pressure app=%u/%u/%u sheet=%u/%u/%u\n",
             appEvents.drags, appEvents.points, appEvents.pressures, sheetEvents.drags, sheetEvents.points, sheetEvents.pressures);
         fprintf(stderr, "stroke: %u points, %s, pressure %.3f to %.3f, tilt %.3f\n", points, pen ? "pen" : "no pen", least, most, tilt);
@@ -122,13 +144,16 @@ static void traceEvent(TraceCounts *counts, const char *route, NSEvent *event) {
 @interface Delegate : NSObject <NSApplicationDelegate>
 @end
 @implementation Delegate
+- (void)applicationDidBecomeActive:(NSNotification *)notification {startPen();}
+- (void)applicationWillResignActive:(NSNotification *)notification {stopPen();}
+- (void)applicationWillTerminate:(NSNotification *)notification {stopPen();}
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {return YES;}
 @end
 
 int main(void) {
     @autoreleasepool {
         NSApplication *app = NSApplication.sharedApplication;
-        Delegate *delegate = [Delegate new];
+        __attribute__((objc_precise_lifetime)) Delegate *delegate = [Delegate new];
         NSMenu *bar = [NSMenu new], *menu = [NSMenu new];
         NSEvent.mouseCoalescingEnabled = NO;            // every point the pen sent
         app.activationPolicy = NSApplicationActivationPolicyRegular;
@@ -162,6 +187,7 @@ int main(void) {
         [window makeKeyAndOrderFront:nil];
         [app activateIgnoringOtherApps:YES];
         [app run];
+        stopPen();
         if (monitor) [NSEvent removeMonitor:monitor];
     }
     return 0;

@@ -2,7 +2,7 @@
 // The parts of AppKit that Pen Pad uses, for an SDK without AppKit's headers. Names and values are AppKit's public interface.
 #import <Foundation/Foundation.h>
 
-@class NSWindow, NSMenu;
+@class NSWindow, NSMenu, NSScreen;
 typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp = 2, NSEventTypeLeftMouseDragged = 6,
     NSEventTypeTabletPoint = 23, NSEventTypeTabletProximity = 24, NSEventTypePressure = 34
@@ -26,6 +26,7 @@ typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
 @property (class, getter=isMouseCoalescingEnabled) BOOL mouseCoalescingEnabled;
 @property (readonly) NSEventType type;
 @property (readonly) NSEventSubtype subtype;
+@property (readonly) NSTimeInterval timestamp;
 @property (readonly) NSPoint locationInWindow, tilt;
 @property (readonly) float pressure;
 @property (readonly, getter=isEnteringProximity) BOOL enteringProximity;
@@ -54,11 +55,18 @@ typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
 @property (readonly, assign) NSWindow *window;
 @end
 
+@interface NSScreen : NSObject
+@property (readonly) NSRect frame;
+@end
+
 @interface NSWindow : NSResponder
 - (instancetype)initWithContentRect:(NSRect)rect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backing defer:(BOOL)defer;
 - (BOOL)makeFirstResponder:(NSResponder *)responder;
 - (void)center;
 - (void)makeKeyAndOrderFront:(id)sender;
+- (NSPoint)convertPointToScreen:(NSPoint)point;
+@property (readonly) NSScreen *screen;
+@property (readonly, getter=isKeyWindow) BOOL keyWindow;
 @property (copy) NSString *title, *subtitle;
 @property (strong) NSView *contentView;
 @end

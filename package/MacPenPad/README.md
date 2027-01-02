@@ -1,14 +1,50 @@
 # Pen Pad
 
-A sheet to draw on with the tablet's pen. The stroke is as wide as the pen's pressure and lighter the more the pen leans; the window's subtitle
-shows the pressure. `⌘K` clears it. It stores nothing.
+Pen Pad uses pressure for stroke width and lightens the stroke as the pen leans. The window subtitle shows pressure.
+`⌘K` clears the sheet. Drawings stay in memory.
 
-`build.sh SDK CLANG OUT` builds it on Linux into the own tree. `AppKitParts.h` declares the few classes it uses, for an SDK without AppKit.
+`build.sh SDK CLANG OUT` builds the app on Linux into the own tree. `AppKitParts.h` declares the few classes it uses
+for an SDK without AppKit. `PenHID.h` loads public IOHID functions from the system IOKit framework at runtime.
 
-For synthetic pen input, start with `tb371fc-touch=1 tb371fc-input-test=1` and write states of the pen to `kern.tb_input`,
-`w STATE PRESSURE X Y TILTX TILTY` (state: 4 the pen is near, 1 and 2 its buttons; pressure 0 to 4095; degrees).
+## TB371FC pen
+
+While the app is active, IOHIDManager looks for the built-in pen. The owner confirmed `VendorID=6127`, `ProductID=3`,
+`PrimaryUsagePage=13` and `PrimaryUsage=2` on smc8. Pen Pad checks these values again on the device, along with
+`Built-In`, SPI transport, the product name `TB371FC pen`, version 1, the maximum input size of 9 bytes and the full
+[driver report descriptor](../Tb371fcInput/MacHidInput.cpp). Only this device gets a shared `IOHIDDeviceOpen` with
+options zero. Access follows macOS permissions. Deactivation or removal closes the device and clears pending samples.
+Set `PENPAD_HID=0` to use AppKit alone. Missing APIs, absent devices, failed checks and denied access also leave the
+AppKit brush available.
+
+AppKit mouse down and drag determine where to draw. AppKit tablet points embedded in mouse events take priority.
+For ordinary events in the key window, Pen Pad compares the timestamp and screen position with the built-in pen's
+16 most recent tip-down samples. A contact must start within 20 ms of mouse down. Each sample can be used once,
+within 20 ms of its timestamp and four screen points per axis. The comparison uses screen points on the tablet's
+single display, with the Y axis flipped. Positions stay out of logs. The HID callback never draws or posts events.
+A paired sample gives `pressure / 4095` and `hypot(tiltX, tiltY) / 90` for the brush, with tilt in degrees.
+Unpaired points use the ordinary mouse brush at pressure 0.300 and zero tilt. A late report can miss a point.
+A stationary change in pressure alone cannot create a stroke. Concurrent pointers coinciding in time and position
+remain ambiguous because the mouse event lacks a pen identifier.
 
 ## Reading `PENPAD_LOG=1`
+
+For synthetic pen input, start with `tb371fc-touch=1 tb371fc-input-test=1` and use the existing `kern.tb_input`
+command `w STATE PRESSURE X Y TILTX TILTY`. The mask `4` indicates proximity, and masks `1` and `2` select
+buttons. With the sheet active, move between points at pressure 512 and 4095, tilt X from 0 to 48 and tilt Y at 0.
+Lift to pressure 0 and leave proximity. Repeat with touch and the cover touchpad. With all pen points paired,
+expect a pressure range of 0.125 to 1.000 and peak tilt 0.533. Check that touch and touchpad strokes report zero
+HID matches. Repeat with `PENPAD_HID=0` to compare AppKit delivery.
+
+| Log | Meaning |
+| --- | --- |
+| `hid matching` | The discovery callback is scheduled. |
+| `hid rejected property=…` | The named property was missing or differed. |
+| `hid matched open=0` | The system allowed shared access. A nonzero result is the IOKit error. |
+| `hid tip=… range=… pressure=… tilt=…` | First 12 valid reports, with raw pressure and signed degrees. |
+| `hid invalid` | First three report errors. Check the status, type, report ID and length. |
+| `hid pair=ok` | The sheet consumed one matching report. `matched points` totals the paired samples per stroke. |
+| `hid pair=empty` | No pending tip-down report. Compare `reports` and `invalid` with the previous stroke. |
+| `hid pair=contact`, `future`, `stale`, `window` or `position` | The contact start, report time, window state or screen position failed the pairing check. |
 
 The `monitor=local` line confirms that the app installed a local AppKit monitor. Compare `app` events before dispatch with
 `sheet.*` callbacks on the drawing view. The log omits positions and device identifiers. Each route prints up to 12 drags,
@@ -22,10 +58,16 @@ The `monitor=local` line confirms that the app installed a local AppKit monitor.
 | `type=34` | An independent pressure change. |
 | `subtype=-1` | The logger skipped the mouse subtype accessor for this event type. |
 
-The `stroke` line summarizes drawing samples. The brush still uses mouse down and drag, with pressure 0.300 and
-zero tilt for ordinary mouse events. Compare the raw `pressure` fields for the synthetic pen and a finger in the
-same window. The standalone handlers forward events to the original responder chain to avoid drawing twice.
+## Why the two paths are compared
 
-## State
+On smc8 the owner saw only ordinary mouse events for pen, touch and pad at both AppKit observation points.
+Mouse pressure was 1 on down and drag, 0 on up. The diagnostic app drew at its default 0.300.
+The project driver emits a single stylus report with tip pressure and both tilt axes. Apple's published
+[IOHIDEventDriver](https://github.com/apple-oss-distributions/IOHIDFamily/blob/777ccd9698845aadf711e32d843c8c9b777431d9/IOHIDFamily/IOHIDEventDriver.cpp#L3577-L3602)
+can select a single-transducer path that reads those values. In that path the published
+[IOHIDEventService](https://github.com/apple-oss-distributions/IOHIDFamily/blob/777ccd9698845aadf711e32d843c8c9b777431d9/IOHIDFamily/IOHIDEventService.cpp#L1609-L1725)
+leaves tablet dispatch commented out and sends an absolute pointer with buttons and coordinates. This explains the
+observed pattern if the installed system takes that path. The exact macOS 27 dispatch branch remains unconfirmed.
 
-Runs on the tablet (2027-01-01, macOS 27 on this kernel). The pen moves the pointer and drags; pressure and tilt of a real stroke have not been looked at yet.
+`python3 -m unittest tests.test_route_a_penpad` replays the project's synthetic pen producer, report decoder, timestamp
+pairing and AppKit trace classifier on a host. System authorization, event order and screen alignment need a tablet run.

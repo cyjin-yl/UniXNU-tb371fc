@@ -7358,8 +7358,15 @@
       "component": "route-a-macos",
       "source": "Project-owned host fixtures for Pen Pad and the TB371FC synthetic stylus.",
       "validation": "Replay the event classifier with checked accessors and the driver input path with a recording HID sink on Crater CPU.",
-      "bytes": 5213,
-      "sha256": "7ef1bacda7c2f5c0ed4de9b4fa5586bfc41c0fb8ca3827b9fa606daca979fb75"
+      "bytes": 9797,
+      "sha256": "35a0c800b329c567c1ebccb30a57a96e0329f52ef83c576361ffac8826bdfe28",
+      "local_revision": {
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 5213,
+        "previous_sha256": "7ef1bacda7c2f5c0ed4de9b4fa5586bfc41c0fb8ca3827b9fa606daca979fb75",
+        "reason": "Exercise the driver descriptor, full input reports, signed tilt, timestamp and position matching, sender checks and invalid data.",
+        "validation": "Run the Pen Pad C and C++ host fixtures on Crater CPU with warnings as errors."
+      }
     },
     {
       "path": "tests/test_route_a_pthread_adapter.py",
@@ -8097,28 +8104,58 @@
     },
     {
       "path": "package/MacPenPad/AppKitParts.h",
-      "sha256": "b629584db9bb316d6b2734e3a6e39d0185b9ed6caf9cb696f19809dcdb06d30c",
-      "bytes": 4261,
+      "sha256": "ea647597a0aa651004ca66c106d9ddc4a12c683ec71d1409dbee6284c0f3a415",
+      "bytes": 4534,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 3089,
-        "previous_sha256": "1a6f5d47354a1cb9ebfd33a19feb1701745df610fc27f1b8adabaefc56244624",
-        "reason": "Declare public AppKit event types, masks, the local monitor and tablet callbacks for reduced SDKs.",
-        "validation": "Clang 18 arm64 macOS cross-compile with local Foundation declarations. Host checks cover tablet types, subtypes and masks."
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 4261,
+        "previous_sha256": "b629584db9bb316d6b2734e3a6e39d0185b9ed6caf9cb696f19809dcdb06d30c",
+        "reason": "Expose the public event timestamp, key window and screen geometry interfaces for the reduced SDK.",
+        "validation": "Crater CPU Clang 18 arm64 macOS 27 build with local SDK declarations. Chained fixups and all 19 ad hoc 4 KiB pages checked. Tablet IOHID access and event timing pending.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 3089,
+          "previous_sha256": "1a6f5d47354a1cb9ebfd33a19feb1701745df610fc27f1b8adabaefc56244624",
+          "reason": "Declare public AppKit event types, masks, the local monitor and tablet callbacks for reduced SDKs.",
+          "validation": "Clang 18 arm64 macOS cross-compile with local Foundation declarations. Host checks cover tablet types, subtypes and masks."
+        }
       }
     },
     {
+      "path": "package/MacPenPad/PenHID.h",
+      "component": "route-a-macos",
+      "source": "Project-owned IOHIDManager reader. Public IOKit API signatures checked against apple-oss-distributions/IOKitUser 323ead896d04424f87184d8f6ff0cce811aab106, hid.subproj.",
+      "validation": "Crater CPU Clang 18 arm64 macOS 27 build with local SDK declarations. Chained fixups and all 19 ad hoc 4 KiB pages checked. Tablet IOHID access and event timing pending.",
+      "bytes": 7014,
+      "sha256": "cb3704405c8657d5127f8c7a418cf42242656a5121aba4acedbf20498189ea31"
+    },
+    {
+      "path": "package/MacPenPad/PenReport.h",
+      "component": "route-a-macos",
+      "source": "Project-owned report decoder and AppKit sample pairing. The descriptor comes from package/Tb371fcInput/MacHidInput.cpp at 68b30542509eacdc2e2e4c431141805672da346b (SHA-256 dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392).",
+      "validation": "Byte comparison with kPenDescriptor and replay of written() output, malformed reports, hover, stale and burst samples in tests/test_route_a_penpad.py.",
+      "bytes": 3635,
+      "sha256": "c1ddeaa68cb837b03b2eff052d84e86077e116f2335f6fae13c8e7598ec0f43d"
+    },
+    {
       "path": "package/MacPenPad/PenPad.m",
-      "sha256": "bf53a4ccab5b4d7cdc0d77218bbd07a45cfb340a78f8d58bd13060765c85af41",
-      "bytes": 8173,
+      "sha256": "8e5468f5de9054e657c8f4f84c1718ef7fdd490888f9192b83810179d8a48023",
+      "bytes": 9559,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 4403,
-        "previous_sha256": "b49ca66ffa902c03f1aa90ea9d87af30a1848429725a56a9810a0a5dd009f645",
-        "reason": "Compare local AppKit dispatch with drawing view callbacks and log bounded pressure, tilt and proximity samples without positions.",
-        "validation": "Crater CPU arm64 macOS compile, chained fixups and 14 verified 4 KiB ad hoc signature pages. Host event replay in tests/test_route_a_penpad.py. Physical delivery remains unverified."
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 8173,
+        "previous_sha256": "bf53a4ccab5b4d7cdc0d77218bbd07a45cfb340a78f8d58bd13060765c85af41",
+        "reason": "Pair ordinary foreground mouse events with fresh TB371FC pen samples while preserving native tablet points and AppKit stroke routing.",
+        "validation": "Crater CPU Clang 18 arm64 macOS 27 build with local SDK declarations. Chained fixups and all 19 ad hoc 4 KiB pages checked. Tablet IOHID access and event timing pending.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 4403,
+          "previous_sha256": "b49ca66ffa902c03f1aa90ea9d87af30a1848429725a56a9810a0a5dd009f645",
+          "reason": "Compare local AppKit dispatch with drawing view callbacks and log bounded pressure, tilt and proximity samples without positions.",
+          "validation": "Crater CPU arm64 macOS compile, chained fixups and 14 verified 4 KiB ad hoc signature pages. Host event replay in tests/test_route_a_penpad.py. Physical delivery remains unverified."
+        }
       }
     },
     {
@@ -8135,15 +8172,22 @@
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
-      "bytes": 1918,
+      "sha256": "a0ede0649eca66ee54db642c7f2f91c71801646e6b0162052defedf60be727db",
+      "bytes": 5650,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-        "previous_bytes": 932,
-        "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
-        "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
-        "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+        "previous_bytes": 1918,
+        "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
+        "reason": "Record the smc8 AppKit observation, the published event conversion path and how to check the optional HID reader.",
+        "validation": "Checked against the application log messages and the driver replay in tests/test_route_a_penpad.py.",
+        "previous_revision": {
+          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+          "previous_bytes": 932,
+          "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+          "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
+          "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+        }
       }
     },
     {
