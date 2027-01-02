@@ -442,6 +442,37 @@ frame contributes a swap and zero copy attempts. Divide total microseconds
 by total attempts when combining windows. A missing class measurement
 has a null mean. Older windows have neither companion record.
 
+With cadence measurement active, `tb371fc-display-latency=1` adds statistics
+for callbacks entered without vsync clients. Keep `TB FB: latency end` followed
+by `TB FB: delay end` with the preceding `window`. Both stamps must match
+its `end_us`. The reader rejects incomplete, duplicate or inconsistent pairs.
+Windows without the pair keep their original JSON fields.
+
+`latency.begins` counts both swap and fence notifications. `coalesced` counts
+notifications with a pending timer and `failed` counts unsuccessful arms.
+Of the `fires` frame callbacks, `busy`, `empty` and `blocked` identify a current
+swap, an empty queue and a head that failed the readiness check, respectively.
+`past` counts waits ending at or after the next frame slot. A notification
+and its timer callback can land in adjacent windows.
+
+Each entry under `delays` gives `count`, `total_us`, `max_us` and `mean_us`.
+The mean is null for zero samples. The driver rounds the total and maximum
+down independently, so several sub-microsecond samples can give a positive
+total with a zero maximum.
+
+| Field | Interval |
+|---|---|
+| `arm` | Gated notification to successful timer setup |
+| `to_due` | Time remaining until the requested deadline at setup |
+| `timer_late` | Positive lateness at timer entry, averaged over late fires |
+| `empty_gap` | Empty queue with no frame armed until the next gated notification |
+| `blocked_gap` | Unready queue head with no frame armed until the next gated notification |
+
+Compare `empty_gap` and `blocked_gap` totals with `timer_late` for the same
+windows. The first two measure completed waits within a window. A long stall
+can put the timer's lateness in the following window. Idle counter samples
+contribute zero frame callbacks.
+
 For a matching external trace, add `--scanout scans.csv` with header `timestamp_ns,frame_id`,
 one sample per physical scan and a stable ID for each displayed image. Record a moving test
 pattern with a visible sequence number. A buffer address or a submitted swap ID cannot identify
