@@ -14,7 +14,10 @@
 ## 下一步（按顺序）
 
 1. **现在卡在：选完语言后黑屏**（真机，`v79` = `v78` 的内核 + `out7`）。不再重启：17 个 `/usr/lib/pam` 模块已转换，临时账户 `_mbsetupuser` 自动登录成功，
-   苹果的 `Setup Assistant -MiniBuddyYes` 在运行，也打开了显卡（413 MiB），但屏幕上什么都没有。原因未知，正在查。
+   苹果的 `Setup Assistant -MiniBuddyYes` 在运行。**原因**（反汇编 `-[MacBuddyAppDelegate init]` + 真机日志 `SIPD check - bad security state!`）：它用 `aks_fv_sidp_status`
+   （`IOService:/IOResources/AppleKeyStore`，选择子 0x54，操作 0x1a）问安全芯片；我们没有这个节点，库返回笼统错误，它就弹"需要修复安全状态"的提示框并永远等待，提示框又被它自己的黑色遮罩盖住。
+   库把 `kIOReturnUnsupportedMode`（0xe00002e6）当作"这台机器没有这种保护"，此时直接跳过检查，这正是本板的实情。
+   **改法**：`package/Tb371fcKeyStore/NoKeyStore.cpp`（启动参数 `tb371fc-no-keystore=1`）提供这个节点，这一问答 0xe00002e6，其余一律拒绝，并记下每个程序问了什么。正在编译，先 QEMU 后真机。
    另外：`PerfPowerServices` 一直占满一个核；`audiomxd` 不停向 `configd` 查一个系统配置项；`ctkd`、`SetStoreUpdateService` 和几个小组件反复崩溃。
 2. **AES 替身**：直接拒绝会让 AppleImage4 在启动时崩溃（QEMU：`encryption failed`）。改成了软件 AES-256-CBC、每次启动随机密钥；先在 QEMU 里验证，再上平板。
    **显存**：全屏 RGBA16F 纹理分配失败，原因是 256 MiB 的程序窗口满了（`v78` 真机证实：语言页用到 432 MiB，窗口改为 512 MiB 后没有一次失败）。用量看 `sysctl kern.tb_gpu_clients`。

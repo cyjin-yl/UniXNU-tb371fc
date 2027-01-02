@@ -3,15 +3,16 @@
 这份清单如实写出：哪些东西不是苹果原来的实现，哪些没有，现在怎样表现，以后怎样补成真的。做完一项就改一项，并写明证据（编译 / QEMU / 真机）。
 **只有"替身"会回应；"缺失"就是没有，系统会看到没有。** 不在清单上的不代表已全部核对过。状态日期：2027-01-01，内核 `v77`/`v78`，根卷 `out5`/`out6`。
 
-数量：替身 4 项，有意停用 3 组，没有转换的程序 41 个，仍在失败的系统服务 11 个，没有驱动的硬件见最后一张表。
+数量：替身 5 项，有意停用 3 组，没有转换的程序 41 个，仍在失败的系统服务 11 个，没有驱动的硬件见最后一张表。
 
-## 一、替身（4）
+## 一、替身（5）
 
 | 替身 | 代替什么 | 现在的行为 | 补成真的要做什么 |
 |---|---|---|---|
 | `unixnu-absentd`（`scripts/route_a_absent_service`） | `mobileactivationd` | 接管服务名，立刻断开连接；不回答，不造数据 | 它向安全芯片要设备身份，本板没有。**不伪造激活或设备身份**，所以只能如实报"没有" |
 | `unixnu-absentd` | `cryptexd` | 同上 | 让系统用真正的 cryptex 卷（嫁接），而不是根卷里的普通目录 |
-| `IOAESAccelerator` 的 `performAES`（`build_route_a_macos_startup.py`） | 苹果的硬件 AES | **到 `v78` 为止：只做异或，却返回成功。** 源码已改为拒绝每一个操作（`kIOReturnUnsupported`），并记下前 16 个请求的操作和长度；苹果的 `AppleImage4` 只等这个服务存在。**改后的还没有启动过** | 先在 QEMU、再在真机启动，看日志里谁来请求；有人需要时再做真正的 AES（CPU 指令或高通 QCE）。GID/UID 密钥永远返回不支持 |
+| `IOAESAccelerator` 的 `performAES`（`patches/route-a-macos-dev-aes-provider-board-hw-12377.patch`） | 苹果的硬件 AES | **到 `v79` 为止：只做异或，却返回成功。** 一律拒绝会让 `AppleImage4` 在启动时崩溃（QEMU）。现在的源码是真正的软件 AES-256-CBC，每次启动一个随机密钥：重启后解不开，苹果用 UID/GID 密钥加密的东西也解不开。QEMU 里能启动，只有 `AppleImage4` 来过（每次 16 字节）；**真机还没有** | 需要跨重启时，密钥要存到 RPMB 或可信环境里 |
+| `AppleKeyStore` 节点（`package/Tb371fcKeyStore/NoKeyStore.cpp`） | 安全芯片的密钥库 | 每个请求都答"没有"；只有系统卷保护状态这一问答"本机没有这种保护"。不造钥匙、不造状态。**还没有启动过** | 软件密钥库：日志 `TB KEYSTORE` 列出谁问了什么。必须标明不是安全芯片 |
 | 启动清单哈希 `PLACEHOLDER_MANIFEST_HASH`（`pack.py`） | 苹果签名的启动清单 | 一个可认出的固定值，内容是 "route-a: no boot manifest" | 我们自己的启动签名链；不会是苹果的签名 |
 
 `unixnu-absentd` 在 `out6` 里（系统服务必须在信任清单里），真机 `v78` 上两个都在运行。
