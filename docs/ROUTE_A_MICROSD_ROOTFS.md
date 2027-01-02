@@ -301,6 +301,14 @@ passed with the same settings and zero CRC errors or timeouts. The
 three `owner-smc-04` startups counted 1, 1 and 0 commands without the
 completion bit. The following `owner-smc-05` startup counted 1.
 
+One orderly `owner-smc-05` return, one more recovery restart and two
+`owner-smc-06` returns raised the total to 23. The refresh entry reset
+unexpectedly. Its return counts toward first probes only. The control
+entry completed an orderly Darwin restart. Both macOS starts reported
+zero commands missing their completion bit. All four recovery probes
+matched the full v83 digest at the same SDR50 settings with all four
+error counters at zero.
+
 ### Reading the final SDCC2 result
 
 In builds with the shutdown diagnostics, look for `RouteA SDCC2: shutdown`

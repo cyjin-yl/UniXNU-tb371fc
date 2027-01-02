@@ -455,8 +455,8 @@ The existing timer passes its interval to `swap_notify_dispatch_gated` for
 subscribed clients. The family's timing query and its `IOMFBDisplayRefresh`
 registry dictionary provide a separate path for reporting display limits.
 The generic macOS 27.3 query has been observed returning 1/60 second on
-another platform. The exact source of the AppKit limit on TB371FC still
-needs a paired guest measurement.
+another platform. The [paired tablet measurements](#paired-refresh-measurements-on-owner-smc-06)
+below exercise the family query on TB371FC.
 
 For a baseline, use `tb371fc-display=1 tb371fc-display-hz=144`. For the
 comparison add `tb371fc-display-refresh=1` to the same build. Check
@@ -576,6 +576,70 @@ The 900 intervals measured 59.934 Hz, low 46.874 Hz, p50 16.668 ms,
 p99 16.951 ms and maximum 34.772 ms. All callbacks began before
 their target time.
 
+### Paired refresh measurements on owner-smc-06
+
+On 2027-01-03 (UTC+8) both single-use entries loaded the same 142,819,328-byte
+collection and Wi-Fi root with `tb371fc-display-hz=144`. Direct DPU flips
+were off. The first entry added `tb371fc-display-refresh=1`. The image
+timestamps also set different minimum clock values. The PMIC clock was
+above both minima on the respective boots.
+
+| Artifact | SHA-256 |
+|---|---|
+| Collection | `8d73a55791fbf9e63e4ea23bc5ffb249175cedd5514bf18266aacba17b767451` |
+| Refresh enabled | `912531e39418bcdaf7ba2ebf3313abf225e584131520d7d1a97bdf758a7245e3` |
+| Control | `0460f304bb8e71d3de451d8b4d19931ae30a675ad08b791d80f6d5961b572940` |
+
+The driver read inherited minimum and maximum periods of `0x4444444`
+(319,999 ticks), then verified 35,791,394 in 32.32 seconds and 159,999
+ticks for 120 Hz. Core Graphics and AppKit both reported 120 Hz and
+the display link advertised 8.3333 ms. The control exposed no refresh
+dictionary, reported 60 Hz in both APIs and advertised 16.6667 ms.
+Both reported 2944 × 1840 at 2× with `DPTimingModeId` and `TimingElements`
+absent. The control's driver timer also reached 120 Hz.
+
+| Probe | Mach start–end µs | Intervals | Hz | Low Hz | p50 ms | p95 ms | p99 ms | Max ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Refresh | 267984803–277985691 | 1194 | 119.500 | 52.870 | 8.331 | 8.533 | 14.511 | 32.914 |
+| Control | 466998382–477000228 | 599 | 59.901 | 27.452 | 16.664 | 16.869 | 25.236 | 52.767 |
+
+The moving windows used the same order and visibility checks as above.
+Each row covers at least 15 seconds of completed callback measurements.
+
+| Entry | Mode | Intervals | Hz | Low Hz | p50 ms | p99 ms | Max ms | Past |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Refresh | Grouped | 1788 | 119.200 | 60.786 | 8.334 | 9.686 | 36.414 | 1 |
+| Refresh | Separate | 1789 | 119.201 | 61.379 | 8.333 | 10.944 | 31.408 | 2 |
+| Refresh | Plain | 1779 | 118.534 | 52.929 | 8.334 | 11.716 | 31.608 | 3 |
+| Refresh | Plain | 1798 | 119.867 | 100.396 | 8.334 | 8.414 | 18.067 | 0 |
+| Control | Grouped | 861 | 57.336 | 10.987 | 16.667 | 34.480 | 198.088 | 1 |
+| Control | Separate | 901 | 60.000 | 42.484 | 16.667 | 17.706 | 29.561 | 0 |
+| Control | Plain | 899 | 59.933 | 33.731 | 16.666 | 26.261 | 34.964 | 0 |
+| Control | Plain | 899 | 59.933 | 37.726 | 16.668 | 21.885 | 32.164 | 0 |
+| Control | Separate | 897 | 59.734 | 36.199 | 16.666 | 17.891 | 41.712 | 0 |
+| Control | Grouped | 899 | 59.867 | 38.300 | 16.667 | 17.885 | 35.780 | 1 |
+
+The refresh boot reset during the second separate run. The sixth run
+never started. The control returned through an orderly restart after
+all six runs. [Boot evidence](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-06)
+records the outstanding stability issue.
+
+In one refresh window ending at 369881465 µs, 576 swaps took 3,888,820 µs
+of presentation work over 10,008,122 µs. The last complete window ending
+at 389898609 µs counted 462 swaps, 462 timer fires, zero family VSync
+dispatches and 60 presentations over budget. Mean presentation time was
+6.21 ms and the maximum was 10.874 ms. The control also reached 576 swaps
+in 10,000,124 µs. The panel's distinct visible frame rate and slowest
+1% still require a [frame-ID recording](#measuring-high-refresh-scanout-on-tb371fc).
+
+The last `SUBT` samples counted 23,860,447 maintenance calls over 94,492
+MiB in 6,455 ms with refresh and 42,286,460 over 167,246 MiB in 10,847 ms
+in the longer control. These totals cover all GPU work. With `9803d60`,
+the [host replay](../tests/test_route_a_native_adreno_cache.py) groups a
+fully fragmented 2944 × 1840 RGhA surface into 166 batches for 10,580 pages.
+It checks every line and bounds the time with preemption disabled to 64
+pages per batch. Compare bytes and time on the device because `SUBT` now
+counts batches for imported pages.
 
 ## Touch and the keyboard cover
 

@@ -132,6 +132,24 @@ USB 模块加载，`PerfPowerServices` 同一进程 211 秒内从 6.22 增至 10
 和[桌面刷新基准](ROUTE_A_MACOS_METAL_BUNDLE.md#tablet-refresh-control)
 分别记录了此次启动的两条故障路径。
 
+### owner-smc-06
+
+2027-01-03（UTC+8）通过两个单次菜单项启动[相同内核与根卷](ROUTE_A_MACOS_METAL_BUNDLE.md#paired-refresh-measurements-on-owner-smc-06)。
+启用刷新率上报时第 97 秒已自动进入桌面，对照组为第 94 秒。两次均确认控制台
+用户、WindowServer、Finder、Dock 和 SystemUIServer，累计十次自动登录。
+
+第一次串口会话从 01:21:33 持续到 01:27:18。第五轮窗口测试时连接中断，
+01:27:36 回到 recovery。最后的常规 CPU 采样前有一条 PID 160
+（PerfPowerServices）的 `EXC_CORPSE_NOTIFY` 投递失败，较早的正常重启记录
+也有相同现象。最后一次 SD 统计已读 4,292,613 KiB，错误为零。串口未捕获
+`panic(cpu`、`MACH Reboot` 或 GPU CP fault，recovery 的 pstore 为空。
+目前无法确定复位原因。
+
+对照串口会话从 01:32:35 持续到 01:39:03，完成六轮窗口测试并正常重启。
+`en2` 获得地址，经 TLS 验证访问 `idmsa.apple.com` 返回 HTTP 200。
+`PerfPowerServices` 同一进程运行 314 秒累计使用 9.02 CPU 秒。
+`bluetoothd` 已启动 24 次。两个镜像均早于蓝牙地址修复与 SD 关机诊断。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
