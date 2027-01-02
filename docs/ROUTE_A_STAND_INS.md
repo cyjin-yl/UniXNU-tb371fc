@@ -3,7 +3,7 @@
 这份清单如实写出：哪些东西不是苹果原来的实现，哪些没有，现在怎样表现，以后怎样补成真的。做完一项就改一项，并写明证据（编译 / QEMU / 真机）。
 **只有"替身"会回应；"缺失"就是没有，系统会看到没有。** 不在清单上的不代表已全部核对过。状态日期：2027-01-01，内核 `v77`/`v78`，根卷 `out5`/`out6`。
 
-数量：替身 6 项，有意停用 3 组，没有转换的程序 41 个，仍在失败的系统服务 11 个，没有驱动的硬件见最后一张表。
+数量：替身 6 项，有意停用 4 组，没有转换的程序 41 个，仍在失败的系统服务 11 个，没有驱动的硬件见最后一张表。
 
 ## 一、替身（6）
 
@@ -18,11 +18,12 @@
 
 `unixnu-absentd` 在 `out6` 里（系统服务必须在信任清单里），真机 `v78` 上两个都在运行。
 
-## 二、有意停用（3 组）
+## 二、有意停用（4 组）
 
 | 停用的 | 为什么 | 以后 |
 |---|---|---|
 | DriverKit 驱动扩展（`dk=0x1001`） | 原来的 DriverKit 共享缓存没有转换，扩展反复崩溃 | 转换好的缓存已在 `out5`，下一步去掉开关试 |
+| `PerfPowerServices`（只在用户的平板上，`launchctl disable`） | 没有 SMC 时它不停地数下去，占满一个核 | 提供 SMC 的键表，然后 `launchctl enable` |
 | 启动任务：`make_full_root.py` 的 `BOOT_TASKS_LEFT_OUT`（本次根卷里实际去掉了 `init_exclavekit`、`endpointsecurityd`、`mobile_obliterator`、`sysstatuscheck`） | launchd 在它们失败时会重启机器；它们要 Exclave、安全芯片等 | `endpointsecurityd` 要内核的 `EndpointSecurity` 模块，可以补；其余要的硬件本板没有 |
 | 苹果的启动约束多数只记录、不强制（日志 `Launch Constraint Violation (not enforcing)`） | 我们转换过的程序不满足苹果清单里的约束 | 给转换后的程序写自己的约束 |
 

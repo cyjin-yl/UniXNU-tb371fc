@@ -55,3 +55,21 @@ What was wrong on the way, for whoever ports another network driver:
 
 `debug.tb371fc_wifi` lists what the card hears, with the names of other people's networks: do not put its output into a report. Its first two
 lines (state and counters) are safe, and `debug.tb371fc_wifi_packets` shows the last TCP headers without addresses.
+
+## macOS's own Wi-Fi interface: what it asks for (not written yet)
+
+Seen on the tablet, 2027-01-02, macOS 27.3: the network works (pages in 0.2 s, 4 MB/s), and the Wi-Fi page of System Settings is of no use.
+`airportd` runs. Each time it asks, `Apple80211GetIfListCopy` answers -3903 with 0 interfaces. Read in `IO80211.framework`, a network interface is a
+Wi-Fi card when all of this holds:
+
+1. `SIOCGIFMEDIA` succeeds and `ifm_current & 0xe0` is `0x80` (`IFM_IEEE80211`). Our card already calls itself
+   `IFM_IEEE80211`. In its other form the library asks `SIOCGIFTYPE` instead: type 6 (Ethernet), sub-family 3 (Wi-Fi).
+2. The IORegistry node that has the property `IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure`. Our node
+   has neither of the two properties, so this is what is missing.
+
+So the list needs no `IO80211Family` of Apple's. After it comes `Apple80211BindToInterface`. It asks for a sample value first ("Sanity test passed"),
+and then opens a user client of the same node where it can ("useIOUCWhenPossible"). Its other way, also for `Apple80211RawGet`, is an old ioctl on a
+socket: number 0xc9 of group `i` (get), with the interface's name, a request number, a value, a length and a pointer. That is the way for a driver without Apple's classes.
+Whether all of `airportd` is content without the user client is **not known yet**.
+
+Next: answer power, scan, scan results, current network, join and leave from the OpenBSD stack, and refuse every other request.

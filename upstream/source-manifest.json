@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/SOSETTA.md",
-      "bytes": 128687,
-      "sha256": "d7edac556ec283f6aba374811bcd3462bde73a8de5742ef97d35284443dfef69",
+      "bytes": 128819,
+      "sha256": "c097fc9860953d540c593ab6cdd009ecbf365835f5959d899c1ae5e14ed129dc",
       "component": "route-a-sosetta",
       "source": "Route A consumer of the pinned external Sosetta runtime.",
       "local_revision": {
@@ -7875,8 +7875,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "e568b4cc37d987854255e1627c0f701f516e7fa989f190921daa9ed12193998c",
-      "bytes": 3794,
+      "sha256": "52aba7e83de7d672abf411d7a78f7534780a74f05f7548e985228626e1a01cb5",
+      "bytes": 5287,
       "component": "route-a-macos"
     },
     {
