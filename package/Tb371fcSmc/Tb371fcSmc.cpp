@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 /* Hardware-backed SM8250 thermal (TSENS v2) and power (MM8013/PM8150B) IOKit service
  * and read-only SMC Exchange provider, opt-in via boot-arg tb371fc-thermal=1.
+ * Also runs the sampler when tb371fc-applesmc=1 so PR-2B's LateMetaClass binding
+ * (Tb371fcAppleSmc.cpp) sees fresh hardware keys via tb371fc_smc_copy_live_table().
  *
- * Non-collision guarantee (PR-2A scope):
- *   Unlike the reverted NoSmc.cpp (53fe39b / d57828d), this driver registers its own
- *   OSMetaClass names (Tb371fcSmcService / Tb371fcSmcUserClient) so com.apple.driver.AppleSMC
- *   and its dependents (IOUSBHostFamily) remain unaffected. Dynamic LateMetaClass subclassing
- *   of AppleSMC for PerfPowerServices is intentionally deferred to PR-2B.
+ * Non-collision guarantee:
+ *   Unlike the reverted NoSmc.cpp (53fe39b / d57828d), this file registers its own
+ *   OSMetaClass names (Tb371fcSmcService / Tb371fcSmcUserClient) and never a static
+ *   OSMetaClass named "AppleSMC". PR-2B subclasses AppleSMC dynamically only after
+ *   com.apple.driver.AppleSMC has loaded.
  */
 #include <IOKit/IODeviceMemory.h>
 #include <IOKit/IOKitKeys.h>
@@ -215,9 +217,11 @@ void pollLoop(void *, wait_result_t) {
 }
 
 void thermalStart(void) {
-    uint32_t on = 0;
+    uint32_t thermalArg = 0, appleSmcArg = 0;
     thread_t thread;
-    if (PE_parse_boot_argn("tb371fc-thermal", &on, sizeof(on)) && on == 1 &&
+    const bool thermalOn = PE_parse_boot_argn("tb371fc-thermal", &thermalArg, sizeof(thermalArg)) && thermalArg == 1;
+    const bool appleSmcOn = PE_parse_boot_argn("tb371fc-applesmc", &appleSmcArg, sizeof(appleSmcArg)) && appleSmcArg == 1;
+    if ((thermalOn || appleSmcOn) &&
         kernel_thread_start(pollLoop, nullptr, &thread) == KERN_SUCCESS) {
         thread_deallocate(thread);
     }
@@ -253,6 +257,18 @@ int sysctlThermal(__unused struct sysctl_oid *oidp, __unused void *arg1, __unuse
     return SYSCTL_OUT(req, buf, static_cast<size_t>(n) + 1u);
 }
 } // namespace
+
+extern "C" bool tb371fc_smc_copy_live_table(tb371fc_smc_table_t *out) {
+    if (!out) return false;
+    if (!stateLock || !stateReady) {
+        memset(out, 0, sizeof(*out));
+        return false;
+    }
+    IOLockLock(stateLock);
+    *out = currentTable;
+    IOLockUnlock(stateLock);
+    return true;
+}
 
 SYSCTL_PROC(_kern, OID_AUTO, tb_thermal, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED,
             0, 0, sysctlThermal, "A", "SM8250 TSENS and battery telemetry");

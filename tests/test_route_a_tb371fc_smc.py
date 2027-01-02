@@ -13,8 +13,24 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SMC_DIR = ROOT / "package/Tb371fcSmc"
 SMC_CPP = SMC_DIR / "Tb371fcSmc.cpp"
+APPLE_SMC_CPP = SMC_DIR / "Tb371fcAppleSmc.cpp"
 SMC_TEST_C = ROOT / "tests/tb371fc_smc_test.c"
 NATIVE_INPUT_PY = ROOT / "scripts/route_a_native_input.py"
+SMC_GENERATOR_PY = ROOT / "scripts/route_a_native_smc.py"
+KERNELCACHE_CANDIDATES = (
+    Path(os.environ["TB371FC_KERNELCACHE"]) if os.environ.get("TB371FC_KERNELCACHE") else None,
+    Path("/tank/fast/bot-work/side-project/v83-stage/kc/kernelcache.release.mac17j.decompressed"),
+)
+
+EXPECTED_INHERITED_SLOTS = {0, 1, 7, 77, 100, 190, 191, 195, 196, 197, 215, 221, 259}
+EXPECTED_PURE_SLOTS = {
+    277: 0xd638, 279: 0xfeb5, 281: 0xbdb9, 282: 0x245a,
+    304: 0x9ddb, 305: 0x6849, 306: 0x64aa, 307: 0x6523,
+    308: 0xe2b5, 309: 0xef3c, 310: 0x88bd,
+}
+EXPECTED_REPLACED_SLOTS = sorted(
+    (EXPECTED_INHERITED_SLOTS - {0, 1}) | {0, 1, 287} | set(EXPECTED_PURE_SLOTS)
+)
 
 
 def _find_tool(*candidates: str) -> str:
@@ -23,6 +39,231 @@ def _find_tool(*candidates: str) -> str:
         if found:
             return found
     raise unittest.SkipTest(f"none of {candidates} found on host")
+
+
+def _import_generator():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import route_a_native_smc as smc
+    finally:
+        sys.path.pop(0)
+    return smc
+
+
+def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from=None, inherited=None):
+    """Write minimal mock IOKit headers + generated AppleSMC header for host and cross C++ builds."""
+    for subdir in ("IOKit", "kern", "libkern/c++", "pexpert"):
+        (root / subdir).mkdir(parents=True, exist_ok=True)
+    (root / "string.h").write_text(
+        "#pragma once\n"
+        "typedef __SIZE_TYPE__ size_t;\n"
+        "extern \"C\" void *memcpy(void *, const void *, size_t);\n"
+        "extern \"C\" void *memset(void *, int, size_t);\n"
+    )
+    (root / "IOKit/IOLib.h").write_text(
+        "#pragma once\n"
+        "#include <stdint.h>\n"
+        "#include <stddef.h>\n"
+        "#include <string.h>\n"
+        "typedef int IOReturn;\n"
+        "typedef uint32_t UInt32;\n"
+        "typedef uint32_t IOOptionBits;\n"
+        "typedef void *task_t;\n"
+        "typedef void *thread_t;\n"
+        "typedef int wait_result_t;\n"
+        "typedef int kern_return_t;\n"
+        "#define kIOReturnSuccess 0\n"
+        "#define kIOReturnError (-1)\n"
+        "#define kIOReturnBadArgument (-4)\n"
+        "#define kIOReturnUnsupported (-3)\n"
+        "#define kIOReturnNoMemory (-2)\n"
+        "#define kOSReturnSuccess 0\n"
+        "#define kOSKextExcludeNone 0\n"
+        "#define KERN_SUCCESS 0\n"
+        "inline void IOSleep(unsigned) {}\n"
+        "void testLog(const char *, ...);\n"
+        "#define IOLog(...) testLog(__VA_ARGS__)\n"
+        "extern int gThreadStarts;\n"
+        "inline kern_return_t kernel_thread_start(void (*)(void *, wait_result_t), void *, thread_t *out) {\n"
+        "    ++gThreadStarts; if (out) *out = reinterpret_cast<thread_t>(1); return KERN_SUCCESS;\n"
+        "}\n"
+        "inline void thread_deallocate(thread_t) {}\n"
+        "extern \"C\" void *malloc(size_t);\n"
+        "extern \"C\" void free(void *);\n"
+        "struct OSObject {\n"
+        "    mutable unsigned refs = 1;\n"
+        "    virtual ~OSObject() = default;\n"
+        "    void release(int = 0) const { if (--refs == 0) delete this; }\n"
+        "    void retain() const { ++refs; }\n"
+        "};\n"
+        "struct OSDictionary : OSObject {};\n"
+        "class IOWorkLoop : public OSObject {};\n"
+        "class OSSymbol : public OSObject {\n"
+        "public:\n"
+        "    const char *str;\n"
+        "    explicit OSSymbol(const char *s);\n"
+        "    const char *getCStringNoCopy() const { return str; }\n"
+        "    static const OSSymbol *withCString(const char *s);\n"
+        "};\n"
+        "class OSMetaClass {\n"
+        "protected:\n"
+        "    const char *name_; const OSMetaClass *parent_; unsigned size_;\n"
+        "public:\n"
+        "    OSMetaClass(const char *n, const OSMetaClass *p, unsigned s);\n"
+        "    virtual ~OSMetaClass() = default;\n"
+        "    virtual OSObject *alloc() const { return nullptr; }\n"
+        "    void instanceConstructed() {}\n"
+        "    unsigned getClassSize() const { return size_; }\n"
+        "    const OSMetaClass *superClass() const { return parent_; }\n"
+        "    const char *getName() const { return name_; }\n"
+        "    const OSSymbol *getKmodName() const;\n"
+        "    static void *preModLoad(const char *);\n"
+        "    static kern_return_t postModLoad(void *);\n"
+        "    static const OSMetaClass *getMetaClassWithName(const OSSymbol *sym);\n"
+        "};\n"
+        "#define OSDefineOperatorMethods(T) \\\n"
+        "    void *T::operator new(size_t s) { return malloc(s); } \\\n"
+        "    void T::operator delete(void *p, size_t) { free(p); }\n"
+    )
+
+    if exact_slots_from is not None:
+        lines = [
+            "#pragma once", "#include <IOKit/IOLib.h>",
+            "class IOService : public OSObject {",
+            "public:",
+            "    static OSMetaClass *metaClass;",
+            "    static IOService *getPlatform();",
+        ]
+        for slot in range(272):
+            names, _ = exact_slots_from[slot]
+            if inherited and slot in inherited:
+                sig = inherited[slot]
+                if sig is None:
+                    if slot == 0:
+                        lines.append("    virtual ~IOService() { trackStart(this, false); }")
+                    continue
+                if "getMetaClass" in sig or "getWorkLoop" in sig:
+                    body = "return nullptr;"
+                elif sig.startswith("bool "):
+                    body = "return false;"
+                elif sig.startswith("IOReturn"):
+                    body = "return 0;"
+                else:
+                    body = ""
+                lines.append(f"    virtual {sig} {{ {body} }}")
+            else:
+                lines.append(f'    virtual void m{slot}() __asm__("{min(names)}");')
+        lines += [
+            "    bool attach(IOService *) { attached_ = true; return true; }",
+            "    void detach(IOService *) { attached_ = false; }",
+            "    void registerService() { registered_ = true; }",
+            "    void setProperty(const char *k, const char *v) { putProp(k, v); }",
+            "    bool attached_ = false, registered_ = false;",
+            "    char props_[4][2][64]{}; int nprops_ = 0;",
+            "    void putProp(const char *k, const char *v);",
+            "    const char *prop(const char *k) const;",
+            "    static void trackStart(void *, bool) {}",
+            "};", "",
+        ]
+        (root / "IOKit/IOService.h").write_text("\n".join(lines))
+    else:
+        (root / "IOKit/IOService.h").write_text(
+            "#pragma once\n"
+            "#include <IOKit/IOLib.h>\n"
+            "class IOService : public OSObject {\n"
+            "public:\n"
+            "    static OSMetaClass *metaClass;\n"
+            "    static IOService *getPlatform();\n"
+            "    virtual ~IOService() {}\n"
+            "    virtual const OSMetaClass *getMetaClass() const { return metaClass; }\n"
+            "    virtual bool init(OSDictionary *) { return true; }\n"
+            "    virtual IOReturn setProperties(OSObject *) { return 0; }\n"
+            "    virtual bool start(IOService *) { return true; }\n"
+            "    virtual void stop(IOService *) {}\n"
+            "    virtual bool handleOpen(IOService *, IOOptionBits, void *) { return true; }\n"
+            "    virtual void handleClose(IOService *, IOOptionBits) {}\n"
+            "    virtual bool handleIsOpen(const IOService *) const { return false; }\n"
+            "    virtual IOWorkLoop *getWorkLoop() const { return nullptr; }\n"
+            "    virtual IOReturn callPlatformFunction(const OSSymbol *, bool, void *, void *, void *, void *) { return 0; }\n"
+            "    virtual IOReturn setPowerState(unsigned long, IOService *) { return 0; }\n"
+            "    bool attached_ = false, registered_ = false;\n"
+            "    char props_[4][2][64]{}; int nprops_ = 0;\n"
+            "    void putProp(const char *k, const char *v);\n"
+            "    const char *prop(const char *k) const;\n"
+            "    bool attach(IOService *) { attached_ = true; return true; }\n"
+            "    void detach(IOService *) { attached_ = false; }\n"
+            "    void registerService() { registered_ = true; }\n"
+            "    void setProperty(const char *k, const char *v) { putProp(k, v); }\n"
+            "};\n"
+        )
+    (root / "IOKit/IOUserClient.h").write_text("#pragma once\n#include <IOKit/IOService.h>\nclass IOUserClient : public IOService {};\n")
+    (root / "IOKit/IOKitKeys.h").write_text("#pragma once\n")
+    (root / "IOKit/IOPlatformExpert.h").write_text("#pragma once\n#include <IOKit/IOService.h>\n")
+    (root / "kern/startup.h").write_text(
+        "#pragma once\n#define EARLY_BOOT 1\n#define STARTUP_RANK_LAST 1\n"
+        "#define STARTUP(a, b, fn) static void (*const gStartup_##fn)(void) __attribute__((used)) = (fn)\n"
+    )
+    (root / "libkern/c++/OSKext.h").write_text(
+        "#pragma once\n#include <IOKit/IOLib.h>\n"
+        "struct OSKext {\n"
+        "    static kern_return_t loadKextWithIdentifier(const char *, bool, bool, unsigned, unsigned);\n"
+        "};\n"
+    )
+    (root / "pexpert/pexpert.h").write_text("#pragma once\nextern \"C\" int PE_parse_boot_argn(const char *, void *, int);\n")
+    (root / "AppleSMC.generated.h").write_text(generated_header)
+
+
+def _host_generated_header() -> str:
+    """Standalone AppleSMC header with the exact reviewed override signatures for host harness tests."""
+    pure_decl = []
+    from_types = {
+        277: "uint8_t smcReadKeyWithSMC(uint32_t, uint8_t, uint64_t, void *)",
+        279: "uint8_t smcWriteKeyWithSMC(uint32_t, uint8_t, uint64_t, void *)",
+        281: "uint8_t smcGetKeyFromIndex(uint32_t, uint32_t *)",
+        282: "uint8_t smcGetKeyInfo(uint32_t, SMCKeyInfoData *)",
+        304: "uint8_t smcReadKeyWithSMCAfterPanic(uint32_t, uint8_t, uint64_t, void *)",
+        305: "uint8_t smcWriteKeyWithSMCAfterPanic(uint32_t, uint8_t, uint64_t, void *)",
+        306: "uint8_t smcGetKeyInfoAfterPanic(uint32_t, SMCKeyInfoData *)",
+        307: "IOReturn _sendNotify(uint8_t, uint8_t, uint8_t, uint8_t)",
+        308: "IOReturn _sendNotifyDirect(uint8_t, uint8_t, uint8_t, uint8_t)",
+        309: "IOReturn _initKeyEndpoint()",
+        310: "IOReturn smcInitKeyInterface()",
+    }
+    for slot in sorted(from_types):
+        pure_decl.append(f"    virtual {from_types[slot]} = 0;")
+    inherited_lines = [
+        "    const OSMetaClass *getMetaClass() const override { return metaClass; }",
+        "    bool init(OSDictionary *) override { return true; }",
+        "    IOReturn setProperties(OSObject *) override { return 0; }",
+        "    bool start(IOService *) override { return true; }",
+        "    void stop(IOService *) override {}",
+        "    bool handleOpen(IOService *, IOOptionBits, void *) override { return true; }",
+        "    void handleClose(IOService *, IOOptionBits) override {}",
+        "    bool handleIsOpen(const IOService *) const override { return true; }",
+        "    IOWorkLoop *getWorkLoop() const override { return nullptr; }",
+        "    IOReturn callPlatformFunction(const OSSymbol *, bool, void *, void *, void *, void *) override { return 0; }",
+        "    IOReturn setPowerState(unsigned long, IOService *) override { return 0; }",
+    ]
+    return "\n".join([
+        "#pragma once", "#include <stdint.h>", "#include <IOKit/IOService.h>", "#include <IOKit/IOUserClient.h>",
+        "class OSSymbol;", "struct SMCParamStruct;",
+        "struct SMCKeyInfoData {uint32_t size; uint32_t type; uint8_t attributes; uint8_t pad[3];};",
+        "class AppleSMC : public IOService {",
+        "public:", *inherited_lines,
+        "    virtual IOReturn smcHandleYPCEvent(SMCParamStruct *, SMCParamStruct *, unsigned int, unsigned long long *) { return 0; }",
+        *pure_decl,
+        "protected:",
+        "    explicit AppleSMC(const OSMetaClass *);",
+        "    ~AppleSMC() override;",
+        "private:",
+        "    [[maybe_unused]] uint8_t family[0x600 - sizeof(IOService)];",
+        "};",
+        'static_assert(sizeof(AppleSMC) == 0x600, "size");',
+        'extern "C" bool family_smc_init(AppleSMC *, OSDictionary *) __asm__("__ZN8AppleSMC4initEP12OSDictionary");',
+        'extern "C" bool family_service_start(IOService *, IOService *) __asm__("__ZN9IOService5startEPS_");',
+        'extern "C" void family_service_stop(IOService *, IOService *) __asm__("__ZN9IOService4stopEPS_");',
+        "",
+    ])
 
 
 class TestRouteATb371fcSmc(unittest.TestCase):
@@ -174,6 +415,8 @@ int main() {
     thermalStart();
     sysctl_req req = {};
     assert(sysctlThermal(nullptr, nullptr, 0, &req) == ENOENT);
+    tb371fc_smc_table_t initialTable = {};
+    assert(!tb371fc_smc_copy_live_table(&initialTable));
 
     // 2. Populate realistic hardware state and build table.
     stateLock = IOLockAlloc();
@@ -196,6 +439,8 @@ int main() {
     currentThermal = thermal;
     currentBattery = batt;
     stateReady = true;
+    tb371fc_smc_table_t liveCopy = {};
+    assert(tb371fc_smc_copy_live_table(&liveCopy) && liveCopy.count == currentTable.count);
 
     // 3. Verify IOKit service properties and user client methods.
     Tb371fcSmcService svc;
@@ -280,6 +525,428 @@ int main() {
         self.assertIn('"package/Tb371fcInput/Tb371fcBatteryTelemetry.h"', native_input)
         self.assertIn('"package/Tb371fcSmc/Tb371fcThermal.h"', native_input)
         self.assertIn('"package/Tb371fcSmc/Tb371fcSmcCore.h"', native_input)
+        self.assertIn("route_a_native_smc as smc", native_input)
+        self.assertIn("apple.contract(foreign[smc.SOURCE], known)", native_input)
+        self.assertIn('"AppleSMC"', native_input)
+        self.assertIn('f"{name}.generated.h"', native_input)
+        self.assertIn("tb_thermal", source)
+        self.assertIn('"tb371fc-applesmc"', source)
+
+    def test_applesmc_static_slot_and_generator_guards(self):
+        smc = _import_generator()
+        self.assertEqual(set(smc.INHERITED), EXPECTED_INHERITED_SLOTS)
+        self.assertEqual(set(smc.PURE_SLOTS), set(EXPECTED_PURE_SLOTS))
+        self.assertEqual(len(smc.HASHES), len(EXPECTED_PURE_SLOTS))
+        for slot, diversity in EXPECTED_PURE_SLOTS.items():
+            suffix, signature, prefix = smc._PURE_SPECS[slot]
+            self.assertEqual(smc.PURE_SLOTS[slot], suffix)
+            self.assertEqual(smc.usb.discriminator(prefix + suffix), diversity)
+            self.assertEqual(smc.HASHES[diversity], suffix)
+            self.assertTrue(smc.PURE[suffix].startswith(("uint8_t ", "IOReturn ")))
+        self.assertEqual(smc.DRIVER, "Tb371fcAppleSMC")
+        self.assertEqual(smc.FAMILY, "com.apple.driver.AppleSMC")
+
+        source = APPLE_SMC_CPP.read_text()
+        self.assertIn("class Tb371fcAppleSMC final : public AppleSMC", source)
+        self.assertIn('PE_parse_boot_argn("tb371fc-applesmc"', source)
+        self.assertNotIn("OSMetaClass(kParentClass", source)
+        self.assertNotIn("AppleSMC10gMetaClassE", source)
+        self.assertNotIn("class AppleSMCClient", source)
+        self.assertNotIn("class AppleSMC ", source)
+        load_pos = source.index("OSKext::loadKextWithIdentifier(kFamilyKext")
+        pre_pos = source.index("OSMetaClass::preModLoad(")
+        alloc_pos = source.index("new (metaStorage) LateMetaClass(")
+        post_pos = source.index("if (OSMetaClass::postModLoad(handle) != kOSReturnSuccess)")
+        self.assertLess(source.index("if (lateMeta) return true;"), load_pos)
+        self.assertLess(load_pos, pre_pos)
+        self.assertLess(pre_pos, alloc_pos)
+        self.assertLess(alloc_pos, post_pos)
+        self.assertIn("parent->getClassSize() == sizeof(AppleSMC)", source)
+        self.assertIn("kIOReturnSuccess", source)
+        self.assertNotIn("AppleSMC::start", source.replace("Never call AppleSMC::start/stop", ""))
+
+    def test_applesmc_host_cpp17_binding_harness_sanitizers_and_nm(self):
+        cxx = os.environ.get("CXX") or _find_tool("clang++", "c++", "g++")
+        nm = _find_tool("nm", "llvm-nm")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            _write_applesmc_mocks(root, _host_generated_header())
+
+            binding_obj = root / "smc_binding.o"
+            subprocess.run(
+                [cxx, "-std=c++17", "-fno-rtti", "-fno-exceptions", "-Wall", "-Wextra", "-Werror",
+                 "-I", str(root), "-I", str(SMC_DIR), "-c", str(APPLE_SMC_CPP), "-o", str(binding_obj)],
+                check=True,
+            )
+            defined = subprocess.run([nm, "--defined-only", str(binding_obj)], capture_output=True, text=True, check=True).stdout
+            undefined = subprocess.run([nm, "-u", str(binding_obj)], capture_output=True, text=True, check=True).stdout
+            all_symbols = subprocess.run([nm, str(binding_obj)], capture_output=True, text=True, check=True).stdout
+            self.assertIn("Tb371fcAppleSMC", defined)
+            for forbidden in ("8AppleSMC10gMetaClassE", "ZTV8AppleSMC", "ZTS8AppleSMC", "ZTI8AppleSMC",
+                              "AppleSMC9MetaClass", "14AppleSMCClient", "Tb371fcSmcService"):
+                self.assertNotIn(forbidden, all_symbols, f"colliding symbol {forbidden} in binding object")
+            self.assertNotIn("__ZN8AppleSMC5startEP9IOService", undefined)
+            self.assertNotIn("__ZN8AppleSMC4stopEP9IOService", undefined)
+
+            harness = root / "applesmc_harness.cpp"
+            harness.write_text(r'''
+#include "Tb371fcAppleSmc.cpp"
+
+extern "C" int vprintf(const char *, __builtin_va_list);
+void testLog(const char *fmt, ...) {
+    __builtin_va_list ap;
+    __builtin_va_start(ap, fmt);
+    vprintf(fmt, ap);
+    __builtin_va_end(ap);
+}
+
+static int failures = 0;
+#define CHECK(cond) do { if (!(cond)) { testLog("FAIL line %d: %s\n", __LINE__, #cond); ++failures; } } while (0)
+
+static bool streq(const char *a, const char *b) {
+    if (!a || !b) return a == b;
+    while (*a && *b && *a == *b) { ++a; ++b; }
+    return *a == *b;
+}
+static void scopy(char *dst, const char *src, unsigned cap) {
+    unsigned i = 0;
+    if (!cap) return;
+    while (i + 1 < cap && src[i]) { dst[i] = src[i]; ++i; }
+    dst[i] = 0;
+}
+
+int gThreadStarts = 0;
+static bool gBootArgOn = false;
+static bool gKextLoadFails = false;
+static bool gParentAvailable = false;
+static bool gPostModLoadFails = false;
+static bool gInsideAppleKextLoad = false;
+static int gKextLoadCalls = 0, gPostModLoadCalls = 0, gFamilyStartCalls = 0, gFamilyStopCalls = 0;
+static bool gUnexpectedAppleMeta = false;
+static OSMetaClass *gAppleParent = nullptr;
+static bool gPlatformAvailable = true;
+static IOService gPlatformStorage;
+static tb371fc_smc_table_t gLiveTable = {};
+static bool gLiveTableValid = false;
+
+OSMetaClass *IOService::metaClass = nullptr;
+IOService *IOService::getPlatform() { return gPlatformAvailable ? &gPlatformStorage : nullptr; }
+
+void IOService::putProp(const char *k, const char *v) {
+    for (int i = 0; i < nprops_; ++i) {
+        if (streq(props_[i][0], k)) { scopy(props_[i][1], v, 64); return; }
+    }
+    if (nprops_ < 4) {
+        scopy(props_[nprops_][0], k, 64);
+        scopy(props_[nprops_][1], v, 64);
+        ++nprops_;
+    }
+}
+const char *IOService::prop(const char *k) const {
+    for (int i = 0; i < nprops_; ++i) if (streq(props_[i][0], k)) return props_[i][1];
+    return nullptr;
+}
+
+OSMetaClass::OSMetaClass(const char *n, const OSMetaClass *p, unsigned s) : name_(n), parent_(p), size_(s) {
+    if (!gInsideAppleKextLoad && streq(n, "AppleSMC")) gUnexpectedAppleMeta = true;
+}
+const OSSymbol *OSMetaClass::getKmodName() const { static OSSymbol sym("com.apple.kernel"); return &sym; }
+void *OSMetaClass::preModLoad(const char *kmod) {
+    return kmod ? reinterpret_cast<void *>(0x1234) : nullptr;
+}
+kern_return_t OSMetaClass::postModLoad(void *handle) {
+    ++gPostModLoadCalls;
+    return (handle && !gPostModLoadFails) ? kOSReturnSuccess : -1;
+}
+const OSMetaClass *OSMetaClass::getMetaClassWithName(const OSSymbol *sym) {
+    if (!sym || !gParentAvailable) return nullptr;
+    if (streq(sym->getCStringNoCopy(), "AppleSMC")) return gAppleParent;
+    return nullptr;
+}
+
+OSSymbol::OSSymbol(const char *s) : str(s) {}
+const OSSymbol *OSSymbol::withCString(const char *s) { return new OSSymbol(s); }
+
+kern_return_t OSKext::loadKextWithIdentifier(const char *id, bool, bool, unsigned, unsigned) {
+    ++gKextLoadCalls;
+    if (gKextLoadFails || !streq(id, "com.apple.driver.AppleSMC")) return -1;
+    if (!gAppleParent) {
+        gInsideAppleKextLoad = true;
+        gAppleParent = new OSMetaClass("AppleSMC", IOService::metaClass, 0x600);
+        gInsideAppleKextLoad = false;
+    }
+    return kOSReturnSuccess;
+}
+
+extern "C" int PE_parse_boot_argn(const char *name, void *buf, int size) {
+    if (streq(name, "tb371fc-applesmc") && gBootArgOn && size == (int)sizeof(uint32_t)) {
+        *static_cast<uint32_t *>(buf) = 1;
+        return 1;
+    }
+    return 0;
+}
+
+extern "C" bool tb371fc_smc_copy_live_table(tb371fc_smc_table_t *out) {
+    if (!out || !gLiveTableValid) return false;
+    *out = gLiveTable;
+    return true;
+}
+
+extern "C" bool family_smc_init(AppleSMC *self, OSDictionary *props) {
+    return self->IOService::init(props);
+}
+extern "C" bool family_service_start(IOService *self, IOService *provider) {
+    ++gFamilyStartCalls;
+    return self->IOService::start(provider);
+}
+extern "C" void family_service_stop(IOService *self, IOService *provider) {
+    ++gFamilyStopCalls;
+    self->IOService::stop(provider);
+}
+
+AppleSMC::AppleSMC(const OSMetaClass *) : IOService() {}
+AppleSMC::~AppleSMC() {}
+
+int main() {
+    static OSMetaClass ioServiceMeta("IOService", nullptr, 176);
+    IOService::metaClass = &ioServiceMeta;
+
+    // 1. Boot-arg gate: default OFF spawns no thread.
+    appleSmcStart();
+    CHECK(gThreadStarts == 0);
+    gBootArgOn = true;
+    appleSmcStart();
+    CHECK(gThreadStarts == 1);
+
+    // 2. registerClass failure modes never leave a half-registered metaclass behind.
+    gKextLoadFails = true;
+    CHECK(!registerClass());
+    CHECK(lateMeta == nullptr);
+    gKextLoadFails = false;
+
+    gParentAvailable = false;
+    CHECK(!registerClass());
+    CHECK(lateMeta == nullptr);
+    gParentAvailable = true;
+
+    gPostModLoadFails = true;
+    CHECK(!registerClass());
+    CHECK(lateMeta == nullptr);
+    gPostModLoadFails = false;
+
+    // 3. Successful registration derives from Apple's already-loaded AppleSMC metaclass without replacing it.
+    CHECK(registerClass());
+    CHECK(lateMeta != nullptr);
+    CHECK(registerClass()); // idempotent
+    CHECK(streq(lateMeta->getName(), "Tb371fcAppleSMC"));
+    CHECK(lateMeta->superClass() == gAppleParent);
+    CHECK(lateMeta->getClassSize() == 0x600);
+    CHECK(sizeof(Tb371fcAppleSMC) == 0x600);
+    CHECK(!gUnexpectedAppleMeta);
+    const OSSymbol *lookup = OSSymbol::withCString("AppleSMC");
+    CHECK(OSMetaClass::getMetaClassWithName(lookup) == gAppleParent);
+    lookup->release();
+    CHECK(gKextLoadCalls == 4);
+    CHECK(gPostModLoadCalls == 3);
+
+    // 4. publishService attaches, starts via IOService::start (not RTBuddy AppleSMC::start), and registers.
+    Tb371fcAppleSMC *svc = Tb371fcAppleSMC::publishService();
+    CHECK(svc != nullptr);
+    CHECK(svc->getMetaClass() == lateMeta);
+    CHECK(svc->attached_ && svc->registered_);
+    CHECK(gFamilyStartCalls == 1);
+    const char *ucClass = svc->prop("IOUserClientClass");
+    CHECK(ucClass != nullptr && streq(ucClass, "AppleSMCClient"));
+    CHECK(svc->getWorkLoop() == nullptr);
+    CHECK(svc->setProperties(nullptr) == kIOReturnSuccess);
+    CHECK(svc->callPlatformFunction(nullptr, false, nullptr, nullptr, nullptr, nullptr) == kIOReturnUnsupported);
+    CHECK(svc->setPowerState(0, nullptr) == kIOReturnSuccess);
+    CHECK(svc->handleOpen(svc, 0, nullptr));
+    CHECK(svc->handleIsOpen(svc));
+    CHECK(!svc->handleIsOpen(nullptr));
+    svc->handleClose(svc, 0);
+
+    // 5. Fallback minimal table before poller starts: #KEY, REV (non-Apple), FNum=0; index 3 -> 0xb8.
+    uint32_t key = 0;
+    CHECK(svc->smcGetKeyFromIndex(0, &key) == 0 && key == TB371FC_SMC_KEY_COUNT);
+    CHECK(svc->smcGetKeyFromIndex(1, &key) == 0 && key == TB371FC_SMC_KEY_REV);
+    CHECK(svc->smcGetKeyFromIndex(2, &key) == 0 && key == TB371FC_SMC_KEY_FNUM);
+    CHECK(svc->smcGetKeyFromIndex(3, &key) == 0xb8u);
+    CHECK(svc->smcGetKeyFromIndex(0xffffffffu, &key) == 0xb8u);
+    CHECK(svc->smcGetKeyFromIndex(0, nullptr) == 0x89u);
+    uint8_t rev[8] = {};
+    CHECK(svc->smcReadKeyWithSMC(TB371FC_SMC_KEY_REV, 0, sizeof(rev), rev) == 0);
+    CHECK(rev[0] == 0 && rev[1] == 0 && rev[5] == 1);
+
+    // 6. Live 13-key hardware table: enumeration ends at index 13 with 0xb8 (PerfPowerServices).
+    tb371fc_thermal_snapshot_t thermal = {};
+    thermal.has_cpu_max = true; thermal.cpu_max_milli_c = 58000;
+    thermal.has_gpu_max = true; thermal.gpu_max_milli_c = 49000;
+    thermal.has_soc_max = true; thermal.soc_max_milli_c = 37000;
+    tb371fc_battery_telemetry_t battery = {};
+    battery.valid = true; battery.external_online = false; battery.charging = false;
+    battery.temp_milli_c = 29500; battery.voltage_mv = 3980; battery.avg_current_ma = -650;
+    tb371fc_smc_build_table(&gLiveTable, &thermal, &battery);
+    CHECK(gLiveTable.count == 13u);
+    gLiveTableValid = true;
+
+    uint32_t enumerated = 0;
+    for (uint32_t index = 0; index < 100000u; ++index) {
+        uint32_t k = 0;
+        uint8_t r = svc->smcGetKeyFromIndex(index, &k);
+        if (r == 0xb8u) break;
+        CHECK(r == 0 && k != 0);
+        ++enumerated;
+    }
+    CHECK(enumerated == 13u);
+
+    // YPC Exchange through AppleSMCClient's 168-byte path and legacy 80-byte path.
+    tb371fc_smc_exchange_t in = {}, out = {};
+    in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
+    in.index = 13u;
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                reinterpret_cast<SMCParamStruct *>(&out), 168u, nullptr) == kIOReturnSuccess);
+    CHECK(out.result == 0xb8u);
+
+    struct { uint8_t data[80]; uint8_t canary[16]; } legacy = {};
+    memset(&legacy, 0xaa, sizeof(legacy));
+    in = {};
+    in.command = TB371FC_SMC_CMD_READ;
+    in.key = TB371FC_SMC_KEY_TC0P;
+    memcpy(legacy.data, &in, 80u);
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(legacy.data),
+                                reinterpret_cast<SMCParamStruct *>(legacy.data), 80u, nullptr) == kIOReturnSuccess);
+    for (int i = 0; i < 16; ++i) CHECK(legacy.canary[i] == 0xaa);
+    tb371fc_smc_exchange_t from80 = {};
+    memcpy(&from80, legacy.data, sizeof(from80) < 80u ? sizeof(from80) : 80u);
+    CHECK(from80.result == 0 && from80.size == 2 && from80.value[0] == 58 && from80.value[1] == 0);
+
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                reinterpret_cast<SMCParamStruct *>(&out), 40u, nullptr) == kIOReturnBadArgument);
+    CHECK(svc->smcHandleYPCEvent(nullptr, reinterpret_cast<SMCParamStruct *>(&out), 168u, nullptr) == kIOReturnBadArgument);
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                reinterpret_cast<SMCParamStruct *>(&out), 200u, nullptr) == kIOReturnBadArgument);
+
+    // Key info, reads, read-only writes, unknown keys/commands, and AfterPanic paths.
+    SMCKeyInfoData info = {};
+    CHECK(svc->smcGetKeyInfo(TB371FC_SMC_KEY_REV, &info) == 0);
+    CHECK(info.size == 6 && info.type == TB371FC_SMC_TYPE_REV && info.attributes == TB371FC_SMC_ATTR_READ);
+    CHECK(svc->smcGetKeyInfo(TB371FC_SMC_KEY_B0AV, &info) == 0 && info.size == 2);
+    CHECK(svc->smcGetKeyInfo(TB371FC_SMC_KEY_B0AV, nullptr) == 0x89u);
+    uint8_t b0av[2] = {};
+    CHECK(svc->smcReadKeyWithSMC(TB371FC_SMC_KEY_B0AV, 0, 2, b0av) == 0);
+    CHECK(b0av[0] == 0x0f && b0av[1] == 0x8c);
+    CHECK(svc->smcWriteKeyWithSMC(TB371FC_SMC_KEY_TC0P, 0, 2, b0av) == TB371FC_SMC_RES_NOT_WRITABLE);
+    uint32_t bogus = TB371FC_SMC_FOURCC('Z', 'Z', 'Z', 'Z');
+    CHECK(svc->smcReadKeyWithSMC(bogus, 0, 2, b0av) == TB371FC_SMC_RES_NO_SUCH_KEY);
+    CHECK(svc->smcWriteKeyWithSMC(bogus, 0, 2, b0av) == TB371FC_SMC_RES_NO_SUCH_KEY);
+
+    in = {}; in.command = 0x42u;
+    CHECK(svc->smcHandleYPCEvent(reinterpret_cast<SMCParamStruct *>(&in),
+                                reinterpret_cast<SMCParamStruct *>(&out), 168u, nullptr) == kIOReturnSuccess);
+    CHECK(out.result == TB371FC_SMC_RES_BAD_CMD);
+
+    uint8_t fan = 0xff;
+    CHECK(svc->smcReadKeyWithSMCAfterPanic(TB371FC_SMC_KEY_FNUM, 0, 1, &fan) == 0 && fan == 0);
+    CHECK(svc->smcGetKeyInfoAfterPanic(TB371FC_SMC_KEY_REV, &info) == 0 && info.size == 6);
+    CHECK(svc->smcWriteKeyWithSMCAfterPanic(TB371FC_SMC_KEY_FNUM, 0, 1, &fan) == TB371FC_SMC_RES_NOT_WRITABLE);
+    CHECK(svc->_sendNotify(0, 0, 0, 0) == kIOReturnUnsupported);
+    CHECK(svc->_sendNotifyDirect(0, 0, 0, 0) == kIOReturnUnsupported);
+    CHECK(svc->_initKeyEndpoint() == kIOReturnSuccess);
+    CHECK(svc->smcInitKeyInterface() == kIOReturnSuccess);
+
+    svc->stop(&gPlatformStorage);
+    CHECK(gFamilyStopCalls == 1);
+    svc->release();
+    CHECK(failures == 0);
+    if (!failures) testLog("PASS: Tb371fcAppleSMC host C++17 binding harness\n");
+    return failures ? 1 : 0;
+}
+''')
+            binary = root / "applesmc_harness"
+            subprocess.run(
+                [cxx, "-std=c++17", "-fno-rtti", "-fno-exceptions", "-Wall", "-Wextra", "-Werror",
+                 "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
+                 "-I", str(root), "-I", str(SMC_DIR), str(harness), "-o", str(binary)],
+                check=True,
+            )
+            res = subprocess.run([str(binary)], capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout + "\n" + res.stderr)
+            self.assertIn("PASS: Tb371fcAppleSMC host C++17 binding harness", res.stdout)
+
+    def test_applesmc_kernelcache_declaration_vtable_and_import_contract(self):
+        raw_path = next((p for p in KERNELCACHE_CANDIDATES if p is not None and p.is_file()), None)
+        if raw_path is None:
+            self.skipTest("decompressed macOS kernelcache not present (set TB371FC_KERNELCACHE)")
+        cxx = shutil.which("clang++")
+        if not cxx:
+            raise unittest.SkipTest("clang++ is required for cross-compiled vtable verification")
+
+        import copy
+        smc = _import_generator()
+        raw = raw_path.read_bytes()
+        family = smc.Family(raw)
+        self.assertEqual(family.size(), 0x600)
+        self.assertEqual(len(family.slots), 311)
+
+        decl = family.declaration()
+        self.assertIn("class AppleSMC : public IOService {", decl)
+        self.assertIn("static_assert(sizeof(AppleSMC) == 0x600);", decl)
+        self.assertIn("IOReturn smcHandleYPCEvent(SMCParamStruct *, SMCParamStruct *, unsigned int, unsigned long long *)", decl)
+        self.assertEqual(decl.count("= 0;"), 11)
+        self.assertNotIn("Tb371fcAppleSMC\n", decl)
+        self.assertIn('extern "C" bool family_smc_init(AppleSMC *, OSDictionary *) __asm__("__ZN8AppleSMC4initEP12OSDictionary");', decl)
+
+        # Negative proofs: a shifted kernelcache vtable or instance layout cannot silently pass.
+        shifted_pure = copy.copy(family)
+        moved_slots = list(family.slots)
+        moved_slots[277], moved_slots[280] = moved_slots[280], moved_slots[277]
+        shifted_pure.slots = moved_slots
+        with self.assertRaises(Exception):
+            shifted_pure.declaration()
+
+        shifted_inherited = copy.copy(family)
+        altered = list(family.slots)
+        altered[100] = (altered[101][0], altered[100][1])
+        shifted_inherited.slots = altered
+        with self.assertRaises(Exception):
+            shifted_inherited.declaration()
+
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            _write_applesmc_mocks(root, decl, exact_slots_from=family.slots, inherited=smc.INHERITED)
+            cross_obj = root / "Tb371fcAppleSmc.cross.o"
+            subprocess.run(
+                [cxx, "--target=arm64-apple-ios27.0", "-std=c++17", "-fapple-kext", "-fno-exceptions",
+                 "-fno-rtti", "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Werror",
+                 "-I", str(root), "-I", str(SMC_DIR), "-c", str(APPLE_SMC_CPP), "-o", str(cross_obj)],
+                check=True,
+            )
+            data = cross_obj.read_bytes()
+            replaced = family.check_vtable(data)
+            self.assertEqual(replaced, EXPECTED_REPLACED_SLOTS)
+
+            undef = set(smc.display.external_names(data, False))
+            defined = set(smc.display.external_names(data, True))
+            self.assertNotIn("__ZN8AppleSMC10gMetaClassE", undef | defined)
+            self.assertNotIn("__ZN8AppleSMC5startEP9IOService", undef)
+            self.assertNotIn("__ZN8AppleSMC4stopEP9IOService", undef)
+
+            # Import contract for symbols supplied by com.apple.driver.AppleSMC (as compile_units merges).
+            imports = smc.imports
+            smc_symbols = imports.symbols(raw, family.members[smc.FAMILY])
+            smc_defs = {n for n, recs in smc_symbols.items() if any(r["kind"] & 0xe == 0xe for r in recs)}
+            smc_undef = undef & smc_defs
+            self.assertIn("__ZN8AppleSMC4initEP12OSDictionary", smc_undef)
+            self.assertTrue(len(smc_undef) >= 10)
+
+            contract = family.contract(smc_undef, set())
+            parsed, _fingerprint = imports.read_contract(contract)
+            self.assertEqual(parsed["provider"], smc.FAMILY)
+            self.assertEqual(set(parsed["bindings"]), smc_undef)
+            self.assertTrue(all(rec["provider"] == smc.FAMILY for rec in parsed["bindings"].values()))
+            asm = imports.assembly(contract)
+            self.assertIn("__ra_imports", asm if isinstance(asm, str) else asm.decode())
 
 
 if __name__ == "__main__":

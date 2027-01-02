@@ -1,0 +1,292 @@
+/* SPDX-License-Identifier: BSD-2-Clause-Patent */
+/* AppleSMC LateMetaClass binding backed by the PR-2A SM8250 SMC key-table engine (PR-2B).
+ *
+ * Opt-in via boot-arg: tb371fc-applesmc=1 (OFF by default).
+ *
+ * Non-collision design:
+ *   com.apple.driver.AppleSMC is loaded FIRST (or already loaded as an IOUSBHostFamily
+ *   library dependency), so Apple's own AppleSMC / AppleSMCFamily / AppleSMCClient
+ *   metaclasses and __ZN14AppleSMCFamily9metaClassE exist unmolested and IOUSBHostFamily
+ *   keeps loading cleanly. Only AFTER that do we placement-construct a LateMetaClass
+ *   named "Tb371fcAppleSMC" whose parent metaclass is Apple's "AppleSMC" class, then
+ *   instantiate one provider and advertise "IOUserClientClass" = "AppleSMCClient".
+ *   Apple's genuine AppleSMCClient user client calls our smcHandleYPCEvent (vtable
+ *   slot 287) override, where PR-2A's read-only key table answers kPastTheEnd (0xb8)
+ *   at index >= count so PerfPowerServices stops enumerating.
+ *
+ * Truthfulness boundary (tier L0):
+ *   - Class name is Tb371fcAppleSMC, never "AppleSMC"; no static OSMetaClass("AppleSMC").
+ *   - No Apple SMC revision or generation is published; REV is the non-Apple PR-2A marker.
+ *   - Only real SM8250 TSENS / battery-backed keys exist; FNum is 0 (fanless board).
+ */
+#include "AppleSMC.generated.h"
+#include <IOKit/IOKitKeys.h>
+#include <IOKit/IOLib.h>
+#include <IOKit/IOPlatformExpert.h>
+#include <kern/startup.h>
+#include <libkern/c++/OSKext.h>
+#include <pexpert/pexpert.h>
+#include <string.h>
+
+#include "Tb371fcSmcCore.h"
+
+namespace {
+constexpr char kFamilyKext[] = "com.apple.driver.AppleSMC";
+constexpr char kParentClass[] = "AppleSMC";
+constexpr char kClass[] = "Tb371fcAppleSMC";
+constexpr uint8_t kSmcBadArgument = 0x89u;      // Apple's SMC null-argument result code
+constexpr uint32_t kYpcHeaderBytes = 48u;       // SMCParamStruct fields preceding value[120]
+
+static_assert(offsetof(SMCKeyInfoData, size) == 0, "SMCKeyInfoData size offset");
+static_assert(offsetof(SMCKeyInfoData, type) == 4, "SMCKeyInfoData type offset");
+static_assert(offsetof(SMCKeyInfoData, attributes) == 8, "SMCKeyInfoData attributes offset");
+static_assert(offsetof(tb371fc_smc_exchange_t, size) == offsetof(tb371fc_smc_exchange_t, value) - 20,
+              "SMC Exchange KeyInfo field alignment");
+
+class LateMetaClass final : public OSMetaClass {
+public:
+    LateMetaClass(const char *name, const OSMetaClass *parent, unsigned size) : OSMetaClass(name, parent, size) {}
+    OSObject *alloc() const override;
+    static void *operator new(size_t, void *storage) { return storage; }
+};
+alignas(LateMetaClass) uint8_t metaStorage[sizeof(LateMetaClass)];
+LateMetaClass *lateMeta = nullptr;
+
+// Current sampled table when the PR-2A poller has produced one; otherwise a fresh truthful minimal table.
+void currentTableOrBase(tb371fc_smc_table_t &table) {
+    if (!tb371fc_smc_copy_live_table(&table)) {
+        tb371fc_smc_build_table(&table, nullptr, nullptr);
+    }
+}
+
+uint8_t keyInfoOnTable(const tb371fc_smc_table_t &table, uint32_t key, SMCKeyInfoData *info) {
+    if (!info) return kSmcBadArgument;
+    tb371fc_smc_exchange_t in = {}, out = {};
+    in.command = TB371FC_SMC_CMD_KEY_INFO;
+    in.key = key;
+    tb371fc_smc_dispatch(&table, &in, &out);
+    if (out.result == TB371FC_SMC_RES_OK) {
+        memset(info, 0, sizeof(*info));
+        info->size = out.size;
+        info->type = out.type;
+        info->attributes = out.attributes;
+    }
+    return out.result;
+}
+
+uint8_t keyAtIndexOnTable(const tb371fc_smc_table_t &table, uint32_t index, uint32_t *keyOut) {
+    if (!keyOut) return kSmcBadArgument;
+    tb371fc_smc_exchange_t in = {}, out = {};
+    in.command = TB371FC_SMC_CMD_KEY_AT_INDEX;
+    in.index = index;
+    tb371fc_smc_dispatch(&table, &in, &out);
+    if (out.result == TB371FC_SMC_RES_OK) *keyOut = out.key;
+    return out.result;
+}
+
+uint8_t readKeyOnTable(const tb371fc_smc_table_t &table, uint32_t key, uint64_t size, void *buffer) {
+    if (!buffer) return kSmcBadArgument;
+    tb371fc_smc_exchange_t in = {}, out = {};
+    in.command = TB371FC_SMC_CMD_READ;
+    in.key = key;
+    in.size = size > sizeof(out.value) ? sizeof(out.value) : static_cast<uint32_t>(size);
+    tb371fc_smc_dispatch(&table, &in, &out);
+    if (out.result == TB371FC_SMC_RES_OK) {
+        uint32_t bytes = out.size;
+        if (size != 0 && size < bytes) bytes = static_cast<uint32_t>(size);
+        memcpy(buffer, out.value, bytes);
+    }
+    return out.result;
+}
+
+uint8_t writeKeyOnTable(const tb371fc_smc_table_t &table, uint32_t key) {
+    tb371fc_smc_exchange_t in = {}, out = {};
+    in.command = TB371FC_SMC_CMD_WRITE;
+    in.key = key;
+    tb371fc_smc_dispatch(&table, &in, &out);
+    return out.result;
+}
+
+// Shared YPC Exchange body, bounded to the caller's exact structure size (80-byte legacy or 168-byte modern).
+bool ypcExchangeBuffer(const void *input, void *output, uint32_t size) {
+    if (!input || !output || size < kYpcHeaderBytes || size > sizeof(tb371fc_smc_exchange_t)) return false;
+    tb371fc_smc_exchange_t in = {}, out = {};
+    tb371fc_smc_table_t table = {};
+    memcpy(&in, input, size);
+    currentTableOrBase(table);
+    tb371fc_smc_dispatch(&table, &in, &out);
+    memset(output, 0, size);
+    memcpy(output, &out, size);
+    return true;
+}
+
+class Tb371fcAppleSMC final : public AppleSMC {
+public:
+    explicit Tb371fcAppleSMC(const OSMetaClass *meta) : AppleSMC(meta) {
+        lateMeta->instanceConstructed();
+    }
+    ~Tb371fcAppleSMC() override = default;
+    static void *operator new(size_t size);
+    static void operator delete(void *memory, size_t size);
+    const OSMetaClass *getMetaClass() const override { return lateMeta; }
+
+    bool init(OSDictionary *properties) override { return family_smc_init(this, properties); }
+    IOReturn setProperties(OSObject *properties) override { (void)properties; return kIOReturnSuccess; }
+    // Never call AppleSMC::start/stop: those expect an RTBuddyEndpointService provider and create RTBuddy state.
+    bool start(IOService *provider) override { return family_service_start(this, provider); }
+    void stop(IOService *provider) override { family_service_stop(this, provider); }
+
+    bool handleOpen(IOService *client, IOOptionBits options, void *argument) override {
+        (void)options; (void)argument;
+        return client != nullptr;
+    }
+    void handleClose(IOService *client, IOOptionBits options) override { (void)client; (void)options; }
+    bool handleIsOpen(const IOService *client) const override { return client != nullptr; }
+    IOWorkLoop *getWorkLoop() const override { return nullptr; }
+    IOReturn callPlatformFunction(const OSSymbol *name, bool waitForFunction, void *p1, void *p2, void *p3, void *p4) override {
+        (void)name; (void)waitForFunction; (void)p1; (void)p2; (void)p3; (void)p4;
+        return kIOReturnUnsupported;
+    }
+    IOReturn setPowerState(unsigned long powerState, IOService *whatDevice) override {
+        (void)powerState; (void)whatDevice;
+        return kIOReturnSuccess;
+    }
+
+    IOReturn smcHandleYPCEvent(SMCParamStruct *input, SMCParamStruct *output, unsigned int size,
+                               unsigned long long *scalarOutput) override {
+        (void)scalarOutput;
+        return ypcExchangeBuffer(input, output, size) ? kIOReturnSuccess : kIOReturnBadArgument;
+    }
+
+    uint8_t smcReadKeyWithSMC(uint32_t key, uint8_t hw, uint64_t size, void *buffer) override {
+        (void)hw;
+        tb371fc_smc_table_t table = {};
+        currentTableOrBase(table);
+        return readKeyOnTable(table, key, size, buffer);
+    }
+    uint8_t smcWriteKeyWithSMC(uint32_t key, uint8_t hw, uint64_t size, void *buffer) override {
+        (void)hw; (void)size; (void)buffer;
+        tb371fc_smc_table_t table = {};
+        currentTableOrBase(table);
+        return writeKeyOnTable(table, key);
+    }
+    uint8_t smcGetKeyFromIndex(uint32_t index, uint32_t *keyOut) override {
+        tb371fc_smc_table_t table = {};
+        currentTableOrBase(table);
+        return keyAtIndexOnTable(table, index, keyOut);
+    }
+    uint8_t smcGetKeyInfo(uint32_t key, SMCKeyInfoData *info) override {
+        tb371fc_smc_table_t table = {};
+        currentTableOrBase(table);
+        return keyInfoOnTable(table, key, info);
+    }
+
+    // After-panic readers never take locks: serve from a lock-free base table (no fabricated sensors).
+    uint8_t smcReadKeyWithSMCAfterPanic(uint32_t key, uint8_t hw, uint64_t size, void *buffer) override {
+        (void)hw;
+        tb371fc_smc_table_t table = {};
+        tb371fc_smc_build_table(&table, nullptr, nullptr);
+        return readKeyOnTable(table, key, size, buffer);
+    }
+    uint8_t smcWriteKeyWithSMCAfterPanic(uint32_t key, uint8_t hw, uint64_t size, void *buffer) override {
+        (void)hw; (void)size; (void)buffer;
+        tb371fc_smc_table_t table = {};
+        tb371fc_smc_build_table(&table, nullptr, nullptr);
+        return writeKeyOnTable(table, key);
+    }
+    uint8_t smcGetKeyInfoAfterPanic(uint32_t key, SMCKeyInfoData *info) override {
+        tb371fc_smc_table_t table = {};
+        tb371fc_smc_build_table(&table, nullptr, nullptr);
+        return keyInfoOnTable(table, key, info);
+    }
+
+    IOReturn _sendNotify(uint8_t a, uint8_t b, uint8_t c, uint8_t d) override {
+        (void)a; (void)b; (void)c; (void)d;
+        return kIOReturnUnsupported;
+    }
+    IOReturn _sendNotifyDirect(uint8_t a, uint8_t b, uint8_t c, uint8_t d) override {
+        (void)a; (void)b; (void)c; (void)d;
+        return kIOReturnUnsupported;
+    }
+    IOReturn _initKeyEndpoint() override { return kIOReturnSuccess; }
+    IOReturn smcInitKeyInterface() override { return kIOReturnSuccess; }
+
+    static Tb371fcAppleSMC *publishService() {
+        IOService *platform = IOService::getPlatform();
+        auto *service = static_cast<Tb371fcAppleSMC *>(lateMeta->alloc());
+        IOService *base = service;
+        if (!base || !platform) {
+            if (base) base->release();
+            return nullptr;
+        }
+        if (base->init(nullptr)) {
+            // IOService::newUserClient allocates the class named by IOUserClientClass; Apple's own
+            // AppleSMCClient safeMetaCasts its provider against AppleSMCFamily (which we derive from)
+            // and forwards user-client SMC Exchange calls to our smcHandleYPCEvent slot.
+            base->setProperty("IOUserClientClass", "AppleSMCClient");
+            base->setProperty("UniXNU", "SM8250 non-Apple SMC key provider (LateMetaClass binding)");
+            if (base->attach(platform) && base->start(platform)) {
+                base->registerService();
+                return service;
+            }
+            base->detach(platform);
+        }
+        base->release();
+        return nullptr;
+    }
+};
+OSDefineOperatorMethods(Tb371fcAppleSMC)
+OSObject *LateMetaClass::alloc() const { return new Tb371fcAppleSMC(this); }
+
+bool registerClass() {
+    if (lateMeta) return true;
+    if (OSKext::loadKextWithIdentifier(kFamilyKext, false, true, kOSKextExcludeNone, kOSKextExcludeNone) != kOSReturnSuccess) {
+        return false;
+    }
+    const OSSymbol *parentName = OSSymbol::withCString(kParentClass);
+    void *handle = OSMetaClass::preModLoad(IOService::metaClass->getKmodName()->getCStringNoCopy());
+    if (!handle || !parentName) {
+        if (parentName) parentName->release();
+        if (handle) OSMetaClass::postModLoad(handle);
+        return false;
+    }
+    const OSMetaClass *parent = OSMetaClass::getMetaClassWithName(parentName);
+    LateMetaClass *made = nullptr;
+    if (parent && parent->getClassSize() == sizeof(AppleSMC)) {
+        made = new (metaStorage) LateMetaClass(kClass, parent, sizeof(Tb371fcAppleSMC));
+    }
+    parentName->release();
+    if (OSMetaClass::postModLoad(handle) != kOSReturnSuccess) return false;
+    lateMeta = made;
+    return lateMeta != nullptr;
+}
+
+void bindingLoop(void *, wait_result_t) {
+    while (!IOService::getPlatform()) IOSleep(100);
+    bool registered = false;
+    for (unsigned attempt = 0; attempt < 120 && !registered; ++attempt) {
+        registered = registerClass();
+        if (!registered) IOSleep(500);
+    }
+    if (!registered) {
+        IOLog("TB SMC: AppleSMC parent metaclass unavailable; LateMetaClass binding not registered\n");
+        return;
+    }
+    Tb371fcAppleSMC *service = Tb371fcAppleSMC::publishService();
+    tb371fc_smc_table_t table = {};
+    currentTableOrBase(table);
+    IOLog("TB SMC: AppleSMC binding %s (class=%s, non-Apple SM8250 keys=%u)\n",
+          service ? "published" : "failed to publish", kClass, table.count);
+}
+
+void appleSmcStart(void) {
+    uint32_t on = 0;
+    thread_t thread;
+    if (PE_parse_boot_argn("tb371fc-applesmc", &on, sizeof(on)) && on == 1 &&
+        kernel_thread_start(bindingLoop, nullptr, &thread) == KERN_SUCCESS) {
+        thread_deallocate(thread);
+    }
+}
+} // namespace
+
+STARTUP(EARLY_BOOT, STARTUP_RANK_LAST, appleSmcStart);
