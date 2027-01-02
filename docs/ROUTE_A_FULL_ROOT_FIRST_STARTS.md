@@ -111,7 +111,22 @@ inhibition, so querying `CH0I` returns `0x84` (unknown key).
 
 Host tests cover both 80-byte and 168-byte exchanges, including complete
 walks of the initial and 12-key tables, short reads, and sensor loss and
-recovery. The measured CPU effect on the tablet is pending.
+recovery.
+
+On 2027-01-02 the physical tablet booted `owner-smc-01` with the updated
+Wi-Fi root and entered the desktop unattended. IOKit showed both TB
+services. `kmutil` listed AppleSMC 3.1.9 and IOUSBHostFamily 1.2.
+The sampler reported 12 keys, valid gauge data and known input status.
+The binding reported `submitted`, 12 indexed YPC reads, one past-end reply
+and zero rejected, unsupported or direct index operations. Total YPC calls
+rose from 79 to 146 during observation.
+
+On `owner-01` with the same root, `PerfPowerServices` repeatedly read
+92–100% CPU. On `owner-smc-01` its running process used 0.11 CPU seconds
+in the first 25 seconds sampled. Over the full 307 seconds it consumed
+6.44 CPU seconds (3.42 to 9.86, 2.10% of one core on average), including
+a brief 114.2% reading. The system service was already running. These
+counters combine all clients, so the identity of the enumerator remains open.
 
 ```sh
 python3 tests/test_route_a_tb371fc_smc.py -v

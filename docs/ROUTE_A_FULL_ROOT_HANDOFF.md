@@ -55,6 +55,25 @@ link-up 和三次 link-down，AirPort 的 `set 16`（DISASSOCIATE）成功三次
 16 位双声道 PCM 静音文件，退出状态 0，串口未记录声音驱动错误。
 扬声器的实际声音和麦克风采集仍待验证。
 
+### SMC 与日常负载
+
+`owner-smc-01` 包含 `ef1d6ef`，使用 `tb371fc-applesmc=1` 与同一份新根卷。
+集合 SHA-256 为 `d8a2af3563b110216363ef0111d79522e72a2fdfb60b57a26414472f733c64b6`，
+启动镜像为 `5aa3991d9ea34e36c0f6c8fde231a8a4f25e5d44266d8f83fcbfbb4ceccb97a0`。
+第三次无人输入登录在 96 秒采样时已进入桌面。`ioreg` 可见 `AppleSMC`、
+`Tb371fcAppleSMC` 和 `Tb371fcSmcService`。`kmutil` 列出 AppleSMC 3.1.9、
+IOUSBHostFamily 1.2 和 AppleUSBHostMergeProperties 1.2。串口继续工作。
+
+`kern.tb_thermal` 报告 12 个键，温度、电量计和充电输入状态有效。
+`kern.tb_smc_enum` 的 YPC 索引读取成功 12 次，越界结束 1 次，拒绝和未知命令均为 0。
+`PerfPowerServices` 正常运行，同一 PID 的 CPU 时间在 307 秒内从 3.42 增至
+9.86 秒，平均占单核 2.10%。一次瞬时读数达 114.2%。[计数器和取样方法](ROUTE_A_FULL_ROOT_FIRST_STARTS.md#checking-perfpowerservices-after-login)
+可用于后续内核对照。
+
+启动初期再次出现四次链路建立、三次断开和三次成功的 AirPort `set 16`，
+几分钟后稳定。`akd` 在五分钟内仍记录六次生成密钥对失败和三次从
+DeviceIdentity 取证书失败。蓝牙控制器枚举为 UART，系统报告电源关闭。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
@@ -67,7 +86,7 @@ v82 与 v83 的 SD 根卷区间相同，启动参数里只有时钟下限变了�
 | 钥匙串 | 分别在串口的系统会话与登录用户的图形会话中，用 `security` 创建独立临时文件钥匙串，写入随机测试项，锁定、解锁、读回比对并删除。用户会话还单独删除了测试项。两次搜索列表均恢复原值，用户默认钥匙串也与测试前一致。iCloud 钥匙串及硬件密钥另需验证。 |
 | Apple 账户 | `accountsd`、`akd`、`apsd`、`trustd` 和 `securityd` 都在运行。经 Wi-Fi 请求 `www.apple.com` 和 `idmsa.apple.com` 均通过 TLS 验证，HTTP 200。`account.apple.com` 有过 403 和超时。`akd` 的日志仍有生成密钥对失败和获取 DeviceIdentity 证书失败。系统登录尚待解决。 |
 | 图形 | 物理帧缓冲 2944×1840，逻辑桌面 1472×920。NativeMetal V2 识别 Adreno 650。`metal_check` 的拷贝、纹理和清屏通过，`a650_half_fma`、`a650_subgroup`、`a650_compute` 都是零错误，绘制覆盖 1024 个像素，错误像素为零，程序退出 0。`window_check` 成功创建渐变窗口。桌面实际帧率和 1% low 仍需测量。 |
-| 功耗 | 本次启动的 `PerfPowerServices` 多次采样占用约一个 CPU 核。后续用带 SMC 支持的内核对照，并检查 USB 和温度读数。 |
+| 功耗 | 本次启动的 `PerfPowerServices` 多次采样占用约一个 CPU 核。[后续 SMC 对照](#smc-与日常负载)记录了 USB、温度和同一进程的累计 CPU 时间。 |
 | Wi-Fi | `networksetup` 配对出有线 `en1` 与无线 `en2`。从断开状态启动新版 [Wi-Fi 循环](../package/MacRelay/README.md#wi-fi-selection-and-recovery) 后，驱动转为 RUN，取得 DHCP 地址，HTTPS 可用。`out9` 仍含旧脚本。 |
 | 重启 | 两次从 v83 正常重启进入启用调试的 7.3.11 recovery，SDR50 下全文件读回和错误计数检查通过。[SD 断电顺序与验证记录](ROUTE_A_MICROSD_ROOTFS.md#warm-handoff-and-power-off-on-tb371fc-2027-01-02) |
 

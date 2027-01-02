@@ -279,3 +279,9 @@ when the command line has become free after at least 2 ms and a fresh
 status read has no error bits. UniXNU entered the desktop at 100 MHz with
 interrupt-driven ADMA2. A second orderly restart of this kernel passed
 the same SDR50 and full-file checks, bringing the total to nine.
+
+One further recovery restart raised the total to ten (five recovery,
+three v83 and two `owner-01` boots returning to recovery). All ten
+matched the 38,699,008-byte reference and reported zero command and
+data CRC errors and timeouts. The next `owner-smc-01` macOS boot
+reported zero missing command completions.
