@@ -71,6 +71,21 @@ public:
         family_inputPacket(interface, packet, 0, 0, nullptr);
     }
 
+    bool infrastructure(char *name) {
+        IORegistryEntry *nub = reinterpret_cast<IOService *>(interface);
+        OSObject *property;
+        while (!(property = nub->copyProperty("BSD Name"))) IOSleep(200);
+        OSString *given = OSDynamicCast(OSString, property);
+        const bool named = given && given->getLength() < 16;
+        if (named) {
+            strlcpy(name, given->getCStringNoCopy(), 16);
+            nub->setProperty("IO80211InterfaceRole", "Infrastructure");
+            nub->setProperty("IOInterfaceName", given);
+        }
+        OSSafeReleaseNULL(property);
+        return named;
+    }
+
     bool createWorkLoop() override {return loop || (loop = IOWorkLoop::workLoop());}
     IOWorkLoop *getWorkLoop() const override {return loop;}
     OSString *newVendorString() const override {return OSString::withCString("TB371FC");}
@@ -145,6 +160,9 @@ extern "C" bool tb371fc_ethernet_attach(tb371fc_ethernet *card) {
 }
 extern "C" void tb371fc_ethernet_link(tb371fc_ethernet *card, bool up) {
     if (card->port) static_cast<Tb371fcEthernet *>(card->port)->link(up);
+}
+extern "C" bool tb371fc_ethernet_infrastructure(tb371fc_ethernet *card, char name[16]) {
+    return card->port && static_cast<Tb371fcEthernet *>(card->port)->infrastructure(name);
 }
 extern "C" void tb371fc_ethernet_receive(tb371fc_ethernet *card, const void *frame, uint32_t size) {
     if (card->port) static_cast<Tb371fcEthernet *>(card->port)->receive(frame, size);

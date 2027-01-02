@@ -14,6 +14,7 @@
 #include <sys/systm.h>
 #include <sys/vnode_internal.h>
 #include "EthernetPort.h"
+#include "../QcaWifi/Airport.h"
 
 /* boot_progress.c has the real ones. */
 __attribute__((weak)) int boot_progress_net_state(void) {return -1;}
@@ -48,6 +49,11 @@ static struct tb371fc_ethernet card = {
     .model = "USB cable", .medium = IFM_ETHER | IFM_AUTO, .speed = 480000000, .send = output,
     .address = {0x02, 0x54, 0x42, 0x37, 0x31, 0x02}};    /* made up, locally administered */
 
+static void announce(__unused void *unused, __unused wait_result_t result)
+{
+    tbw_airport(&card, NULL);
+}
+
 static void run(__unused void *unused, __unused wait_result_t result)
 {
     static uint8_t frame[FRAME];
@@ -60,8 +66,17 @@ static void run(__unused void *unused, __unused wait_result_t result)
     }
     PE_parse_boot_argn("tb371fc-wifi", &wifi, sizeof(wifi));
     card.builtin = !wifi;               /* the tablet's own card is en0, and this one next to it en1 */
+    uint32_t as_wifi = 0;               /* to see in QEMU, which has no radio, what macOS asks a Wi-Fi card */
+    PE_parse_boot_argn("usb-ethernet-as-wifi", &as_wifi, sizeof(as_wifi));
+    if (as_wifi == 1) {
+        card.medium = IFM_IEEE80211 | IFM_AUTO;
+    }
     if (!tb371fc_ethernet_attach(&card)) {
         return;
+    }
+    thread_t thread;
+    if (as_wifi == 1 && kernel_thread_start(announce, NULL, &thread) == KERN_SUCCESS) {
+        thread_deallocate(thread);
     }
     for (;;) {
         const bool now = boot_progress_net_state() == 1;
