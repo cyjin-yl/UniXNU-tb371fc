@@ -353,18 +353,38 @@ size_t nameKeys(uint8_t *descriptor, size_t length, size_t room) {
     return length;
 }
 
-// A report of the touchpad (or of the test line, when nobody types on a cover), or none: time goes on, while a click is held or a scroll runs out. Returns whether it has to be called again soon.
-bool touchpad(const uint8_t *report, size_t length) {
-    static Tb371fcTouchpad state;       // only the keyboard thread comes here
+constexpr uint8_t kCoverStatus = 6;
+IOLock *touchpadLock;
+
+// The physical cover, timer ticks and kern.tb_input share one pointer.
+// Serialize HID delivery with the gesture update, independently of the I2C lock.
+bool touchpadLocked(const uint8_t *report, size_t length) {
+    static Tb371fcTouchpad state;
     static Tb371fcTouchpadFrame frame;
+    if (report && length >= 2 && report[0] == kCoverStatus && !(report[1] & 1)) {
+        // An ordinary lift here could turn an interrupted gesture into a tap.
+        const uint8_t buttons = state.buttons;
+        const Tb371fcTouchpadCount count = state.count;
+        state = {};
+        state.count = count;
+        frame = {};
+        if (buttons) {
+            const uint8_t release[10] = {1};
+            if (touchpadDevice->send(release, sizeof(release)) != kIOReturnSuccess)
+                state.buttons = buttons;   // retry on a repeated detach
+        }
+        return false;
+    }
     Tb371fcTouchpadFrame next = frame;
     int16_t *trace = nullptr;
-    if (!touchpadDevice || (report && !tb371fc_touchpad_decode(report, length, &next))) return false;
+    if (report && !tb371fc_touchpad_decode(report, length, &next)) return state.click || state.running;
     if (report) {
         const uint64_t now = milliseconds();
         const bool fresh = tb371fc_touchpad_fresh(&state, &next, now);
-        tb371fc_touchpad_count = state.count;
-        if (!fresh) return state.click || state.running;
+        if (!fresh) {
+            tb371fc_touchpad_count = state.count;
+            return state.click || state.running;
+        }
         trace = tb371fc_touchpad_trace[tb371fc_touchpad_traced++ & 127];
         for (unsigned slot = 0; slot < TB371FC_TOUCHPAD_CONTACTS; ++slot) trace[slot] = report[4 + 5 * slot];
         trace[5] = int16_t(state.silence > 9999 ? 9999 : state.silence);
@@ -375,6 +395,7 @@ bool touchpad(const uint8_t *report, size_t length) {
     }
     Tb371fcTouchpadReport out;
     const int result = tb371fc_touchpad_step(&state, &frame, milliseconds(), &out);
+    tb371fc_touchpad_count = state.count;
     if (trace) {trace[8] = result & 1 ? out.dx : int16_t(0); trace[9] = result & 1 ? out.dy : int16_t(0);}
     if (result & 1) {
         const uint8_t wire[] = {1, out.buttons, uint8_t(out.dx), uint8_t(out.dx >> 8), uint8_t(out.dy), uint8_t(out.dy >> 8), uint8_t(out.wheel),
@@ -388,6 +409,56 @@ bool touchpad(const uint8_t *report, size_t length) {
         touchpadDevice->send(up, sizeof(up));
     }
     return result & 2;
+}
+
+bool touchpadReady() {
+    return __atomic_load_n(&touchpadDevice, __ATOMIC_ACQUIRE) != nullptr;
+}
+
+bool touchpad(const uint8_t *report, size_t length) {
+    if (!touchpadReady()) return false;
+    IOLockLock(touchpadLock);
+    const bool busy = touchpadLocked(report, length);
+    IOLockUnlock(touchpadLock);
+    return busy;
+}
+
+struct CoverInput {
+    bool detached, busy;
+    uint8_t heldLength[kCoverStatus];   // lengths only, never retain the keys
+};
+
+// Report 6 is absent from the HID input descriptor. The controller stays
+// on SE13 after removal. Only bit 0 means attached (board patches 0060/0068).
+bool coverReport(CoverInput &cover, Tb371fcHidDevice *device, const uint8_t *report, size_t length) {
+    if (!length) return false;
+    const uint8_t id = report[0];
+    if (id == kCoverStatus) {
+        if (length < 2) return false;
+        cover.detached = !(report[1] & 1);
+        if (!cover.detached) return false;
+        cover.busy = touchpad(report, length);
+        uint8_t release[sizeof(Keyboard::wire)] = {};
+        for (uint8_t key = 1; key < kCoverStatus; ++key) {
+            if (!cover.heldLength[key]) continue;
+            release[0] = key;
+            if (device->send(release, cover.heldLength[key]) == kIOReturnSuccess)
+                cover.heldLength[key] = 0;
+        }
+        return true;
+    }
+    if (cover.detached) return false;
+    if (id == TB371FC_TOUCHPAD_REPORT && touchpadReady()) {
+        cover.busy = touchpad(report, length);
+        return true;
+    }
+    if (device->send(report, length) != kIOReturnSuccess) return false;
+    if (id && id < kCoverStatus && id != TB371FC_TOUCHPAD_REPORT && length > 1 && length <= sizeof(Keyboard::wire) - 2) {
+        bool held = false;
+        for (size_t i = 1; i < length; ++i) held |= report[i] != 0;
+        cover.heldLength[id] = held ? uint8_t(length) : 0;
+    }
+    return false;
 }
 
 int keyboardOutput(const uint8_t *report, size_t length) {
@@ -502,14 +573,19 @@ void keyboard(void *, wait_result_t) {
     Tb371fcHidDevice *device = Tb371fcHidDevice::publish(&k->identity);
     IOLog("TB INPUT: keyboard %s\n", device ? "published" : "not published");
     if (!device) return;
-    touchpadDevice = Tb371fcHidDevice::publish(&kTouchpad);
+    touchpadLock = IOLockAlloc();
+    if (touchpadLock) {
+        auto *pad = Tb371fcHidDevice::publish(&kTouchpad);
+        if (pad) __atomic_store_n(&touchpadDevice, pad, __ATOMIC_RELEASE);
+        else IOLockFree(touchpadLock);
+    }
     unsigned errors = 0;
-    bool busy = false;
+    CoverInput cover = {};
     static tb371fc_pin attention;
     const bool interrupt = tb371fc_pin_attach(&attention, reinterpret_cast<volatile uint32_t *>(k->line.base), TB371FC_PIN_LEVEL_LOW);
     if (!interrupt) IOLog("TB INPUT: keyboard without interrupt, polling\n");
     for (;;) {
-        if (interrupt) tb371fc_pin_wait(&attention, busy ? TB371FC_TOUCHPAD_TICK_MS : 1000);
+        if (interrupt) tb371fc_pin_wait(&attention, cover.busy ? TB371FC_TOUCHPAD_TICK_MS : 1000);
         else IOSleep(4);
         bool padReport = false;
         // The line is low as long as the cover has a report. Never log a report: it is what the user types.
@@ -525,12 +601,9 @@ void keyboard(void *, wait_result_t) {
             }
             errors = 0;
             if (length <= 2) continue;
-            if (k->wire[2] == TB371FC_TOUCHPAD_REPORT && touchpadDevice) {
-                busy = touchpad(k->wire + 2, length - 2);
-                padReport = true;
-            } else device->send(k->wire + 2, length - 2);
+            if (coverReport(cover, device, k->wire + 2, length - 2)) padReport = true;
         }
-        if (busy && !padReport) busy = touchpad(nullptr, 0);
+        if (cover.busy && !padReport) cover.busy = touchpad(nullptr, 0);
     }
 }
 
@@ -656,7 +729,7 @@ int tb371fc_input_test(const char *line) {
     if (line[0] == 'p') {
         unsigned button = 0;
         const int fields = sscanf(line + 1, "%u %u %u %u %u %u", &button, &count, &x[0], &y[0], &x[1], &y[1]);
-        if (!touchpadDevice || button > 1 || count > 2 || fields != int(2 + 2 * count)) return EINVAL;
+        if (!touchpadReady() || button > 1 || count > 2 || fields != int(2 + 2 * count)) return EINVAL;
         uint8_t report[4 + 5 * TB371FC_TOUCHPAD_CONTACTS] = {TB371FC_TOUCHPAD_REPORT, uint8_t(button | count << 4)};
         for (unsigned i = 0; i < count; ++i) {
             const uint8_t contact[] = {uint8_t(i << 4 | 3), uint8_t(x[i]), uint8_t(x[i] >> 8), uint8_t(y[i]), uint8_t(y[i] >> 8)};
@@ -668,7 +741,7 @@ int tb371fc_input_test(const char *line) {
     }
     if (line[0] == 'g') {               // a stroke at the rate of the real touchpad; a line for each frame is far too slow
         int dx = 0, dy = 0;
-        if (!touchpadDevice || sscanf(line + 1, "%u %d %d", &count, &dx, &dy) != 3 || count > 500) return EINVAL;
+        if (!touchpadReady() || sscanf(line + 1, "%u %d %d", &count, &dx, &dy) != 3 || count > 500) return EINVAL;
         for (unsigned i = 0; i <= count; ++i) {
             const int atX = 1500 + int(i) * dx, atY = 900 + int(i) * dy;
             if (atX < 0 || atY < 0 || atX > 2998 || atY > 2998) return EINVAL;

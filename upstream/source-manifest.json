@@ -7805,21 +7805,28 @@
     },
     {
       "path": "package/Tb371fcInput/MacHidInput.cpp",
-      "sha256": "2ca1e3a3334edfead5598810b7db09b7bdf20f0000717ec82d1b0382ff60e3a5",
-      "bytes": 40197,
+      "sha256": "bfa4c241a51ef98c38ee61ee43d245546742c6cc4d6f80c65d147da1381e0a51",
+      "bytes": 42787,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
-        "previous_bytes": 39321,
-        "previous_sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
-        "reason": "Handle an idle SE13 with unread RX words after a timed-out report descriptor, as observed on the second owner-smc-09 boot. Verify the word count after every pop before permitting a full retry.",
-        "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+        "derived_from_commit": "e1ee38564dc016a3d71983c9eca5dc63f84589ca",
+        "previous_bytes": 40197,
+        "previous_sha256": "2ca1e3a3334edfead5598810b7db09b7bdf20f0000717ec82d1b0382ff60e3a5",
+        "reason": "Handle report 6 bit 0 from the persistent TB371FC cover controller. Release held inputs and cancel stale gestures on unplug, preserve touchpad counters and serialize test and hardware pointer delivery. Board observations and patches 0060 and 0068 at tb371fc-mainline 06eec070899544965212d0945e98d16816763dff.",
+        "validation": "VM100 passed 3 native input and 3 GENI I2C tests. The extracted cover path passed Clang ASan and UBSan and a separate GCC C++17 run. Physical removal, reattachment and held-key checks are pending.",
         "previous_revision": {
-          "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-          "previous_bytes": 37989,
-          "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
-          "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
-          "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+          "derived_from_commit": "7a49026108928e1b3aabf5c43dbf94b771a89b96",
+          "previous_bytes": 39321,
+          "previous_sha256": "dbe98050fcbb3ecaffa9167984e85016acdc558cebf8fff996955235f4b30392",
+          "reason": "Handle an idle SE13 with unread RX words after a timed-out report descriptor, as observed on the second owner-smc-09 boot. Verify the word count after every pop before permitting a full retry.",
+          "validation": "VM100 passed 3 GENI I2C tests and 2 native input tests. The extracted cover code passed clang++ ASan and UBSan. The smc9 failure predates this recovery path.",
+          "previous_revision": {
+            "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+            "previous_bytes": 37989,
+            "previous_sha256": "fd16d6a3e4c29028340ee71b0f1b6e2cdd9d5bfc6a12ca34aa75094c42206e38",
+            "reason": "Distinguish pending keyboard input from RESET completion and bound descriptor retries to idle SE13 with empty FIFOs.",
+            "validation": "All three tests in test_route_a_tb371fc_i2c.py passed on VM100. Extracted RESET and report descriptor paths also passed Clang ASan and UBSan. The initial snapshot on three of eleven tablet boots showed a timeout. Physical validation of this revision is pending."
+          }
         }
       }
     },

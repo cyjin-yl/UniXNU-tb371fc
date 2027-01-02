@@ -104,7 +104,127 @@ int main(void)
 """
 
 
+def cover_program():
+    source = (ROOT / "package/Tb371fcInput/MacHidInput.cpp").read_text()
+    driver = source[source.index("constexpr uint8_t kCoverStatus"):source.index("int keyboardOutput(")]
+    return r"""
+#include "Tb371fcTouchpad.h"
+#include <cassert>
+#include <vector>
+using Packet = std::vector<uint8_t>;
+constexpr int kIOReturnSuccess = 0;
+struct Keyboard { uint8_t wire[256]; };
+struct IOLock { bool held; };
+static IOLock lock;
+static void IOLockLock(IOLock *p) { assert(p == &lock && !p->held); p->held = true; }
+static void IOLockUnlock(IOLock *p) { assert(p == &lock && p->held); p->held = false; }
+struct Tb371fcHidDevice {
+    std::vector<Packet> packets;
+    bool fail = false;
+    int send(const uint8_t *bytes, size_t length) {
+        if (fail) return -1;
+        packets.emplace_back(bytes, bytes + length);
+        return kIOReturnSuccess;
+    }
+};
+static Tb371fcHidDevice keys, pad, *touchpadDevice;
+static Tb371fcTouchpadCount tb371fc_touchpad_count;
+static int16_t tb371fc_touchpad_trace[128][10];
+static uint32_t tb371fc_touchpad_traced;
+static uint64_t now = 1000;
+static uint64_t milliseconds() { return now; }
+""" + driver + r"""
+static CoverInput cover;
+static void input(Packet report) {
+    coverReport(cover, &keys, report.data(), report.size());
+    assert(!lock.held);
+    now += 8;
+}
+static void fingers(unsigned count, unsigned x, bool down = false, uint16_t scan = 0) {
+    Packet report(29);
+    report[0] = 3;
+    report[1] = uint8_t(count << 4 | down);
+    report[2] = uint8_t(scan);
+    report[3] = uint8_t(scan >> 8);
+    for (unsigned i = 0; i < count; ++i) {
+        report[4 + 5*i] = uint8_t(i << 4 | 3);
+        report[5 + 5*i] = uint8_t(x);
+        report[6 + 5*i] = uint8_t(x >> 8);
+    }
+    input(report);
+}
+int main() {
+    const Packet released{1, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    touchpadLock = &lock;
+    touchpadDevice = &pad;
+    // Startup without any status. A short packet, repeated attach or unrelated
+    // status must leave the drag intact.
+    fingers(1, 100, true, 800);
+    input({}); input({6}); input({6, 1}); input({6, 3});
+    assert(!cover.detached && pad.packets.size() == 1 && pad.packets.back()[1] == 1);
+    input({1, 2, 0, 4}); input({2, 1}); input({2, 0}); input({5, 4, 5});
+    input({6, 2});
+    assert(cover.detached && !cover.busy && pad.packets.size() == 2 && pad.packets.back() == released);
+    assert(keys.packets.size() == 6 && keys.packets[4] == Packet({1, 0, 0, 0}));
+    assert(keys.packets[5] == Packet({5, 0, 0}));
+    input({6, 0}); input({6}); input({1, 1}); fingers(1, 500, true);
+    assert(keys.packets.size() == 6 && pad.packets.size() == 2);
+    // Reset the scan clock and contact history. Never tap on an interrupted lift.
+    input({6, 3});
+    fingers(1, 2700);
+    assert(tb371fc_touchpad_count.frames == 2 && tb371fc_touchpad_count.fingers == 2 && !tb371fc_touchpad_count.late);
+    assert(!tb371fc_touchpad_trace[1][6] && !tb371fc_touchpad_trace[1][7]);
+    input({6, 0});
+    assert(!touchpad(nullptr, 0) && pad.packets.size() == 2);
+    // Disconnect during a synthetic right click. A truncated report must
+    // keep its release tick armed until the cover status arrives.
+    input({6, 1}); fingers(2, 200); fingers(0, 0);
+    input({3});
+    assert(cover.busy && pad.packets.back()[1] == 2);
+    input({6, 0}); input({6, 0});
+    assert(!cover.busy && pad.packets.size() == 4 && pad.packets.back() == released);
+    // Inertia and a partial three-finger swipe must not cross an unplug.
+    input({6, 3});
+    for (unsigned i = 0; i < 12; ++i) fingers(2, 500 + 40*i);
+    fingers(0, 0);
+    assert(cover.busy);
+    const auto before = pad.packets.size();
+    input({6, 0xfe, 0xff});
+    assert(!cover.busy && !touchpad(nullptr, 0));
+    input({6, 3}); fingers(3, 100); fingers(3, 350); input({6, 0});
+    input({6, 3}); fingers(3, 350); fingers(3, 550); fingers(0, 0);
+    assert(pad.packets.size() == before);
+    fingers(2, 300, true);
+    pad.fail = true;
+    input({6, 0});
+    pad.fail = false;
+    input({6, 0}); input({6, 0});
+    assert(pad.packets.size() == before + 2 && pad.packets.back() == released);
+    input({6, 3});
+    // A missing pad still permits keyboard releases. Retry a failed lift
+    // on the next status, then stop sending it.
+    touchpadDevice = nullptr;
+    input({1, 4, 0});
+    keys.fail = true;
+    input({6, 0});
+    keys.fail = false;
+    input({6, 0}); input({6, 0});
+    assert(keys.packets.size() == 8 && keys.packets.back() == Packet({1, 0, 0}));
+}
+"""
+
+
 class Pointer(unittest.TestCase):
+    def test_cover_detach(self):
+        compiler = shutil.which("clang++") or shutil.which("c++")
+        with tempfile.TemporaryDirectory() as folder:
+            source, program = pathlib.Path(folder, "cover.cpp"), pathlib.Path(folder, "cover")
+            source.write_text(cover_program())
+            subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+                            "-Wno-missing-field-initializers", f"-I{ROOT}/package/Tb371fcInput",
+                            str(source), "-o", str(program)], check=True)
+            subprocess.run([str(program)], check=True)
+
     def test_gestures(self):
         compiler = shutil.which("clang") or shutil.which("cc")
         self.assertTrue(compiler)

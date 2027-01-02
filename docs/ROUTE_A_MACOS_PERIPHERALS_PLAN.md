@@ -122,6 +122,26 @@ The `owner-smc-10` image with this change passed the offline audit
 and an SD write, sync and digest readback. The last serial capture
 ends in recovery before any Darwin output from this image.
 
+### Removing the keyboard cover during a gesture
+
+The controller stays on SE13. The board's [captured status reports](https://github.com/cyjin-yl/tb371fc-mainline/blob/06eec070899544965212d0945e98d16816763dff/docs/sensors.md#rotation)
+were `06 00` on removal and `06 03` on attachment. Patch 0068 narrows
+the test to bit 0 of the status byte. The lid sensor is independent.
+
+`MacHidInput.cpp` accepts input until a valid removal report arrives.
+It then releases held key reports using their observed lengths, cancels
+the touchpad button and inertia, and discards pending gestures and scan
+history. Contact counters span attachments. A short status leaves the
+current gesture intact. Physical input resumes on an attached status.
+The diagnostic pointer and the physical cover serialize updates with
+the same lock.
+
+The [host replay](../tests/test_route_a_native_input.py) runs the driver
+code with a reporting stub. On the tablet, check removal while holding
+Command, dragging, scrolling and starting a three-finger gesture. Check
+the first stroke and a second detach after reattaching. Also verify
+that closing and opening the lid still controls the display separately.
+
 ## Interrupts
 
 Until 2026-12-31 every driver but the GPU's polled: the kernel hands shared interrupts to one hook, and the GPU's driver had taken it. `package/Tb371fcCpu/SharedInterrupts.cpp` sets it and gives single GIC lines to drivers (`tb371fc_interrupt_attach`), and pins of the TLMM to a waiting thread (`tb371fc_pin_wait`). A driver whose line cannot be attached polls as before.
