@@ -7340,6 +7340,14 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_penpad.py",
+      "component": "route-a-macos",
+      "source": "Project-owned host fixtures for Pen Pad and the TB371FC synthetic stylus.",
+      "validation": "Replay the event classifier with checked accessors and the driver input path with a recording HID sink on Crater CPU.",
+      "bytes": 5213,
+      "sha256": "7ef1bacda7c2f5c0ed4de9b4fa5586bfc41c0fb8ca3827b9fa606daca979fb75"
+    },
+    {
       "path": "tests/test_route_a_pthread_adapter.py",
       "component": "route-a-pthread-observer-adapter",
       "bytes": 25944,
@@ -8053,15 +8061,29 @@
     },
     {
       "path": "package/MacPenPad/AppKitParts.h",
-      "sha256": "1a6f5d47354a1cb9ebfd33a19feb1701745df610fc27f1b8adabaefc56244624",
-      "bytes": 3089,
-      "component": "route-a-macos"
+      "sha256": "b629584db9bb316d6b2734e3a6e39d0185b9ed6caf9cb696f19809dcdb06d30c",
+      "bytes": 4261,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+        "previous_bytes": 3089,
+        "previous_sha256": "1a6f5d47354a1cb9ebfd33a19feb1701745df610fc27f1b8adabaefc56244624",
+        "reason": "Declare public AppKit event types, masks, the local monitor and tablet callbacks for reduced SDKs.",
+        "validation": "Clang 18 arm64 macOS cross-compile with local Foundation declarations. Host checks cover tablet types, subtypes and masks."
+      }
     },
     {
       "path": "package/MacPenPad/PenPad.m",
-      "sha256": "b49ca66ffa902c03f1aa90ea9d87af30a1848429725a56a9810a0a5dd009f645",
-      "bytes": 4403,
-      "component": "route-a-macos"
+      "sha256": "bf53a4ccab5b4d7cdc0d77218bbd07a45cfb340a78f8d58bd13060765c85af41",
+      "bytes": 8173,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+        "previous_bytes": 4403,
+        "previous_sha256": "b49ca66ffa902c03f1aa90ea9d87af30a1848429725a56a9810a0a5dd009f645",
+        "reason": "Compare local AppKit dispatch with drawing view callbacks and log bounded pressure, tilt and proximity samples without positions.",
+        "validation": "Crater CPU arm64 macOS compile, chained fixups and 14 verified 4 KiB ad hoc signature pages. Host event replay in tests/test_route_a_penpad.py. Physical delivery remains unverified."
+      }
     },
     {
       "path": "package/MacPenPad/Info.plist",
@@ -8077,9 +8099,16 @@
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
-      "bytes": 932,
-      "component": "route-a-macos"
+      "sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
+      "bytes": 1918,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+        "previous_bytes": 932,
+        "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+        "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
+        "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+      }
     },
     {
       "path": "package/MacRelay/wifi-join.c",
@@ -8485,5 +8514,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1002
+  "file_count": 1003
 }
