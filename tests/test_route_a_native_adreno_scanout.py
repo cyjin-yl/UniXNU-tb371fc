@@ -29,6 +29,12 @@ def batch_program():
     display = (ROOT / "package/Tb371fcDisplay/MobileFramebuffer.cpp").read_text()
     begin = gpu.index("namespace {", gpu.index("/* Scanout copies:"))
     engine = display.index("    IOReturn engineCopy(")
+    frame = display.index("    struct Frame {")
+    # Run the boot-framebuffer branch after DPU handling. At the ARM barrier
+    # check map lifetimes on the host. This harness cannot model ordering.
+    present = display.index("        Frame frame;", display.index("    unsigned present("))
+    body = display[present:display.index("\npublic:", present)].replace(
+        '__asm__ volatile("dsb sy" ::: "memory");', 'assert(!maps);')
     return r"""
 #include "MobileFramebufferCopy.h"
 #include "NativeAdrenoScanout.h"
@@ -37,16 +43,57 @@ def batch_program():
 
 using IOReturn = int;
 enum { kIOReturnSuccess, kIOReturnTimeout, kIOReturnNotReady, kIOReturnBadArgument, kIOReturnUnsupported };
-struct IOMemoryDescriptor {size_t size;};
-static unsigned publishes, submits, waits;
-static bool late;
+static unsigned publishes, submits, waits, maps;
+static size_t publishedBytes;
+static bool late, refusePublish;
+enum { kIOMapAnywhere=1, kIOMapReadOnly=2, kLayers=4, kPatchPixels=256*256 };
+struct IOMemoryMap {
+    void *pixels;
+    size_t size;
+    uintptr_t getVirtualAddress() {return uintptr_t(pixels);}
+    size_t getLength() {return size;}
+    void release() {assert(maps); --maps;}
+};
+struct IOMemoryDescriptor {
+    size_t size;
+    IOMemoryMap *mapping=nullptr;
+    IOMemoryMap *map(unsigned flags) {
+        assert(!late && flags==(kIOMapAnywhere|kIOMapReadOnly));
+        if (mapping) ++maps;
+        return mapping;
+    }
+};
+#define OSSafeReleaseNULL(p) do {if (p) (p)->release(); (p)=nullptr;} while (0)
+struct IOSurface {
+    IOMemoryDescriptor *memory;
+    uint32_t width, height, stride, format, seed;
+};
+static IOMemoryDescriptor *surface_memory(IOSurface *s) {return s->memory;}
+static size_t surface_size(IOSurface *s) {return s->memory->size;}
+static size_t surface_offset(IOSurface *) {return 0;}
+static uint32_t surface_stride(IOSurface *s) {return s->stride;}
+static uint32_t surface_width(IOSurface *s) {return s->width;}
+static uint32_t surface_height(IOSurface *s) {return s->height;}
+static uint32_t surface_format(IOSurface *s) {return s->format;}
+static uint32_t surface_lock_seed(IOSurface *s) {return s->seed;}
+static uint32_t surface_unlock_seed(IOSurface *s) {return s->seed;}
+static uint64_t native_gpu_work_count() {return 1;}
+static void *IOMallocData(size_t) {assert(false); return nullptr;}
+static uint64_t mach_absolute_time() {return 1;}
+static void absolutetime_to_nanoseconds(uint64_t t, uint64_t *ns) {*ns=t;}
+#define IOLog(...) ((void)0)
 static uint32_t page[1024];
 struct NativeAdrenoMemory {
     size_t size=0;
     IOReturn allocate(size_t n,unsigned,bool,size_t) {size=n; return 0;}
     IOReturn importDescriptor(IOMemoryDescriptor *d,unsigned,size_t) {size=d->size; return 0;}
     IOReturn release() {return 0;}
-    IOReturn publishForDevice(size_t,size_t,bool,bool) {++publishes; return 0;}
+    IOReturn publishForDevice(size_t offset,size_t bytes,bool writes,bool includeWC) {
+        assert(offset==0 && bytes==size && !writes && includeWC);
+        ++publishes;
+        publishedBytes+=bytes;
+        return refusePublish?kIOReturnNotReady:kIOReturnSuccess;
+    }
     size_t bytes() const {return size;}
     void *mapping() {return page;}
 };
@@ -84,12 +131,129 @@ struct {bool published; int lock; unsigned output_bits; Vm *vm; Ring *submit; Cl
 struct Display {
     IOMemoryDescriptor *panelMemory;
     uint32_t width=64,height=32,panelStride=256;
-""" + display[engine:display.index("    bool describe(", engine)] + r"""
+    IOMemoryMap *panel=nullptr;
+    uint32_t engineCopies=0, late=0, presents=0, unchanged=0, reported=8;
+    uint64_t copyTime=0, statsAt=0;
+    enum { kDisplayedSurfaces=0, kDisplayedSourceRects=32, kDisplayedTargetRects=96 };
+    IOSurface *surfaces[kLayers]={};
+    Tb371fcRect sources[kLayers]={}, targets[kLayers]={};
+    template<typename T> T load(Display *, unsigned offset) {
+        T value;
+        if (offset<32) memcpy(&value, &surfaces[offset/8], sizeof value);
+        else if (offset<96) memcpy(&value, &sources[(offset-32)/16], sizeof value);
+        else memcpy(&value, &targets[(offset-96)/16], sizeof value);
+        return value;
+    }
+""" + display[frame:display.index("    static bool dpuRead32(", frame)] + display[engine:display.index("    unsigned present(", engine)] + r"""
+    unsigned present(unsigned enabled) {
+""" + body + r"""
 };
+
+static void test_patch_fallback() {
+    constexpr uint32_t bgra=0x42475241;
+    static uint32_t background[64*32], pixels[64*32], pointer[8*8], scratch[kPatchPixels];
+    for (unsigned i=0;i<64*32;++i) background[i]=0xff000000u+i;
+    for (auto &p:pointer) p=0xff123456;
+    IOMemoryMap screen{pixels,sizeof pixels}, baseMap{background,sizeof background}, overlayMap{pointer,sizeof pointer};
+    IOMemoryDescriptor panel{sizeof pixels}, base{sizeof background,&baseMap}, overlay{sizeof pointer,&overlayMap};
+    IOSurface surface{&base,64,32,256,bgra,1}, cursor{&overlay,8,8,32,bgra,1};
+    Display d{};
+    d.panelMemory=&panel;
+    d.panel=&screen;
+    d.patch=scratch;
+    d.surfaces[0]=&surface;
+    d.sources[0]={0,0,60,32};
+    d.targets[0]={4,0,60,32};
+    // Warm the scanout slot so that writes require an explicit publication.
+    assert(d.present(1)==1 && ring.n==1);
+    d.surfaces[1]=&cursor;
+    d.sources[1]={0,0,8,8};
+    d.targets[1]={2,5,8,8}; // both layers valid, cursor extends left of the base
+    ++surface.seed;
+    const unsigned before=submits, cleaned=publishes, waited=waits;
+    const size_t bytes=publishedBytes;
+    assert(d.present(3)==3);
+    assert(submits==before+1 && waits==waited+1 && ring.n==1);
+    assert(publishes==cleaned+1 && publishedBytes==bytes+sizeof background);
+    assert(d.engineCopies==2 && d.patched==0 && d.patchGeometryFallbacks==1 && !maps);
+    // The mock ring records the full background stream. Only the CPU touches pixels here.
+    const NativeAdrenoScanoutBlit full={ScanoutSurfaceIova,ScanoutPanelIova,ScanoutStreamIova+2048,
+        256,256,64,32,0,0,4,0,60,32,0};
+    uint32_t expected[NativeAdrenoScanoutWords];
+    const size_t length=NativeAdrenoScanoutStream(&full,expected)*sizeof(uint32_t);
+    assert(length && ring.ibs[0].bytes==length && !memcmp(page,expected,length));
+    for (unsigned y=0;y<32;++y) for (unsigned x=0;x<64;++x)
+        assert(pixels[y*64+x]==((x>=2 && x<10 && y>=5 && y<13)?0x123456u:0u));
+
+    // A covered pointer still uses the four-rectangle batch and waits before mapping.
+    d.targets[1]={10,5,8,8};
+    ++surface.seed;
+    assert(d.present(3)==3 && ring.n==4 && d.patched==1 && !maps);
+    assert(submits==before+2 && waits==waited+2 && publishes==cleaned+2);
+    ++surface.seed;
+    late=true;
+    assert(d.present(3)==1 && d.late==1 && !d.lastShown && !maps);
+    assert(submits==before+3 && waits==waited+3 && publishes==cleaned+3);
+    late=false;
+    assert(d.present(3)==3 && d.patched==2 && !maps);
+    assert(submits==before+4 && waits==waited+5 && publishes==cleaned+4);
+    assert(d.engineCopies==4 && d.patchGeometryFallbacks==1);
+
+    // A scaled overlay fails the compositor and the ordinary layer copy.
+    ++surface.seed;
+    d.targets[1].width=7;
+    assert(d.present(3)==1 && d.patchGeometryFallbacks==2 && !maps);
+    assert(submits==before+5 && waits==waited+6 && publishes==cleaned+5 && ring.n==1);
+
+    // Refusing a required clean must go through the CPU fallback without submitting.
+    ++surface.seed;
+    d.targets[1]={2,5,8,8};
+    refusePublish=true;
+    memset(pixels,0,sizeof pixels);
+    assert(d.present(3)==3 && d.engineCopies==5 && !maps);
+    assert(submits==before+5 && waits==waited+6 && publishes==cleaned+6);
+    for (unsigned y=0;y<32;++y) for (unsigned x=0;x<64;++x) {
+        const bool over=x>=2 && x<10 && y>=5 && y<13;
+        const uint32_t under=x<4?0:background[y*64+x-4];
+        assert(pixels[y*64+x]==(over?0x123456u:under));
+    }
+    refusePublish=false;
+    // CPU presentation advanced the frame seed, but the clean failed. The next
+    // GPU read of this same seed must retry it, even if only the cursor changed.
+    d.targets[1].x=10;
+    assert(d.present(3)==3 && !maps);
+    assert(submits==before+6 && waits==waited+7 && publishes==cleaned+7);
+
+    // The patch covers the entire layer. There is no GPU work to count.
+    ++surface.seed;
+    d.sources[0]=d.sources[1];
+    d.targets[0]=d.targets[1];
+    assert(d.present(3)==3 && d.patched==4 && !maps);
+    assert(submits==before+6 && waits==waited+7 && publishes==cleaned+7);
+    assert(d.engineCopies==6 && d.patchGeometryFallbacks==3);
+    d.sources[0]={0,0,60,32};
+    d.targets[0]={4,0,60,32};
+    assert(d.present(3)==3 && publishes==cleaned+8 && d.engineCopies==7 && !maps);
+    d.targets[1].x=12;
+    assert(d.present(3)==3 && publishes==cleaned+8 && d.engineCopies==8 && !maps);
+
+    // The visible part of the cursor fits the background. Clip before testing coverage.
+    d.targets[1].x=60;
+    assert(d.present(3)==3 && ring.n==3 && d.engineCopies==9 && !maps);
+    assert(d.patchGeometryFallbacks==3 && publishes==cleaned+8);
+    assert(pixels[5*64+63]==0x123456u);
+    const unsigned batches=submits, fences=waits;
+    d.targets[1].x=52;
+    assert(d.present(2)==3 && !maps); // pointer-only update
+    assert(pixels[5*64+63]==background[5*64+59]);
+    assert(d.present(2)==3 && d.unchanged==1 && !maps);
+    assert(submits==batches && waits==fences && publishes==cleaned+8);
+}
 
 int main() {
     IOMemoryDescriptor panel{256*32}, layer{512*32+64};
-    Display display{&panel};
+    Display display{};
+    display.panelMemory=&panel;
     const Tb371fcRect src={6,2,40,24}, dst={9,5,40,24}, cursor={12,11,6,8};
     for (uint32_t half=0;half<2;++half) {
         const uint32_t format=half?0x52476841:0x42475241;
@@ -132,6 +296,9 @@ int main() {
     late=false;
     assert(!display.engineCopy(&layer,layer.size,64,512,64,32,0x42475241,src,dst,false));
     assert(submits==5 && waits==7 && !gScanout.late);
+    gScanout={};
+    test_patch_fallback();
+    return 0;
 }
 """
 

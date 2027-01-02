@@ -346,6 +346,22 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 
 When the pointer and the background both change, the processor composites the pointer patch. The GPU copies the area around it in up to four rectangles. These copies share one ring submission and completion fence. Each rectangle keeps its own indirect buffer (IB), waits and cache flush. The caller waits for the entire batch before reusing the command page. A rejected rectangle prevents submission of the entire batch. The host test in `tests/test_route_a_native_adreno_scanout.py` checks the command bytes, submission count and late-fence handling with a mock ring. It does not measure GPU time or panel cadence.
 
+The compositor needs unscaled overlays and a background under the entire
+visible pointer patch. If either check fails, the display now goes directly
+to the ordinary layer path. Previously it could copy around the pointer,
+wait for that batch and then copy the entire background again. For a reused
+IOSurface with a new CPU seed, each batch requests a full cache clean.
+After a failed clean or a CPU-only update, the next GPU read of that new
+seed still requires publication.
+
+Compare the cumulative `patch geometry fallbacks` counts on consecutive
+`TB FB:` copy summaries to see how often this case occurs. `copied by the
+GPU` counts successful nonempty batches. In the host test a cursor crossing
+the left edge of an inset background needs one batch, one fence wait and
+one explicit publication. A fully covered background needs only the CPU
+patch. Mapping failures discovered after the fence can still lead to a
+second copy.
+
 For a pointer-only move the driver now compares the area of the bounding
 rectangle with the two individual areas before merging them. Moving a
 32 × 32 pointer by 160 pixels on each axis touches 2,048 patch pixels

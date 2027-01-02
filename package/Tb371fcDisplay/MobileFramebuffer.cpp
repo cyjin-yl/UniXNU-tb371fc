@@ -123,9 +123,11 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         struct {IOSurface *surface; uint32_t seed, locks; Tb371fcRect source, target;} layer[kLayers];
     } last;
     unsigned lastShown;
+    bool basePublished = false;
     Tb371fcRect drawn;              // where the layers above the first one are on the panel
     uint32_t *patch;
     uint32_t patched, overtaken, pointerSwap;
+    uint32_t patchGeometryFallbacks = 0;
     Tb371fcRect pointerAt;          // the newest swap's
 
     static bool dpuRead32(void *opaque, uint32_t offset, uint32_t *out) {
@@ -245,7 +247,10 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             blits[i] = {0, 0, 0, stride, panelStride, surfaceWidth, surfaceHeight,
                 source.x + (p.x - target.x), source.y + (p.y - target.y), p.x, p.y, p.width, p.height, half};
         }
-        return native_gpu_scanout_batch(panelMemory, memory, offset, written, blits, count);
+        const IOReturn status = native_gpu_scanout_batch(panelMemory, memory, offset, written, blits, count);
+        basePublished = status == kIOReturnSuccess;
+        if (basePublished) ++engineCopies;
+        return status;
     }
 
     bool describe(unsigned layer, IOMemoryMap *&map, Tb371fcLayer &out) {
@@ -261,27 +266,35 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
     }
     // A frame with a pointer. Where the pointer is, the picture is put together first and shown at once; the GPU copies what is around it,
     // and a swap that only moves the pointer leaves the rest alone. kIOReturnUnsupported: the whole frame has to be drawn the plain way.
-    IOReturn pointerFrame(const Frame &frame, unsigned enabled, unsigned &shown) {
+    IOReturn pointerFrame(const Frame &frame, unsigned enabled, bool publishBase, unsigned &shown) {
         Tb371fcRect now = {0, 0, 0, 0};
         unsigned count = 0;
+        bool scaled = false;
         const Tb371fcRect whole = {0, 0, width, height};
         for (unsigned layer = 1; layer < kLayers; ++layer) {
-            if (!frame.layer[layer].surface) continue;
-            const Tb371fcRect inside = tb371fc_rect_common(&frame.layer[layer].target, &whole);
+            const auto &part = frame.layer[layer];
+            if (!part.surface) continue;
+            if (part.source.width != part.target.width || part.source.height != part.target.height) scaled = true;
+            const Tb371fcRect inside = tb371fc_rect_common(&part.target, &whole);
             now = tb371fc_rect_both(&now, &inside);
         }
-        const bool still = !(enabled & 1) && (lastShown & 1) && !memcmp(&frame.layer[0], &last.layer[0], sizeof last.layer[0]);
-        if (!frame.layer[0].surface || (tb371fc_rect_empty(&now) && !still) || uint64_t(now.width) * now.height > kPatchPixels ||
+        const auto &base = frame.layer[0];
+        const bool still = !(enabled & 1) && (lastShown & 1) && !memcmp(&base, &last.layer[0], sizeof base);
+        if (!base.surface || (tb371fc_rect_empty(&now) && !still) || uint64_t(now.width) * now.height > kPatchPixels ||
             (still && uint64_t(drawn.width) * drawn.height > kPatchPixels)) return kIOReturnUnsupported;
+        // tb371fc_patch needs unscaled layers and a background under the entire
+        // clipped patch. Otherwise the fallback would publish and blit the base again.
+        const Tb371fcRect covered = tb371fc_rect_common(&base.target, &now);
+        if (!still && (scaled || covered.width != now.width || covered.height != now.height)) {
+            ++patchGeometryFallbacks;
+            return kIOReturnUnsupported;
+        }
         if (!patch && !(patch = static_cast<uint32_t *>(IOMallocData(kPatchPixels * 4)))) return kIOReturnUnsupported;
         if (!still) {
-            auto *surface = frame.layer[0].surface;
-            const auto &source = frame.layer[0].source, &target = frame.layer[0].target;
-            const bool written = surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed;
+            auto *surface = base.surface;
             const IOReturn engine = engineCopy(surface_memory(surface), surface_size(surface), surface_offset(surface), surface_stride(surface),
-                surface_width(surface), surface_height(surface), surface_format(surface), source, target, written, &now);
+                surface_width(surface), surface_height(surface), surface_format(surface), base.source, base.target, publishBase, &now);
             if (engine != kIOReturnSuccess) return engine;
-            ++engineCopies;
         }
         IOMemoryMap *maps[kLayers] = {};
         Tb371fcLayer layers[kLayers];
@@ -379,7 +392,12 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         }
         const uint64_t begin = mach_absolute_time();
         unsigned shown = 0;
-        const IOReturn pointer = pointerFrame(frame, enabled, shown);
+        // CPU fallback and an all-patch frame can advance last without publishing
+        // the new seed. Keep the clean pending until a real batch succeeds.
+        if (!(lastShown & 1) || frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed)
+            basePublished = false;
+        const bool publishBase = !basePublished;
+        const IOReturn pointer = pointerFrame(frame, enabled, publishBase, shown);
         if (pointer == kIOReturnTimeout) {++late; lastShown = 0; return 1u;}
         if (pointer != kIOReturnSuccess) {shown = 0; drawn = {0, 0, 0, 0};}
         for (unsigned layer = 0; pointer != kIOReturnSuccess && layer < kLayers; ++layer) {
@@ -391,8 +409,7 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             const uint64_t size = surface_size(surface), offset = surface_offset(surface);
             IOMemoryDescriptor *memory = surface_memory(surface);
             const IOReturn engine = layer ? kIOReturnUnsupported : engineCopy(memory, size, offset, stride, surface_width(surface),
-                surface_height(surface), format, source, target,
-                frame.layer[0].surface != last.layer[0].surface || frame.layer[0].seed != last.layer[0].seed);
+                surface_height(surface), format, source, target, publishBase);
             if (engine == kIOReturnTimeout) {
                 // The GPU still draws this frame. The last picture stays until its copy, or a later one, comes.
                 ++late;
@@ -401,7 +418,6 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
             }
             if (engine == kIOReturnSuccess) {
                 shown |= 1u;
-                ++engineCopies;
                 if (reported < 8) IOLog("TB FB: layer 0 surface %ux%u format %08x stride %u copied by the GPU\n",
                     surface_width(surface), surface_height(surface), format, stride);
                 continue;
@@ -427,8 +443,9 @@ class Tb371fcMobileFramebuffer final : public IOMobileFramebufferLegacy {
         absolutetime_to_nanoseconds(end - statsAt, &since);
         if (since > 10000000000ull) {
             absolutetime_to_nanoseconds(copyTime, &copied);
-            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u with the pointer (%u overtaken), %u late, %llu ms copying\n", presents, unchanged, engineCopies, patched,
-                overtaken, late, copied / 1000000);
+            IOLog("TB FB: %u swaps, %u unchanged, %u copied by the GPU, %u with the pointer (%u overtaken), %u late, "
+                "%llu ms copying, %u patch geometry fallbacks\n", presents, unchanged, engineCopies, patched,
+                overtaken, late, copied / 1000000, patchGeometryFallbacks);
             statsAt = end;
         }
         return shown;
