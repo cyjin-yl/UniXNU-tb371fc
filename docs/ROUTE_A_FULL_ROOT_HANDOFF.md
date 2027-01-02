@@ -9,8 +9,12 @@
 - **用户登录成功**（2027-01-02，真机日志：控制台属于 uid 501，约 190 个进程，个人设置向导在等用户操作）。桌面本身还没有确认。
   先给账户加了 `;DisabledTags;SecureToken`，再设密码；`dscl . -authonly` 对的通过、错的被拒。
 - 登录前后用户看到"WindowServer 意外退出"。日志里它在切换会话时以代码 0 退出，没有崩溃报告，之后一直在运行；提示框从哪来还没有查清。
-- **下一次启动用 `v82` + `out9`**：已打包（工作站 `kern/xnu-macos-v82.recovery.img`、`delta9/`，相对卡上的 `out7`，364 MiB），**还没有装到卡上**。
-  用户点"诊断终端"后，工作站 `~/uefi-first` 里 `bash dkwait.sh xnu-macos-v82 <full-root>/delta9` 自动装好并启动。
+- **卡上现在是 `v82` + `out9`**，已启动，用户用存下来的密码重新登录过。启动后 4 分钟里没有新的 Catalyst 程序崩溃报告；这些程序能不能正常用，还没有逐个打开看。
+  以后的根卷差异都相对 `out9` 做。新建账户能否存下密码（`no_sep_credential.py`）还没有试过。
+- **Apple 账号登录不了，也不会做**：`akd` 要安全芯片的密钥和设备证明（`Failed to generate keypair`、`Error getting certs from DeviceIdentity`）。不伪造设备身份。
+  在向导里点"稍后设置"后它不翻页，重启后又从这一页开始，原因没有查清。
+  改用苹果的管理设置跳过这一页：`/Library/Managed Preferences/com.apple.SetupAssistant.managed.plist`，`SkipCloudSetup` 和 `SkipSetupItems`=`AppleID`（系统认它是强制设置）。**是否有效还没有确认。**
+  结束向导进程会把用户退回登录窗口，做之前先告诉用户。
 - **用户的账户已经在 `tb371fc-macos-data` 里：不截屏，不重写数据分区，不在日志和文档里写账户名。**
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
