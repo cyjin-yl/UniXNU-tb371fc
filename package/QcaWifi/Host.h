@@ -47,3 +47,20 @@ int tbw_send(const void *frame, uint32_t size);
 int tbw_up(int up);
 int tbw_join(const char *name, const char *password);               /* no or empty password: an open network */
 size_t tbw_status(char *text, size_t size);
+
+struct tbw_network {
+    uint8_t address[6], name_length, name[32], rate_count, rates[15];   /* rates in 500 kbit/s, bit 7: basic */
+    uint8_t channel, five_ghz, high_throughput, element_length, element[255];  /* the WPA or RSN element, as it came */
+    int8_t signal;                                                      /* dBm */
+    uint16_t beacon_interval, capabilities;
+};
+int tbw_network(uint32_t index, struct tbw_network *network);          /* of those in range; ENOENT after the last */
+int tbw_current(struct tbw_network *network);                          /* ENXIO without a network */
+int tbw_state(void);                                                   /* 0 to 4: stopped, scan, authenticate, associate, run */
+int tbw_powered(void);
+uint32_t tbw_channel(uint32_t index, int *five_ghz, int *passive);     /* 0 after the last */
+int tbw_scan(void);                                                    /* starts one; the connection stays */
+int tbw_scanning(void);                                                /* whether that one still runs */
+int tbw_leave(void);
+int tbw_join_key(const uint8_t *name, uint32_t length, const uint8_t key[32]);    /* the key that WPA2 makes of the password; NULL: open */
+int tbw_joined(void);                                                  /* frames may go */

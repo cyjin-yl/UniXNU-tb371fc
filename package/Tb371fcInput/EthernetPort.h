@@ -20,6 +20,8 @@ struct tb371fc_ethernet {
 /* Waits for the network stack. The structure stays in use for ever. */
 bool tb371fc_ethernet_attach(struct tb371fc_ethernet *card);
 void tb371fc_ethernet_link(struct tb371fc_ethernet *card, bool up);
+/* Waits for the name that configd gives the interface, tells it, and marks the interface as the Wi-Fi card of the computer. */
+bool tb371fc_ethernet_infrastructure(struct tb371fc_ethernet *card, char name[16]);
 /* One whole frame. It is dropped while the interface is not up. */
 void tb371fc_ethernet_receive(struct tb371fc_ethernet *card, const void *frame, uint32_t size);
 #ifdef __cplusplus

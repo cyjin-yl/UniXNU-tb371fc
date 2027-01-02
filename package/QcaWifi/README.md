@@ -56,20 +56,40 @@ What was wrong on the way, for whoever ports another network driver:
 `debug.tb371fc_wifi` lists what the card hears, with the names of other people's networks: do not put its output into a report. Its first two
 lines (state and counters) are safe, and `debug.tb371fc_wifi_packets` shows the last TCP headers without addresses.
 
-## macOS's own Wi-Fi interface: what it asks for (not written yet)
+## macOS's own Wi-Fi interface: what it asks for
 
-Seen on the tablet, 2027-01-02, macOS 27.3: the network works (pages in 0.2 s, 4 MB/s), and the Wi-Fi page of System Settings is of no use.
-`airportd` runs. Each time it asks, `Apple80211GetIfListCopy` answers -3903 with 0 interfaces. Read in `IO80211.framework`, a network interface is a
-Wi-Fi card when all of this holds:
+Seen on the tablet, 2027-01-02, macOS 27.3: the network works (pages in 0.2 s, 4 MB/s), and the Wi-Fi page of System Settings is of no use,
+because `airportd` finds no Wi-Fi card (`Apple80211GetIfListCopy`: 0 interfaces). Read in `IO80211.framework`:
 
-1. `SIOCGIFMEDIA` succeeds and `ifm_current & 0xe0` is `0x80` (`IFM_IEEE80211`). Our card already calls itself
-   `IFM_IEEE80211`. In its other form the library asks `SIOCGIFTYPE` instead: type 6 (Ethernet), sub-family 3 (Wi-Fi).
-2. The IORegistry node that has the property `IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure`. Our node
-   has neither of the two properties, so this is what is missing.
+**Which interface is a Wi-Fi card.** Both must hold: `SIOCGIFMEDIA` says `IFM_IEEE80211` (ours did already), and the IORegistry node with the property
+`IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure` (`tb371fc_ethernet_infrastructure()` in `EthernetPort.cpp`).
+None of Apple's `IO80211Family` is needed.
 
-So the list needs no `IO80211Family` of Apple's. After it comes `Apple80211BindToInterface`. It asks for a sample value first ("Sanity test passed"),
-and then opens a user client of the same node where it can ("useIOUCWhenPossible"). Its other way, also for `Apple80211RawGet`, is an old ioctl on a
-socket: number 0xc9 of group `i` (get), with the interface's name, a request number, a value, a length and a pointer. That is the way for a driver without Apple's classes.
-Whether all of `airportd` is content without the user client is **not known yet**.
+**How it talks to the card.** It tries a user client of the same node, and without one it uses two old ioctls on a socket: `_IOWR('i', 201)` to get and
+`_IOW('i', 200)` to set, 40 bytes each: interface name, request number, value, length, pointer. ENXIO and EOPNOTSUPP mean "the card cannot do that".
+`Airport.c` gets them with an interface filter and answers from the OpenBSD stack. Every structure begins with its version, 1.
 
-Next: answer power, scan, scan results, current network, join and leave from the OpenBSD stack, and refuse every other request.
+| Request | Hex | Answer |
+|---|---|---|
+| network name, BSSID, channel | 1, 9, 4 | 32 bytes at most; 6 bytes; version + `{version, number, flags}` |
+| start a scan | set a | 5,528 bytes; ours scans all channels and ignores what would narrow it |
+| one result of the scan | b | 2,280 bytes, see `struct found`; **EIO after the last one** |
+| state, op mode, PHY modes | d, f, e | `{version, state}`; in `value`; `{version, supported, active}` |
+| signal | 10 | 13 words, dBm in words 3 and 7 |
+| power | 13, and set | `{version, radios, state[4]}` |
+| join | set 14 | 656 bytes, see `struct join`. For WPA2 macOS has already made the 32-byte key of the password |
+| result of it | 15 | in `value`: 0 pending, 1 done; asked every 20 ms for 10 s |
+| leave | set 16 | |
+| channels | 1b, fe | version, count, 12 bytes each, 400 at most |
+| driver, hardware | 2b, 2c | text |
+| the network in use | 67 | like a result |
+
+**Events** go out as kernel events of vendor Apple, class 6 (`KEV_IEEE80211_CLASS`), subclass 1, with `net_event_data`: 1 power, 2 name, 3 BSSID, 4 link,
+10 scan done. A scan waits for the last one for up to 20 s.
+
+Only root may ask: `airportd` is root, and it decides which program may know the names of networks. WEP, WPA3 and 802.1X are refused.
+
+`sysctl debug.tb371fc_wifi_requests` lists each request that came, its length, the answer and how often, and no contents. So it shows what to do next.
+With `usb-ethernet-as-wifi=1` the card of the USB cable takes the part of a Wi-Fi card that is switched off: for QEMU, which has no radio.
+
+**State: written from what the library expects, not run yet.** Whether all of `airportd` is content without the user client is not known.

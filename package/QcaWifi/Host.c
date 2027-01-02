@@ -39,6 +39,7 @@
 #include "../QcomDsp/Rpmh.h"
 #include "../RootFile/RootFile.h"
 #include "../Tb371fcInput/EthernetPort.h"
+#include "Airport.h"
 #include "../Tb371fcCpu/SharedInterrupts.h"
 #include "tb371fc_pcie0_wifi.h"
 
@@ -409,6 +410,7 @@ void tbw_link(int up)
     link_up = up;
     printf("WiFi: link %s\n", up ? "up" : "down");
     tb371fc_ethernet_link(&port, up);
+    tbw_airport_link();
 }
 
 void tbw_receive(const uint8_t *frame, uint32_t size)
@@ -424,6 +426,9 @@ static int attach(const uint8_t *address)
         return ENXIO;
     }
     tb371fc_ethernet_link(&port, link_up);      /* it may have come up in the meantime */
+    static const struct tbw_radio radio = {tbw_lock, tbw_unlock, tbw_network, tbw_current, tbw_state, tbw_powered, tbw_up, tbw_scan, tbw_scanning,
+        tbw_leave, tbw_joined, tbw_join_key, tbw_channel};
+    tbw_airport(&port, &radio);
     return 0;
 }
 

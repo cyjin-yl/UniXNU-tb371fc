@@ -987,31 +987,132 @@ static void wpa_key(const char *password, const uint8_t *name, uint32_t length, 
 	}
 }
 
-int tbw_join(const char *name, const char *password)
+int tbw_join_key(const uint8_t *name, uint32_t length, const uint8_t psk[32])
 {
-	struct ieee80211_nwid id = {.i_len = strnlen(name, IEEE80211_NWID_LEN + 1)};
+	struct ieee80211_nwid id = {.i_len = length};
 	struct ieee80211_wpapsk key = {0};
 	struct ieee80211_wpaparams wpa = {0};
 	struct ifreq request = {.ifr_data = (caddr_t)&id};
 	int error;
 	if (!card) return ENXIO;
-	if (!id.i_len || id.i_len > IEEE80211_NWID_LEN) return EINVAL;
-	const size_t length = password ? strlen(password) : 0;
-	if (length && (length < 8 || length > 63)) return EINVAL;
-	memcpy(id.i_nwid, name, id.i_len);
+	if (!length || length > IEEE80211_NWID_LEN) return EINVAL;
+	memcpy(id.i_nwid, name, length);
 	if ((error = card->if_ioctl(card, SIOCS80211NWID, (caddr_t)&request))) return error;
-	if (length) {
+	if (psk) {
 		key.i_enabled = 1;
-		wpa_key(password, id.i_nwid, id.i_len, key.i_psk);
+		memcpy(key.i_psk, psk, sizeof(key.i_psk));
 	}
 	/* A key alone is not enough: without this the card looks for a network without encryption, as ifconfig(8) knows. */
-	wpa.i_enabled = length != 0;
+	wpa.i_enabled = psk != NULL;
 	wpa.i_protos = IEEE80211_WPA_PROTO_WPA2;
 	wpa.i_akms = IEEE80211_WPA_AKM_PSK | IEEE80211_WPA_AKM_SHA256_PSK;
 	error = card->if_ioctl(card, SIOCS80211WPAPARMS, (caddr_t)&wpa);
 	if (!error) error = card->if_ioctl(card, SIOCS80211WPAPSK, (caddr_t)&key);
 	explicit_bzero(&key, sizeof(key));
 	return error ? error : tbw_up(1);
+}
+int tbw_joined(void) {return card && card->if_link_state == LINK_STATE_UP;}
+
+int tbw_join(const char *name, const char *password)
+{
+	const size_t length = password ? strlen(password) : 0, name_length = strnlen(name, IEEE80211_NWID_LEN + 1);
+	uint8_t key[32];
+	if (length && (length < 8 || length > 63)) return EINVAL;
+	if (name_length > IEEE80211_NWID_LEN) return EINVAL;
+	if (length) wpa_key(password, (const uint8_t *)name, name_length, key);
+	const int error = tbw_join_key((const uint8_t *)name, name_length, length ? key : NULL);
+	explicit_bzero(key, sizeof(key));
+	return error;
+}
+
+static void describe(struct ieee80211com *ic, struct ieee80211_node *ni, struct tbw_network *network)
+{
+	memset(network, 0, sizeof(*network));
+	memcpy(network->address, ni->ni_bssid, sizeof(network->address));
+	network->name_length = MIN(ni->ni_esslen, sizeof(network->name));
+	memcpy(network->name, ni->ni_essid, network->name_length);
+	network->rate_count = MIN(ni->ni_rates.rs_nrates, sizeof(network->rates));
+	memcpy(network->rates, ni->ni_rates.rs_rates, network->rate_count);
+	network->channel = ieee80211_chan2ieee(ic, ni->ni_chan);
+	network->five_ghz = IEEE80211_IS_CHAN_5GHZ(ni->ni_chan);
+	network->high_throughput = (ni->ni_flags & IEEE80211_NODE_HT) != 0;
+	network->signal = (int8_t)ni->ni_rssi;
+	network->beacon_interval = ni->ni_intval;
+	network->capabilities = ni->ni_capinfo;
+	if (ni->ni_rsnie && ni->ni_rsnie[1] <= sizeof(network->element) - 2) {
+		network->element_length = 2 + ni->ni_rsnie[1];
+		memcpy(network->element, ni->ni_rsnie, network->element_length);
+	}
+}
+
+int tbw_network(uint32_t index, struct tbw_network *network)
+{
+	struct ieee80211com *ic = (struct ieee80211com *)card;
+	struct ieee80211_node *ni;
+	if (card) RBT_FOREACH(ni, ieee80211_tree, &ic->ic_tree) {
+		if (!ni->ni_chan || ni->ni_chan == IEEE80211_CHAN_ANYC || index--) continue;
+		describe(ic, ni, network);
+		return 0;
+	}
+	return ENOENT;
+}
+
+int tbw_current(struct tbw_network *network)
+{
+	struct ieee80211com *ic = (struct ieee80211com *)card;
+	if (!card || ic->ic_state != IEEE80211_S_RUN || !ic->ic_bss) return ENXIO;
+	describe(ic, ic->ic_bss, network);
+	return 0;
+}
+
+int tbw_state(void) {return card ? ((struct ieee80211com *)card)->ic_state : 0;}
+int tbw_powered(void) {return card && (card->if_flags & IFF_UP);}
+
+uint32_t tbw_channel(uint32_t index, int *five_ghz, int *passive)
+{
+	struct ieee80211com *ic = (struct ieee80211com *)card;
+	for (uint32_t i = 1; card && i <= IEEE80211_CHAN_MAX; i++) {
+		const struct ieee80211_channel *channel = &ic->ic_channels[i];
+		if (!channel->ic_flags || index--) continue;
+		*five_ghz = IEEE80211_IS_CHAN_5GHZ(channel);
+		*passive = (channel->ic_flags & IEEE80211_CHAN_PASSIVE) != 0;
+		return i;
+	}
+	return 0;
+}
+
+/* Without a network net80211 scans all the time; then the next round counts. With one, the card looks at the other channels in between.
+ * The driver has that, but sets no ic_bgscan_start, and net80211 would use it by itself when the signal is weak. So only for this call. */
+static int scan_count, scan_background;
+int tbw_scan(void)
+{
+	extern int qwx_bgscan(struct ieee80211com *);
+	struct ieee80211com *ic = (struct ieee80211com *)card;
+	if (!tbw_powered()) return ENXIO;
+	scan_background = ic->ic_state == IEEE80211_S_RUN;
+	scan_count = ic->ic_scan_count;
+	if (!scan_background) return 0;
+	ic->ic_bgscan_start = qwx_bgscan;
+	ieee80211_begin_bgscan(card);
+	ic->ic_bgscan_start = NULL;
+	return ic->ic_flags & IEEE80211_F_BGSCAN ? 0 : EBUSY;
+}
+
+int tbw_scanning(void)
+{
+	struct ieee80211com *ic = (struct ieee80211com *)card;
+	if (!tbw_powered()) return 0;
+	return scan_background ? (ic->ic_flags & IEEE80211_F_BGSCAN) != 0
+	                       : ic->ic_state == IEEE80211_S_SCAN && ic->ic_scan_count == scan_count;
+}
+
+int tbw_leave(void)
+{
+	struct ieee80211_nwid id = {0};
+	struct ifreq request = {.ifr_data = (caddr_t)&id};
+	if (!card) return ENXIO;
+	const int error = card->if_ioctl(card, SIOCS80211NWID, (caddr_t)&request);
+	return error || !tbw_powered() ? error : tbw_up(1);
 }
 
 size_t tbw_status(char *text, size_t size)
