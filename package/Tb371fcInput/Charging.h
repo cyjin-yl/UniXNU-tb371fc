@@ -65,8 +65,8 @@ static inline charging_orders_t charging_step(charging_state_t *state, const cha
     charging_orders_t orders = {
         .charge = !faults && seconds >= state->holdoff_end,
         .input_off = state->input_off,
-        .current = (uint8_t)(now->current > CHARGING_CURRENT_MAX ? CHARGING_CURRENT_MAX : now->current),
-        .voltage = (uint8_t)(now->voltage > CHARGING_VOLTAGE_MAX ? CHARGING_VOLTAGE_MAX : now->voltage),
+        .current = now->current > CHARGING_CURRENT_MAX ? (uint8_t)CHARGING_CURRENT_MAX : now->current,
+        .voltage = now->voltage > CHARGING_VOLTAGE_MAX ? (uint8_t)CHARGING_VOLTAGE_MAX : now->voltage,
         .input_limit = 0,
     };
     // Only one clear answer counts: a debug accessory or a short sets other bits. Default USB is left to charger detection.

@@ -7559,9 +7559,16 @@
     },
     {
       "path": "package/Tb371fcInput/Charging.h",
-      "sha256": "07be02edd02ac10cf7ed22ee02942a4ed38b4f8691411dab6f4ffa406bf8f11e",
-      "bytes": 4486,
-      "component": "route-a-macos"
+      "sha256": "55031a2e6fdc8c30f290b81d6dfa3a214eb717eaa62c012c236290197b397c16",
+      "bytes": 4482,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "e16161e101192b96e0054eb8722cf9641eb3fd67",
+        "previous_bytes": 4486,
+        "previous_sha256": "07be02edd02ac10cf7ed22ee02942a4ed38b4f8691411dab6f4ffa406bf8f11e",
+        "reason": "Cast each charger limit to the register width before the conditional to match the type of the other operand in GCC C++.",
+        "validation": "The C charging fixture and the concurrent C++ battery telemetry test passed with -Wall -Wextra -Werror and ASan/UBSan under GCC on Crater and Clang on VM100. No hardware control change."
+      }
     },
     {
       "path": "package/Tb371fcInput/Haptics.cpp",
