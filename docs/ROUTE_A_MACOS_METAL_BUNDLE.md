@@ -346,6 +346,15 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 
 When the pointer and the background both change, the processor composites the pointer patch. The GPU copies the area around it in up to four rectangles. These copies share one ring submission and completion fence. Each rectangle keeps its own indirect buffer (IB), waits and cache flush. The caller waits for the entire batch before reusing the command page. A rejected rectangle prevents submission of the entire batch. The host test in `tests/test_route_a_native_adreno_scanout.py` checks the command bytes, submission count and late-fence handling with a mock ring. It does not measure GPU time or panel cadence.
 
+For a pointer-only move the driver now compares the area of the bounding
+rectangle with the two individual areas before merging them. Moving a
+32 × 32 pointer by 160 pixels on each axis touches 2,048 patch pixels
+instead of 36,864. The fixture checks that both methods yield the same
+final image. The 60 Hz timer uses the same deadline calculation as the
+higher rates, so a slow copy skips expired ticks while keeping the
+original phase. A direct DPU flip invalidates the previous software
+composition before the next fallback.
+
 ### Measuring high-refresh scanout on TB371FC
 
 With the native display enabled at the panel size, `tb371fc-display-hz=144` opts into measuring the already running DPU interface. The driver matches the boot framebuffer to its active pipe. No DSI clock changes are made. Page flips remain a separate opt-in. Without this option the work loop keeps its original 60 Hz timer.

@@ -118,6 +118,27 @@ int main(void) {
     assert(screen[5] == below[5] && screen[6] == 0x0000aa00 && screen[9] == below[9] && screen[10] == tb371fc_over(below[10], 0x80000000));
     assert(screen[4] == 0x77 && screen[7] == 0x77 && screen[1] == 0x77 && screen[11] == 0x77);
     assert(!tb371fc_patch(screen, 16, 4, 3, scratch, 3, layers, 2, &area));
+    Tb371fcRect both;
+    const Tb371fcRect old = {0, 0, 32, 32}, close = {3, 4, 32, 32}, far = {160, 160, 32, 32};
+    assert(tb371fc_merge_patches(&old, &close, 65536, &both));
+    assert(both.width == 35 && both.height == 36);
+    assert(!tb371fc_merge_patches(&old, &close, 1024, &both));
+    assert(!tb371fc_merge_patches(&old, &far, 65536, &both));
+    assert(both.width * both.height == 36864);
+    const Tb371fcRect none = {0};
+    assert(tb371fc_merge_patches(&old, &none, 1024, &both));
+    assert(both.width == 32 && both.height == 32);
+    /* Moving a 2x2 pointer diagonally. Composing separately gives the same
+       screen as drawing the whole region, including the gap. */
+    const Tb371fcRect previous = {0, 0, 2, 2}, current = {2, 1, 2, 2};
+    assert(!tb371fc_merge_patches(&previous, &current, 12, &both));
+    uint32_t split[12];
+    for (unsigned i = 0; i < 12; ++i) split[i] = below[i];
+    split[0] = split[1] = split[4] = split[5] = 0xdeadbeef;
+    assert(tb371fc_patch(split, 16, 4, 3, scratch, 4, layers, 2, &current));
+    assert(tb371fc_patch(split, 16, 4, 3, scratch, 4, layers, 2, &previous));
+    assert(tb371fc_patch(screen, 16, 4, 3, scratch, 12, layers, 2, &both));
+    for (unsigned i = 0; i < 12; ++i) assert(split[i] == screen[i]);
     for (uint32_t x = 0; x < 6; ++x) for (uint32_t y = 0; y < 6; ++y) for (uint32_t w = 0; w < 5; ++w) {
         const Tb371fcRect full = {1, 1, 4, 3}, hole = {x, y, w, 2}, inside = tb371fc_rect_common(&full, &hole);
         Tb371fcRect parts[4];
