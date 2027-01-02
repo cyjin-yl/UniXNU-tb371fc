@@ -62,9 +62,10 @@ Seen on the tablet, 2027-01-02, macOS 27.3: the network works (pages in 0.2 s, 4
 `airportd` runs. Each time it asks, `Apple80211GetIfListCopy` answers -3903 with 0 interfaces. Read in `IO80211.framework`, a network interface is a
 Wi-Fi card when all of this holds:
 
-1. `SIOCGIFMEDIA` succeeds and `ifm_current & 0xe0` is `0x80` (`IFM_IEEE80211`). `EthernetPort.cpp` answers with Ethernet today. In its other
-   form the library asks `SIOCGIFTYPE` instead: type 6 (Ethernet), sub-family 3 (Wi-Fi).
-2. The IORegistry node that has the property `IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure`.
+1. `SIOCGIFMEDIA` succeeds and `ifm_current & 0xe0` is `0x80` (`IFM_IEEE80211`). Our card already calls itself
+   `IFM_IEEE80211`. In its other form the library asks `SIOCGIFTYPE` instead: type 6 (Ethernet), sub-family 3 (Wi-Fi).
+2. The IORegistry node that has the property `IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure`. Our node
+   has neither of the two properties, so this is what is missing.
 
 So the list needs no `IO80211Family` of Apple's. After it comes `Apple80211BindToInterface`. It asks for a sample value first ("Sanity test passed"),
 and then opens a user client of the same node where it can ("useIOUCWhenPossible"). Its other way, also for `Apple80211RawGet`, is an old ioctl on a

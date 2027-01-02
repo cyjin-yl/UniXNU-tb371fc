@@ -8,7 +8,7 @@
 
 - **macOS 桌面出来了**（2027-01-02，`v82` + `out9`，用户亲眼确认，日志也对得上）：用户用自己的账户登录，Finder、Dock、菜单栏在运行。
   "天气"和 `UIKitSystem`（Catalyst 程序，补丁表修好以前一启动就退出）在运行。
-- 桌面上弹出"**XProtect 已损坏**"：不是坏文件。`XProtect.app` 在数据分区（`/Library/Apple`），转换后只有我们的临时签名，`syspolicyd` 因此拒绝它。弹窗点"取消"，不要移到废纸篓。**还没有修。**
+- 桌面上弹出"**XProtect 已损坏**"：不是坏文件。`XProtect.app` 在数据分区（`/Library/Apple`），转换后只有我们的临时签名，`syspolicyd` 因此拒绝它。弹窗点"取消"，不要移到废纸篓。**还没有修。**用户定的方向是[透明转译](ROUTE_A_SOSETTA_TRANSPARENT.md)：文件保持原签名，运行时才转译。
   在修好以前，XProtect 的清除程序不工作。不要用关掉 Gatekeeper 的办法解决。
 - **用户登录成功**（2027-01-02，真机日志：控制台属于 uid 501，约 190 个进程）。
   先给账户加了 `;DisabledTags;SecureToken`，再设密码；`dscl . -authonly` 对的通过、错的被拒。
@@ -60,7 +60,7 @@
    放在数据分区不行：launchd 的系统服务必须在信任清单里，否则被 `Launch Constraint Violation (enforcing)` 杀掉（真机试过）。所以 `out6` 把它放在 `/usr/libexec/unixnu-absentd`
    并写进信任清单，内核参数 `exec-stand-in=/usr/libexec/unixnu-absentd`（还没有启动过）。自己的文件树里也已有它，`make_full_root.py` 以后会自动带上，可能影响设置助理；不伪造激活。`apsd` 仍因 `ProductType` 为空退出，换型号名没有解决。`audiomxd` 约 73%、`configd` 约 44% CPU，网卡有名字后
    仍然如此，原因未查。无代码 kext `autofs` 的签名被拒绝。41 个程序 Sosetta 不转换。Safari（App cryptex）未装。
-5. 外设与性能：[ROUTE_A_MACOS_PERIPHERALS_PLAN.md](ROUTE_A_MACOS_PERIPHERALS_PLAN.md)。下载的程序：第一次 JIT、第二次用上次的 AOT，还没有做。
+5. 外设与性能：[ROUTE_A_MACOS_PERIPHERALS_PLAN.md](ROUTE_A_MACOS_PERIPHERALS_PLAN.md)。下载的程序：第一次转译、第二次用上次的 AOT，设计见[透明转译](ROUTE_A_SOSETTA_TRANSPARENT.md)，还没有做。
 
 ## 规矩
 
