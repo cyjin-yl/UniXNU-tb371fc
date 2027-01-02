@@ -5485,8 +5485,8 @@
         "reason": "Optionally declare a boot manifest hash and the local SIP policy in the hardware tree, as the macOS ADT builder does.",
         "validation": "A kernel built with --with-launchd passed the relink check, was emitted into a collection and ran Apple's launchd on QEMU: docs/ROUTE_A_TB371FC_HW_LOADER.md."
       },
-      "bytes": 12995,
-      "sha256": "23c1b4557d37c02a751fa0a2fc7b930efe09a0572be9bd9fa8a7339cc91283bc"
+      "bytes": 13447,
+      "sha256": "bfa214d9a244d00ee5d5822c2ef183f8386651568bf4fe12d0917b7ccb99c9b4"
     },
     {
       "path": "scripts/route_a_tb371fc_bt_qca/source/tb371fc_bt_qca6390.c",
@@ -7437,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "19482e4c4a1266834d7033edffccd9ea89d7a4a3c754bcad8fd496ee4427e8be",
-      "bytes": 20572,
+      "sha256": "1f1031df7936f7d87c0cbfd90c702c3589818a2aacca4b96f7ca017873bd8e5b",
+      "bytes": 20612,
       "component": "route-a-macos"
     },
     {
@@ -7517,6 +7517,12 @@
       "path": "package/Tb371fcKeyStore/NoKeyStore.cpp",
       "sha256": "16635b376be460394586ac80fb7d06406d18b9cab9221fc404508804a00c36bd",
       "bytes": 5236,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcSmc/NoSmc.cpp",
+      "sha256": "5078b5d25af16d69d380ba7fa2e1fd0aa5b5a353b3da657061d148fbbf172d0c",
+      "bytes": 4943,
       "component": "route-a-macos"
     },
     {
@@ -7898,5 +7904,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 971
+  "file_count": 972
 }
