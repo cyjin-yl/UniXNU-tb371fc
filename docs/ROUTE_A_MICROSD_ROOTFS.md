@@ -213,14 +213,14 @@ The SanDisk SR256 failed twice after Android with Linux 7.3.11 reporting
 `-84 writing Cache Enable bit` at CMD49. Masking SDR104 and DDR50 in the
 recovery device tree before the first probe kept UHS SDR50 at 100 MHz.
 The kernel reported four lines, VDD 2.9–3.0 V and 1.80 V signalling.
-Three recovery restarts and a normal macOS v83 restart back to recovery
+Three recovery restarts and two normal macOS v83 restarts back to recovery
 each produced a full 38,699,008-byte image read matching the original
 digest, with zero data and command CRC errors and timeouts. The test
 isolates a mode-dependent failure. Pin voltages and timing margin would
 require electrical measurement. See `tb371fc-mainline` patch 0098 and
 its `docs/debugging.md` for the Linux probe.
 
-The shutdown changes below postdate that v83 run. The disk's synchronize
+The shutdown changes below postdate v83. The disk's synchronize
 methods wait behind the same lock as a complete request. The driver waits
 for CMD13 after writes and keeps the card write cache disabled. On an
 orderly halt or restart the platform hook closes admission to SDCC2 before
@@ -243,6 +243,16 @@ outstanding operation completing or timing out, both rail failures and
 each partial enable, a busy or absent card, clock timeout and repeated
 shutdown. On Crater, nine tests passed including formatted exFAT and FAT
 media. Two board-emulator cases skipped. The separate `sdcc2` case in
-`test_route_a_first_light.py` passed. Hardware acceptance requires a
-kernel linked with the strong `RouteASdcc2Shutdown`, an orderly restart
-and a fresh probe and integrity check in recovery.
+`test_route_a_first_light.py` passed.
+
+The private lab build from base `1a046f4` with the five production
+shutdown sources from `e3d2a7e` passed DarwinBoot's offline loader
+(`fileset_loaded`, 142,802,944 bytes, SHA-256
+`e095e45ee2fcd9767b001934781f9318a18bae5e6405f6bc4314d22d2a947eea`).
+The assembler recipe and SMC integer overload were adjusted for that
+build. In the first-light, native and final kernels the linked ARM64
+instructions take `halt_restart` through the strong
+`RouteASdcc2Shutdown` to `sdcc2_shutdown`. This lab collection has a
+different root verifier and omits board firmware. Hardware acceptance
+requires a matching owner build, an orderly restart and a fresh probe
+and integrity check in recovery.

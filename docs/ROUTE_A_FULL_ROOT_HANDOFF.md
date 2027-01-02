@@ -1,10 +1,26 @@
-# 完整 macOS 根卷：交接（2027-01-01）
+# 完整 macOS 根卷交接（2027-01-02）
 
 替身、停用和缺失的完整清单：[ROUTE_A_STAND_INS.md](ROUTE_A_STAND_INS.md)。补完一项就改那里。
 
 目标：新的 256 GB 卡上跑完整的 macOS 27.3，首次启动走 Apple 的设置助理（账户由用户自己建），全部外设可用。
 
-## 现在到哪了（`v81` + `out7`，真机）
+## `v83` + `out9` 真机复测
+
+平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
+`out9/root.vroot` 和 `out9/TrustCache.bin` 逐字节匹配，加载器描述符的校验和正确。
+v82 与 v83 的 SD 根卷区间相同，启动参数里只有时钟下限变了。
+
+| 项目 | 2027-01-02 的实测范围 |
+|---|---|
+| 本地登录 | `sysadminctl` 选中了预期账户，重启后仍需在登录窗口输入。正常登录后 Finder、Dock、SystemUIServer 与 WindowServer 都在运行。自动登录的验收条件是开机后无人输入就能进入同一账户的桌面。 |
+| 钥匙串 | 分别在串口的系统会话与登录用户的图形会话中，用 `security` 创建独立临时文件钥匙串，写入随机测试项，锁定、解锁、读回比对并删除。用户会话还单独删除了测试项。两次搜索列表均恢复原值，用户默认钥匙串也与测试前一致。iCloud 钥匙串及硬件密钥另需验证。 |
+| Apple 账户 | `accountsd`、`akd`、`apsd`、`trustd` 和 `securityd` 都在运行。经 Wi-Fi 请求 `www.apple.com` 和 `idmsa.apple.com` 均通过 TLS 验证，HTTP 200。`account.apple.com` 有过 403 和超时。`akd` 的日志仍有生成密钥对失败和获取 DeviceIdentity 证书失败。系统登录尚待解决。 |
+| 图形 | 物理帧缓冲 2944×1840，逻辑桌面 1472×920。NativeMetal V2 识别 Adreno 650。`metal_check` 的拷贝、纹理和清屏通过，`a650_half_fma`、`a650_subgroup`、`a650_compute` 都是零错误，绘制覆盖 1024 个像素，错误像素为零，程序退出 0。`window_check` 成功创建渐变窗口。桌面实际帧率和 1% low 仍需测量。 |
+| 功耗 | 本次启动的 `PerfPowerServices` 多次采样占用约一个 CPU 核。后续用带 SMC 支持的内核对照，并检查 USB 和温度读数。 |
+| Wi-Fi | `networksetup` 配对出有线 `en1` 与无线 `en2`。从断开状态启动新版 [Wi-Fi 循环](../package/MacRelay/README.md#wi-fi-selection-and-recovery) 后，驱动转为 RUN，取得 DHCP 地址，HTTPS 可用。`out9` 仍含旧脚本。 |
+| 重启 | 两次从 v83 正常重启进入启用调试的 7.3.11 recovery，SDR50 下全文件读回和错误计数检查通过。[SD 断电顺序与验证记录](ROUTE_A_MICROSD_ROOTFS.md#warm-handoff-and-power-off-on-tb371fc-2027-01-02) |
+
+## `v82` 及更早版本的历史记录
 
 - **macOS 桌面出来了**（2027-01-02，`v82` + `out9`，用户亲眼确认，日志也对得上）：用户用自己的账户登录，Finder、Dock、菜单栏在运行。
   "天气"和 `UIKitSystem`（Catalyst 程序，补丁表修好以前一启动就退出）在运行。
@@ -15,7 +31,7 @@
 - 登录前后用户看到"WindowServer 意外退出"。日志里它在切换会话时以代码 0 退出，没有崩溃报告，之后一直在运行；提示框从哪来还没有查清。
 - **卡上现在是 `v82` + `out9`**，已启动，用户用存下来的密码重新登录过。启动后 4 分钟里没有新的 Catalyst 程序崩溃报告；这些程序能不能正常用，还没有逐个打开看。
   以后的根卷差异都相对 `out9` 做。新建账户能否存下密码（`no_sep_credential.py`）还没有试过。
-- **Apple 账号登录不了，也不会做**：`akd` 要安全芯片的密钥和设备证明（`Failed to generate keypair`、`Error getting certs from DeviceIdentity`）。不伪造设备身份。
+- **Apple 账户登录受阻**。`akd` 报告 `Failed to generate keypair`、`Error getting certs from DeviceIdentity`。本机软件钥匙串与设备证明的依赖分别见[服务支持情况](ROUTE_A_NPU_AND_APP_STORE.md#app-store)。
   在向导里点"稍后设置"后它不翻页，重启后又从这一页开始，原因没有查清。
   改用苹果的管理设置跳过这一页：`/Library/Managed Preferences/com.apple.SetupAssistant.managed.plist`，`SkipCloudSetup` 和 `SkipSetupItems`=`AppleID`（系统认它是强制设置）。设置以后，用户重新登录并到了桌面。
   结束向导进程会把用户退回登录窗口，做之前先告诉用户。
@@ -23,7 +39,7 @@
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
 
-## 下一步（按顺序）
+## 早期调试记录和待验项目
 
 0. **让用户能登录。** 系统要先在安全芯片里建凭据，失败后连普通密码也放弃（`opendirectoryd` 日志：`Failed to create first SEP credential`）。
    - 现有账户：已修好（见上）。

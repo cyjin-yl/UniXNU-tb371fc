@@ -39,7 +39,17 @@ the QCA driver must report `running`. The relay reads only the first line of `de
 | The owner changes the network name during a live connection | Try the new name once unless already associated with it. If the switch fails, keep the working link. |
 
 Run `python3 -B tests/test_route_a_mac_relay.py -v` from the repository root. The fixture runs the Wi-Fi loop with
-synthetic command output and a simulated clock. Physical v83 recovery and power cycling still need device verification.
+synthetic command output and a simulated clock.
+
+On 2027-01-02 the v83 tablet reported Ethernet on `en1` and Wi-Fi on `en2`.
+The old `out9` script kept checking `en0`. During one observation it lost
+the link 14 times. Pausing just its Wi-Fi child left the relay running and
+the link stayed up for about 12 minutes. From a subsequent disconnected
+state (`SCAN`, no lease), a temporary copy of the loop from `f39010a`
+selected `en2`, reached `RUN` and obtained an IPv4 address. Both
+`www.apple.com` and `idmsa.apple.com` returned HTTP 200 with successful
+certificate verification. Startup from an updated root and recovery
+after a radio power cycle need separate checks.
 
 ## State
 
