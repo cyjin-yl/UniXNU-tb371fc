@@ -4473,6 +4473,14 @@
       "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
     },
     {
+      "path": "scripts/route_a_key_check.c",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Clang arm64 build on Crater. Strict signature verification on macOS 27.3. Default-provider signature round trip passed on the tablet. Secure Enclave request timed out in the locked session. See docs/ROUTE_A_NPU_AND_APP_STORE.md.",
+      "bytes": 2727,
+      "sha256": "829011257763db411e3a137d67da2acaf78a011d9a1010e329ba245511090276"
+    },
+    {
       "path": "scripts/route_a_macos_pfz_probe/guest.c",
       "component": "route-a-macos-pfz-probe",
       "source": "Repository-authored FIFO behavior and reservation-loss execution checks; extracted Apple source is supplied separately and not vendored by this fixture.",
@@ -7984,9 +7992,16 @@
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
-      "bytes": 3958,
-      "component": "route-a-macos"
+      "sha256": "0d927cac45dd2fb15b29af28d9480acfe81adf4959e36ca55c91e54fc70653d7",
+      "bytes": 4844,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "262901625007e1a6e71caed159c9d628a5cecd77",
+        "previous_bytes": 3958,
+        "previous_sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
+        "reason": "Record firmware, UART and repeated LE scan restarts on the physical QCA6390.",
+        "validation": "Reviewed the macOS 27.3 service state, controller version and the final LE scan messages at exit on owner-smc-01."
+      }
     },
     {
       "path": "package/QcaWifi/Airport.c",
@@ -8240,5 +8255,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 994
+  "file_count": 995
 }

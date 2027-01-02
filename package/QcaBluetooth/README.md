@@ -1,6 +1,6 @@
 # Bluetooth of the QCA6390 for macOS
 
-Boot-arg `tb371fc-bluetooth=1`. State: host tests and a compiled kernel unit; see the plan in `docs/ROUTE_A_MACOS_PERIPHERALS_PLAN.md` for where it has run.
+Boot-arg `tb371fc-bluetooth=1`. [Tablet and QEMU results](../../docs/ROUTE_A_MACOS_PERIPHERALS_PLAN.md).
 
 macOS's `bluetoothd` is the Bluetooth stack here, unchanged. It normally looks for Apple's own chips, but it can also use a controller on a serial line. The environment variable `BT_HCI_TRANSPORT` of its launchd job says so:
 
@@ -35,3 +35,20 @@ Not there yet: the engine's interrupt (a thread looks every millisecond while so
 
 `bluetoothd` stops without a message if the root lacks `/usr/libexec/security-checksystem`: the first keychain search of any program waits until
 `systemkeychain` has run that script, for ever if it cannot. `security dump-keychain` stops at the same place, which tells this from a fault here.
+
+## Tablet LE scan startup
+
+On 2027-01-02 the `owner-smc-01` kernel and the full macOS 27.3 Wi-Fi
+root loaded the QCA6390 patch for chip `0x400a0200`, ROM `0x200`. The
+serial device existed, `security-checksystem` was executable and launchd
+reported the H4 POSIX transport above. `system_profiler` sampled UART
+in the off state, with firmware `v0 c0`. Its chipset label was `BCM_4350C2`.
+Use the controller's own version response for chip identification.
+
+The launchd run count rose from 95 to 143 with last exit code 1.
+The daemon moved the LE scan from idle to starting, reported status 718
+at location 3 with inner status 65535 and restarted with reason 718.
+An unsupported `BT_VSC_OLYMPIC_SET_RETAIN_LE_SCAN_DUPLICATES_ON_START`
+was also logged. Determining which command or local validation caused
+the restart requires an HCI command and completion trace. Avoid collecting
+device addresses, advertising contents or pairing material.

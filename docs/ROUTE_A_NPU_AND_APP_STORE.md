@@ -67,6 +67,45 @@ there Apple lists media content and services, such as apps, as not available [6]
 XNU has a hook for encrypted binaries that a separate provider must install. Without it the load fails. That
 failure is correct and stays.
 
+### Security.framework on the tablet, 2027-01-02
+
+The full macOS 27.3 root and `owner-smc-01` completed a local file
+keychain round trip. The [key check](../scripts/route_a_key_check.c)
+also exercises two requests for transient P-256 keys in the logged-in
+user session. Build with the macOS SDK and run from that session.
+
+```sh
+xcrun clang -arch arm64 -O2 -Wall -Wextra -Werror scripts/route_a_key_check.c \
+  -framework CoreFoundation -framework Security -o /tmp/route_a_key_check
+/tmp/route_a_key_check
+```
+
+The test uses a fixed public message. It sets `kSecAttrIsPermanent`
+to false, retains the keys in memory only and logs the provider, stage,
+verification flag and numeric error. Exit bits 1 and 2 flag failures
+of the default and Secure Enclave requests, respectively. Each request
+has a 30-second deadline. Exit 124 indicates a timeout after the last
+`begin` line, 125 an alarm setup error.
+
+On the tablet a cross-compiled arm64 build passed strict signature
+verification and used the default provider to generate a key, sign and
+verify the message. With `kSecAttrTokenIDSecureEnclave` the second
+request timed out while the screen was locked. A previous unbounded run
+was interrupted after more than 100 seconds. Neither run exported a
+key or contacted an account service through the test.
+
+In a separate twelve-minute observation, `akd` recorded 16 key pair
+generation failures, four DeviceIdentity certificate failures and 12
+occurrences of `NSOSStatusErrorDomain` code `-26276`. The two
+`com.apple.ctkd` jobs differ. The system job stayed running. The
+user job aborted during bookmark resolution. At the time of one
+crash CarbonCore logged a duplicate `FileIDTree` device entry for
+the root device. The stack includes `FSNode_VolumeMounted` and
+`FSNodeStorageGetAndLockCurrentUniverse`. The system and Data APFS
+mounts had distinct device identifiers, volume UUIDs and containers.
+The relationship between the user agent crash, the timeout and
+Apple Account sign-in is unresolved.
+
 ### Planned
 
 1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.
