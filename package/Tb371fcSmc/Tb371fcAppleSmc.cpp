@@ -36,6 +36,7 @@
 namespace {
 constexpr char kFamilyKext[] = "com.apple.driver.AppleSMC";
 constexpr char kParentClass[] = "AppleSMC";
+constexpr char kClientClass[] = "AppleSMCClient";
 constexpr char kClass[] = "Tb371fcAppleSMC";
 constexpr uint8_t kSmcBadArgument = 0x89u;      // Apple's SMC null-argument result code
 constexpr uint32_t kYpcHeaderBytes = offsetof(tb371fc_smc_exchange_t, value);
@@ -84,6 +85,10 @@ public:
 };
 alignas(LateMetaClass) uint8_t metaStorage[sizeof(LateMetaClass)];
 LateMetaClass *lateMeta = nullptr;
+
+LateMetaClass *registeredMeta() {
+    return __atomic_load_n(&lateMeta, __ATOMIC_ACQUIRE);
+}
 
 // Current sampled table when the PR-2A poller has produced one; otherwise a fresh truthful minimal table.
 void currentTableOrBase(tb371fc_smc_table_t &table) {
@@ -166,12 +171,12 @@ bool ypcExchangeBuffer(const void *input, void *output, uint32_t size) {
 class Tb371fcAppleSMC final : public AppleSMC {
 public:
     explicit Tb371fcAppleSMC(const OSMetaClass *meta) : AppleSMC(meta) {
-        lateMeta->instanceConstructed();
+        meta->instanceConstructed();
     }
     ~Tb371fcAppleSMC() override = default;
     static void *operator new(size_t size);
     static void operator delete(void *memory, size_t size);
-    const OSMetaClass *getMetaClass() const override { return lateMeta; }
+    const OSMetaClass *getMetaClass() const override { return registeredMeta(); }
 
     bool init(OSDictionary *properties) override { return family_smc_init(this, properties); }
     IOReturn setProperties(OSObject *properties) override { (void)properties; return kIOReturnSuccess; }
@@ -259,17 +264,15 @@ public:
 
     static Tb371fcAppleSMC *publishService() {
         IOService *platform = IOService::getPlatform();
-        auto *service = static_cast<Tb371fcAppleSMC *>(lateMeta->alloc());
+        LateMetaClass *meta = registeredMeta();
+        if (!platform || !meta) return nullptr;
+        auto *service = static_cast<Tb371fcAppleSMC *>(meta->alloc());
         IOService *base = service;
-        if (!base || !platform) {
-            if (base) base->release();
-            return nullptr;
-        }
-        if (base->init(nullptr)) {
+        if (!base) return nullptr;
+        if (base->init(nullptr) && base->setProperty("IOUserClientClass", kClientClass)) {
             // IOService::newUserClient allocates the class named by IOUserClientClass; Apple's own
             // AppleSMCClient safeMetaCasts its provider against AppleSMCFamily (which we derive from)
             // and forwards user-client SMC Exchange calls to our smcHandleYPCEvent slot.
-            base->setProperty("IOUserClientClass", "AppleSMCClient");
             base->setProperty("UniXNU", "SM8250 non-Apple SMC key provider (LateMetaClass binding)");
             if (base->attach(platform)) {
                 if (base->start(platform)) {
@@ -284,42 +287,76 @@ public:
     }
 };
 OSDefineOperatorMethods(Tb371fcAppleSMC)
-OSObject *LateMetaClass::alloc() const { return new Tb371fcAppleSMC(this); }
+OSObject *LateMetaClass::alloc() const {
+    // postModLoad can expose the class to allocClassWithName before it returns.
+    if (registeredMeta() != this) return nullptr;
+    return new Tb371fcAppleSMC(this);
+}
 
-bool registerClass() {
-    if (lateMeta) return true;
+enum class Registration { Retry, Failed, Ready };
+
+bool compatibleClasses(const OSMetaClass *parent, const OSMetaClass *client) {
+    const OSSymbol *owner = parent->getKmodName();
+    const OSMetaClass *family = parent->getSuperClass();
+    const OSSymbol *familyName = family ? family->getClassNameSymbol() : nullptr;
+    return owner && owner->isEqualTo(kFamilyKext) && parent->getClassSize() == sizeof(AppleSMC) &&
+           familyName && familyName->isEqualTo("AppleSMCFamily") && family->getKmodName() == owner &&
+           family->getSuperClass() == IOService::metaClass && client->getKmodName() == owner &&
+           client->getSuperClass() == IOUserClient::metaClass;
+}
+
+Registration registerClass() {
+    if (registeredMeta()) return Registration::Ready;
     if (OSKext::loadKextWithIdentifier(kFamilyKext, false, true, kOSKextExcludeNone, kOSKextExcludeNone) != kOSReturnSuccess) {
-        return false;
+        return Registration::Retry;
     }
+    const OSSymbol *kernel = IOService::metaClass->getKmodName();
+    if (!kernel) return Registration::Retry;
+    void *handle = OSMetaClass::preModLoad(kernel->getCStringNoCopy());
+    if (!handle) return Registration::Retry;
+
+    // The kernel holds the kext and metaclass registration locks until postModLoad.
+    // Keep the parent pinned as long as the kernel-owned subclass links to it.
+    static bool constructed;
     const OSSymbol *parentName = OSSymbol::withCString(kParentClass);
-    void *handle = OSMetaClass::preModLoad(IOService::metaClass->getKmodName()->getCStringNoCopy());
-    if (!handle || !parentName) {
-        if (parentName) parentName->release();
-        if (handle) OSMetaClass::postModLoad(handle);
-        return false;
-    }
-    const OSMetaClass *parent = OSMetaClass::getMetaClassWithName(parentName);
+    const OSSymbol *clientName = OSSymbol::withCString(kClientClass);
+    const OSSymbol *driverName = OSSymbol::withCString(kClass);
+    const OSMetaClass *parent = OSMetaClass::copyMetaClassWithName(parentName);
+    const OSMetaClass *client = OSMetaClass::getMetaClassWithName(clientName);
     LateMetaClass *made = nullptr;
-    if (parent && parent->getClassSize() == sizeof(AppleSMC)) {
-        made = new (metaStorage) LateMetaClass(kClass, parent, sizeof(Tb371fcAppleSMC));
+    Registration result = Registration::Retry;
+    if (parent && client && driverName) {
+        result = Registration::Failed;
+        if (!constructed && !OSMetaClass::getMetaClassWithName(driverName) && compatibleClasses(parent, client)) {
+            made = new (metaStorage) LateMetaClass(kClass, parent, sizeof(Tb371fcAppleSMC));
+            constructed = true;
+        }
     }
-    parentName->release();
-    if (OSMetaClass::postModLoad(handle) != kOSReturnSuccess) return false;
-    lateMeta = made;
-    return lateMeta != nullptr;
+    const auto status = OSMetaClass::postModLoad(handle);
+    // A late failure can leave the dictionary pointing into metaStorage. Never
+    // reconstruct or destroy a class there after attempting placement.
+    if (made && status == kOSReturnSuccess && OSMetaClass::getMetaClassWithName(driverName) == made) {
+        __atomic_store_n(&lateMeta, made, __ATOMIC_RELEASE);
+        result = Registration::Ready;
+    }
+    if (parent && !made) parent->releaseMetaClass();
+    if (parentName) parentName->release();
+    if (clientName) clientName->release();
+    if (driverName) driverName->release();
+    return result;
 }
 
 void bindingLoop(void *, wait_result_t) {
     while (!IOService::getPlatform()) IOSleep(100);
     setBindingState("registering");
-    bool registered = false;
-    for (unsigned attempt = 0; attempt < 120 && !registered; ++attempt) {
-        registered = registerClass();
-        if (!registered) IOSleep(500);
+    Registration registration = Registration::Retry;
+    for (unsigned attempt = 0; attempt < 120 && registration == Registration::Retry; ++attempt) {
+        registration = registerClass();
+        if (registration == Registration::Retry) IOSleep(500);
     }
-    if (!registered) {
+    if (registration != Registration::Ready) {
         setBindingState("registration_failed");
-        IOLog("TB SMC: AppleSMC parent metaclass unavailable; LateMetaClass binding not registered\n");
+        IOLog("TB SMC: AppleSMC metaclass registration failed\n");
         return;
     }
     Tb371fcAppleSMC *service = Tb371fcAppleSMC::publishService();

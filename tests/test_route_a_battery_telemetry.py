@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESS = r'''
 #include <cassert>
 #include <cstdint>
+#include <thread>
 #include "scripts/route_a_tb371fc_i2c/source/route_a_tb371fc_i2c.h"
 #include "package/Tb371fcSmc/Tb371fcSmcCore.h"
 
@@ -107,10 +108,34 @@ void IOSleep(unsigned delay) {
     if (++poll == 4) throw Done{};
 }
 #include "package/Tb371fcInput/Battery.cpp"
+static void checkConcurrentSnapshots() {
+    tb371fc_battery_telemetry_t sample = {};
+    sample.valid = true;
+    sample.voltage_mv = 4000;
+    sample.avg_current_ma = -400;
+    tb371fc_battery_telemetry_publish(&sample);
+    std::thread writer([sample]() mutable {
+        for (int i = 0; i < 50000; ++i) {
+            sample.voltage_mv = i % 2 ? 4000 : 3600;
+            sample.avg_current_ma = i % 2 ? -400 : 800;
+            tb371fc_battery_telemetry_publish(&sample);
+        }
+    });
+    for (int i = 0; i < 50000; ++i) {
+        tb371fc_battery_telemetry_t copy = {};
+        if (!tb371fc_battery_telemetry_read(&copy)) continue;
+        assert((copy.voltage_mv == 4000 && copy.avg_current_ma == -400) ||
+               (copy.voltage_mv == 3600 && copy.avg_current_ma == 800));
+    }
+    writer.join();
+    assert(tb371fc_battery_telemetry_read(&sample));
+    assert(sample.voltage_mv == 4000 && sample.avg_current_ma == -400);
+}
 int main() {
     try { battery(nullptr, 0); } catch (Done &) {}
     assert(poll == 4);
     delete IOPMPowerSource::source;
+    checkConcurrentSnapshots();
 }
 '''
 
@@ -127,7 +152,7 @@ class BatteryTelemetry(unittest.TestCase):
             source = root / "poll.cpp"
             source.write_text(HARNESS)
             binary = root / "poll"
-            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra", "-Werror",
+            subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-pthread", "-Wall", "-Wextra", "-Werror",
                             "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-I", root, "-I", ROOT,
                             source, "-o", binary], check=True)
             subprocess.run([binary], check=True, timeout=10)

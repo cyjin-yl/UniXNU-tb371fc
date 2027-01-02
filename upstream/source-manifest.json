@@ -7526,15 +7526,22 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "e37a2839f7498e3d88b7faedbf67d9ac993e6816138e449e1f9c6fdfef392df1",
-      "bytes": 13132,
+      "sha256": "33e47d798f4ad89cbb96b7fcaeb58798d2a116a9fc9902d3cd71abb65e16080e",
+      "bytes": 13555,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
-        "previous_bytes": 12915,
-        "previous_sha256": "4e65c6202e1a34f321674863ccdc1c6fcd11b23652ccb9750f75f7b433e9f98a",
-        "reason": "Withdraw the SMC telemetry snapshot on a failed MM8013 poll.",
-        "validation": "Exercise gauge loss, charger loss and recovery in test_route_a_battery_telemetry.py and run test_tb371fc_charging.py."
+        "derived_from_commit": "e970ed9bc3d7d58ce168999a191092a70f0c43d9",
+        "previous_bytes": 13132,
+        "previous_sha256": "e37a2839f7498e3d88b7faedbf67d9ac993e6816138e449e1f9c6fdfef392df1",
+        "reason": "Use atomic payload access during overlapping MM8013 telemetry reads and writes while preserving bounded retries.",
+        "validation": "Compare concurrent reader and writer runs with ThreadSanitizer, exercise poll failures and recovery, and compile with the owner-smc-01 XNU recipe.",
+        "previous_revision": {
+          "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+          "previous_bytes": 12915,
+          "previous_sha256": "4e65c6202e1a34f321674863ccdc1c6fcd11b23652ccb9750f75f7b433e9f98a",
+          "reason": "Withdraw the SMC telemetry snapshot on a failed MM8013 poll.",
+          "validation": "Exercise gauge loss, charger loss and recovery in test_route_a_battery_telemetry.py and run test_tb371fc_charging.py."
+        }
       }
     },
     {
@@ -8194,15 +8201,22 @@
     },
     {
       "path": "package/Tb371fcSmc/Tb371fcAppleSmc.cpp",
-      "sha256": "56e5df06eb2898748edf1ed0b7a3f95bc97e90deae298ee7041f7d5674d82d8d",
-      "bytes": 15370,
+      "sha256": "0f437bdfdd0c527525f7bc936e3a58cb83d4a22f4021c0161a8a5e71b442f979",
+      "bytes": 17505,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
-        "previous_bytes": 12930,
-        "previous_sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
-        "reason": "Reject incomplete reads, pair detach with a successful attach and expose read-only binding state and enumeration counts.",
-        "validation": "Run the sanitized AppleSMC binding harness and verify the arm64 object against the v83 kernelcache declaration and vtable."
+        "derived_from_commit": "e970ed9bc3d7d58ce168999a191092a70f0c43d9",
+        "previous_bytes": 15370,
+        "previous_sha256": "56e5df06eb2898748edf1ed0b7a3f95bc97e90deae298ee7041f7d5674d82d8d",
+        "reason": "Validate the AppleSMC parent and client, pin the parent of the kernel-owned subclass, and defer allocation until registration succeeds. Prevent construction over a partially registered class.",
+        "validation": "Exercise early allocation, registration failure, class mismatch and user-client publication failures under sanitizers. Check the compiled object against the current mac17j vtable and owner-smc-01 imports.",
+        "previous_revision": {
+          "derived_from_commit": "4b40a299824f233c9fa14aaf6c0a538a2e580b3e",
+          "previous_bytes": 12930,
+          "previous_sha256": "a0659cbd20319f879edf3da55418f7733af83a7ffe59567cb213957fbb4f6b1e",
+          "reason": "Reject incomplete reads, pair detach with a successful attach and expose read-only binding state and enumeration counts.",
+          "validation": "Run the sanitized AppleSMC binding harness and verify the arm64 object against the v83 kernelcache declaration and vtable."
+        }
       }
     },
     {

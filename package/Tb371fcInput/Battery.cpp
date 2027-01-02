@@ -15,17 +15,21 @@
 
 namespace {
 struct TelemetrySlot {
-    volatile uint32_t seq;
-    tb371fc_battery_telemetry_t data;
+    uint32_t seq;
+    uint8_t bytes[sizeof(tb371fc_battery_telemetry_t)];
 } gBatteryTelemetry;
 } // namespace
 
 extern "C" void tb371fc_battery_telemetry_publish(const tb371fc_battery_telemetry_t *snapshot) {
     if (!snapshot) return;
+    // One battery poller writes. An overlapping reader must use atomic accesses
+    // even when it will discard the copy after comparing sequence numbers.
+    const auto *bytes = reinterpret_cast<const uint8_t *>(snapshot);
     const uint32_t seq = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_RELAXED);
     __atomic_store_n(&gBatteryTelemetry.seq, seq + 1u, __ATOMIC_RELAXED);
-    __atomic_thread_fence(__ATOMIC_RELEASE);
-    gBatteryTelemetry.data = *snapshot;
+    for (unsigned i = 0; i < sizeof(*snapshot); ++i) {
+        __atomic_store_n(&gBatteryTelemetry.bytes[i], bytes[i], __ATOMIC_RELEASE);
+    }
     __atomic_store_n(&gBatteryTelemetry.seq, seq + 2u, __ATOMIC_RELEASE);
 }
 
@@ -34,8 +38,11 @@ extern "C" bool tb371fc_battery_telemetry_read(tb371fc_battery_telemetry_t *out)
     for (unsigned attempt = 0; attempt < 8u; ++attempt) {
         const uint32_t before = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_ACQUIRE);
         if (before & 1u) continue;
-        const tb371fc_battery_telemetry_t copy = gBatteryTelemetry.data;
-        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        tb371fc_battery_telemetry_t copy;
+        auto *bytes = reinterpret_cast<uint8_t *>(&copy);
+        for (unsigned i = 0; i < sizeof(copy); ++i) {
+            bytes[i] = __atomic_load_n(&gBatteryTelemetry.bytes[i], __ATOMIC_ACQUIRE);
+        }
         const uint32_t after = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_RELAXED);
         if (before == after) {
             *out = copy;
