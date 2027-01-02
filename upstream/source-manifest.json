@@ -6804,6 +6804,14 @@
       "source": "Pinned qualified series 1ff80b3 and source-bound selector/domain/strict-deflate follow-ups; original licenses and raw receipt identities retained"
     },
     {
+      "path": "tests/test_route_a_mac_relay.py",
+      "sha256": "547b98c90a713924405f724c1a7a572d656edc955fc240dcca318c478c6b90ff",
+      "bytes": 10728,
+      "component": "route-a-macos",
+      "source": "Project-owned synthetic MacRelay Wi-Fi command and clock fixtures.",
+      "validation": "Run python3 -B tests/test_route_a_mac_relay.py -v on a host with Bash."
+    },
+    {
       "path": "tests/test_route_a_mach_header_symbol.py",
       "sha256": "23914f3c031007017448718cc5577b08c87c73a066f647a81275434ff906bff3",
       "bytes": 3260,
@@ -7767,15 +7775,29 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
-      "bytes": 2540,
-      "component": "route-a-macos"
+      "sha256": "ce000269f61e7f9f9e9c8a68d649e48e9201659011b00b60ff7dd2c90db593f3",
+      "bytes": 4554,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 2540,
+        "previous_sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
+        "reason": "Describe v83 and legacy interface selection, association, power and DHCP recovery.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/MacRelay/tablet-relay.sh",
-      "sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
-      "bytes": 2051,
-      "component": "route-a-macos"
+      "sha256": "29825887004517ba2d431ce75e3d07bf2c9453132b87906b43549b53f093b628",
+      "bytes": 6385,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 2051,
+        "previous_sha256": "6d340afb778f2bb6f38f1ebbfb15b6e29ede4e5d90612fa2405f49c05f3b9957",
+        "reason": "Resolve the wireless interface and preserve live links across startup, profile rewrites and DHCP retries.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/MacPenPad/AppKitParts.h",
@@ -7941,9 +7963,16 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "57687b8e4b2cc31c35ccb9574ced451c4252c0cbabf1fcfba8039056ca34c605",
-      "bytes": 8007,
-      "component": "route-a-macos"
+      "sha256": "29d4b0b82a21715e2d6cb32e824a3d9e4b295e03ba24b507412070dc053d4cb0",
+      "bytes": 8070,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+        "previous_bytes": 8007,
+        "previous_sha256": "57687b8e4b2cc31c35ccb9574ced451c4252c0cbabf1fcfba8039056ca34c605",
+        "reason": "Correct the fixed en0 description and link to the relay selection rules.",
+        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+      }
     },
     {
       "path": "package/QcaWifi/Shim.c",
@@ -8101,5 +8130,5 @@
       "bytes": 8422
     }
   ],
-  "file_count": 991
+  "file_count": 992
 }
