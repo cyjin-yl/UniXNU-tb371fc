@@ -9,8 +9,41 @@
 #include <pexpert/pexpert.h>
 
 #include "Charging.h"
+#include "Tb371fcBatteryTelemetry.h"
 #include "Tb371fcEngine.h"
 #include "Tb371fcPmic.h"
+
+namespace {
+struct TelemetrySlot {
+    volatile uint32_t seq;
+    tb371fc_battery_telemetry_t data;
+} gBatteryTelemetry;
+} // namespace
+
+extern "C" void tb371fc_battery_telemetry_publish(const tb371fc_battery_telemetry_t *snapshot) {
+    if (!snapshot) return;
+    const uint32_t seq = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_RELAXED);
+    __atomic_store_n(&gBatteryTelemetry.seq, seq + 1u, __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    gBatteryTelemetry.data = *snapshot;
+    __atomic_store_n(&gBatteryTelemetry.seq, seq + 2u, __ATOMIC_RELEASE);
+}
+
+extern "C" bool tb371fc_battery_telemetry_read(tb371fc_battery_telemetry_t *out) {
+    if (!out) return false;
+    for (unsigned attempt = 0; attempt < 8u; ++attempt) {
+        const uint32_t before = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_ACQUIRE);
+        if (before & 1u) continue;
+        const tb371fc_battery_telemetry_t copy = gBatteryTelemetry.data;
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        const uint32_t after = __atomic_load_n(&gBatteryTelemetry.seq, __ATOMIC_RELAXED);
+        if (before == after) {
+            *out = copy;
+            return copy.valid;
+        }
+    }
+    return false;
+}
 
 namespace {
 struct Charger {bool online, charging, full;};
@@ -103,6 +136,13 @@ public:
         const int current = now.avg_current_ma;         // positive while charging
         const bool external = charger ? charger->online : current > -20;
         const bool charging = external && (charger ? charger->charging : current > 20) && now.soc_percent < 100;
+        const bool full = external && !charging && (!charger || charger->full);
+        const tb371fc_battery_telemetry_t telemetry = {
+            true, charger != nullptr, external, charging, full,
+            now.temp_milli_c, now.voltage_mv, int16_t(current),
+            now.remaining_mah, now.full_charge_mah, now.soc_percent,
+        };
+        tb371fc_battery_telemetry_publish(&telemetry);
         int minutes = 65535;                            // not known
         if (current < -20) minutes = now.remaining_mah * 60 / -current;
         else if (charging && current > 20 && now.full_charge_mah > now.remaining_mah) minutes = (now.full_charge_mah - now.remaining_mah) * 60 / current;

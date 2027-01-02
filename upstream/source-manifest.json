@@ -7437,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "1b31e6f3d9eef8c1ca2136dea3052635662ec2c798bfcdb6ebd526dc65badb7a",
-      "bytes": 20742,
+      "sha256": "dc5ba953ea2e7dee69b22b77c0d70d060d63ca7e2541ab23b55978d386b30268",
+      "bytes": 20915,
       "component": "route-a-macos"
     },
     {
@@ -7455,8 +7455,8 @@
     },
     {
       "path": "package/Tb371fcInput/Battery.cpp",
-      "sha256": "b9021606493b97c010e06efdd3c5bece911affb37c3f5d51857e6ed202f3f2a8",
-      "bytes": 11267,
+      "sha256": "4e65c6202e1a34f321674863ccdc1c6fcd11b23652ccb9750f75f7b433e9f98a",
+      "bytes": 12915,
       "component": "route-a-macos"
     },
     {
@@ -7949,6 +7949,36 @@
       "path": "scripts/route_a_page_patch/test_cache_glue.c",
       "sha256": "05d2a9936498d43b4f3fd7a7f073a42c12221f66b5be04fc424125b7f1889c7b",
       "bytes": 8515,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcInput/Tb371fcBatteryTelemetry.h",
+      "sha256": "aa089cd04eee5f01c6cd27818144c2dbcd1a09ff4e69e97dd01ea601b14776a8",
+      "bytes": 909,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcSmc/Tb371fcThermal.h",
+      "sha256": "d1f08c914aa341a13374d5720a3187377a587283409f24e3512953c80b076276",
+      "bytes": 9769,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcSmc/Tb371fcSmcCore.h",
+      "sha256": "4ff1988ef654fb78779853e8a5a9344a74fae8076a66cd38996f66d34517b408",
+      "bytes": 11629,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "package/Tb371fcSmc/Tb371fcSmc.cpp",
+      "sha256": "ccd5c7232a7def15eb8d34a3020836e5c78c2075098efa37c8f5adde8c47be15",
+      "bytes": 9672,
+      "component": "route-a-macos"
+    },
+    {
+      "path": "tests/tb371fc_smc_test.c",
+      "sha256": "07f1cf19c26e27051e5774aab2a3d3744122f3bc5b1802a8b89f6375130bed27",
+      "bytes": 12386,
       "component": "route-a-macos"
     }
   ],
