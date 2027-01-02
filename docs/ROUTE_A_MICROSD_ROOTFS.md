@@ -256,3 +256,26 @@ instructions take `halt_restart` through the strong
 different root verifier and omits board firmware. Hardware acceptance
 requires a matching owner build, an orderly restart and a fresh probe
 and integrity check in recovery.
+
+The subsequent `owner-01` build carried the matching root verifier and the
+board firmware. Its 142,802,944-byte collection passed the loader and the
+same call-site check (SHA-256
+`c8b54464b3b697a3d8f09841d70236d6112e67b5eecd7b3b4893ffb05fdb78c7`).
+On 2027-01-02 the tablet booted this collection with `out9`. UniXNU
+reported 100 MHz, interrupt-driven ADMA2 and zero commands missing a
+completion bit. After unattended desktop login, an orderly Darwin restart
+returned to 7.3.11 recovery. The initial probe found the card at SDR50,
+100 MHz, four lines, 1.80 V signalling and 2.9–3.0 V VDD. The complete
+v83 image read matched the reference, with zero command/data CRC errors
+and timeouts. The same checks also passed on one additional v83 restart
+and one additional recovery restart. This brings the cumulative count
+to four recovery, three v83 and one `owner-01` transitions into recovery.
+The hook discards the shutdown return code. Its exact branch, rail vote
+results and physical voltage transitions still require instrumentation.
+
+On the next run with the signed Wi-Fi root, `owner-01` reported one
+command without its completion bit during startup. This counter increments
+when the command line has become free after at least 2 ms and a fresh
+status read has no error bits. UniXNU entered the desktop at 100 MHz with
+interrupt-driven ADMA2. A second orderly restart of this kernel passed
+the same SDR50 and full-file checks, bringing the total to nine.

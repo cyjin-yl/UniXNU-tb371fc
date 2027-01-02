@@ -4,6 +4,57 @@
 
 目标：新的 256 GB 卡上跑完整的 macOS 27.3，首次启动走 Apple 的设置助理（账户由用户自己建），全部外设可用。
 
+## 2027-01-02 实机自动登录与新内核
+
+`owner-01` 以 `1a046f4` 为基础，包含 `e3d2a7e` 的 SD 关机路径、
+`6b26893` 的显示采样和指针更新、实机 AirPort 选择及板载固件。
+校验过 86 个集合记录、31 项匹配配置与启动加载器。首次实机验证使用 `out9`，
+启动镜像 SHA-256 为 `c8c90bbbd8f9244ff2cbbb196636da3ed7764778d616dc8ccaec6918f13b6c87`。
+这次启动早于 `52ef778` 的指针覆盖范围检查和 `ef1d6ef` 的 SMC 采样改动。
+
+在登录窗口前设置自动登录时，`sysadminctl -autologin status` 虽然显示已选择账户，
+系统日志仍报告 `SACSetAutoLoginPassword error:22`，文件的修改时间也早于操作。
+先正常登录，再在该用户的图形会话中用 `sysadminctl` 交互式配置，管理员选项放在
+`-autologin set` 之前。设置文件的修改时间随即更新，权限为 `0600`，该次调用仍有
+LocalAuthentication `Code=-10`，但设置密码的错误消失。会话和参数次序同时发生变化，
+单项原因待分离。
+
+从启动菜单选中镜像约 81 秒时仍在登录窗口。到 96 秒采样时，控制台已属于预期用户，
+WindowServer、Finder、Dock 和 SystemUIServer 都在运行。整个启动过程只查询状态，
+登录窗口未收到键盘输入。随后系统按锁屏设置正常锁定。Apple 账户仍需单独验证。
+
+屏幕为 2944 × 1840，启动参数 `tb371fc-display-hz=144` 允许驱动测量到 144 Hz。
+十个完整的 `TB FB: window` 记录中，九个可计算的 DPU 区间为 119.97–120.08 Hz。
+在一个 10.005 秒的区间内，502 次提交中有 2 次超过预算，`present()` 均值
+3.267 ms，最大 27.881 ms。另一个 10.000 秒区间有 178 次提交，最长一次
+1112.747 ms。统计涵盖启动、登录和屏幕状态变化。实际画面更新率和 1% low
+需要[独立的可见帧记录](ROUTE_A_MACOS_METAL_BUNDLE.md#measuring-high-refresh-scanout-on-tb371fc)。
+
+`out9` 上原有的 Wi-Fi 循环再次出现链路中断。后续根卷只替换
+`/usr/local/libexec/tablet-relay`，内容来自 `f39010a`。本地验证两份根卷的所有
+4 KiB 数据块、签名与 APFS 内容。根卷清单版本加一，TrustCache 逐字节一致。
+在 recovery 下核对新旧启动镜像，预备双向差分，对原文件原位更新 39 个范围，
+合计 5,439,488 字节。前后分别清空页缓存，校验文件和对应物理扇区的范围摘要，
+再核对完整的 201,330,688 字节哈希表。原 v83 需要配原 `out9`，新版根卷另配
+使用 v83 内核和新清单的回退镜像。Data 卷独立保留。
+
+### 新根卷的首次启动
+
+`owner-01` 配新清单的启动镜像 SHA-256 为
+`beb84914b6edd76fbd21a8ea997c7c2ae6c1d3b6067dc451c19161a3f0856f0d`。
+第二次无人输入登录在 98 秒采样时已进入同一桌面。设备上的 relay 摘要与
+`f39010a` 一致，默认路由使用 Wi-Fi `en2`。启动前几分钟驱动记录了四次
+link-up 和三次 link-down，AirPort 的 `set 16`（DISASSOCIATE）成功三次，
+随后约三分钟计数稳定。计数重合还不足以认定具体发起者。经 `en2` 请求
+`idmsa.apple.com` 一次超时，随后三次 IPv4 请求均为 HTTP 200，TLS 校验成功。
+同一 `PerfPowerServices` 进程在接近空闲时仍占用 92–100% 的单核。
+
+多点触控和键盘盖由输入驱动发布，键盘盖报告描述符 604 字节，输入长度 32。
+`system_profiler SPAudioDataType` 列出内置 Tablet Speakers 和 Tablet Microphones，
+均为系统默认设备，双声道、48 kHz。以登录用户身份运行 `afplay` 播放 2 秒
+16 位双声道 PCM 静音文件，退出状态 0，串口未记录声音驱动错误。
+扬声器的实际声音和麦克风采集仍待验证。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
