@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -367,7 +368,333 @@ int main(void) {
 """
 
 
+def refresh_program():
+    """Run the actual registration guard and timing query with a simulated family."""
+    source = (ROOT / display.SOURCE).read_text()
+    start = source.index("#if TB371FC_IOMFB_REFRESH")
+    report = source.index("        uint32_t reportRefresh")
+    return r"""
+#include "MobileFramebufferDpuFlip.h"
+#include <cassert>
+#include <cstdio>
+#include <initializer_list>
+#include <strings.h>
+namespace host {
+using uint64_t = unsigned long long;
+static constexpr uint64_t second = 1000000000, fixed = 1ull<<32;
+static constexpr unsigned clockHz = 19200000;
+static uint64_t now;
+static unsigned enable, sleeps;
+void IOSleep(unsigned ms) {assert(ms == 510); ++sleeps; now += ms*1000000ull;}
+uint64_t mach_absolute_time() {return now;}
+void absolutetime_to_nanoseconds(uint64_t t, uint64_t *ns) {*ns = t;}
+void clock_interval_to_absolutetime_interval(unsigned ns, unsigned scale, uint64_t *out) {
+    *out = uint64_t(ns)*scale*clockHz/second;
+}
+bool PE_parse_boot_argn(const char *key, unsigned *out, size_t size) {
+    assert(!strcmp(key, "tb371fc-display-refresh") && size == sizeof(*out));
+    *out = enable;
+    return true;
+}
+#define IOLog printf
+#define OSDynamicCast(type, obj) dynamic_cast<type *>(obj)
+#define OSSafeReleaseNULL(obj) do {if (obj) --obj->refs; obj = nullptr;} while (0)
+struct OSObject {virtual ~OSObject() = default; int refs = 0;};
+struct OSNumber : OSObject {
+    uint64_t n = 0;
+    uint64_t unsigned64BitValue() const {return n;}
+};
+struct OSDictionary : OSObject {
+    OSNumber values[6];
+    int missing = -1;
+    OSObject *getObject(const char *key) {
+        const char *keys[] = {"displayMinRefreshInterval", "displayMinRefreshIntervalMachTime",
+            "displayMaxRefreshInterval", "displayMaxRefreshIntervalMachTime", "displayRefreshStep", "displayRefreshStepMachTime"};
+        for (int i = 0; i < 6; ++i) if (i != missing && !strcmp(key, keys[i])) return &values[i];
+        return nullptr;
+    }
+};
+namespace IOMFB {struct RefreshTimingAttributes {uint64_t word[6], guard;};}
+struct IOMobileFramebufferLegacy {
+    int result = 1;
+    unsigned minimum = 60, maximum = 24;
+    bool wrongTicks = false;
+    unsigned refuse = 0;
+    int corrupt = -1;
+    unsigned publications = 0;
+    OSDictionary dict;
+    OSObject *property = nullptr;
+    OSObject *getProperty(const char *key) const {assert(!strcmp(key, "IOMFBDisplayRefresh")); return property;}
+    OSObject *copyProperty(const char *key) const {if (getProperty(key)) ++property->refs; return property;}
+    void removeProperty(const char *key) {getProperty(key); property = nullptr;}
+    virtual int get_timing_attributes_gated(IOMFB::RefreshTimingAttributes *out, bool single) const {
+        if (result != 1) return result;
+        const unsigned last = single ? minimum : maximum;
+        out->word[0] = fixed/minimum;
+        out->word[1] = (second/minimum)*clockHz/second + wrongTicks;
+        out->word[2] = fixed/last;
+        out->word[3] = (second/last)*clockHz/second;
+        out->word[4] = 23;
+        out->word[5] = 42;
+        return 1;
+    }
+};
+int legacy_query_timing(const IOMobileFramebufferLegacy *fb, IOMFB::RefreshTimingAttributes *out, bool single) {
+    return fb->IOMobileFramebufferLegacy::get_timing_attributes_gated(out, single);
+}
+bool legacy_publish_refresh(IOMobileFramebufferLegacy *fb) {
+    assert(!fb->property);
+    ++fb->publications;
+    IOMFB::RefreshTimingAttributes reply{};
+    reply.guard = 99;
+    if (fb->get_timing_attributes_gated(&reply, false) != 1) return false;
+    assert(reply.guard == 99);
+    for (int i = 0; i < 6; ++i) fb->dict.values[i].n = reply.word[i] + (fb->publications == 2 && i == fb->corrupt);
+    fb->property = &fb->dict;
+    return fb->publications != fb->refuse;
+}
+struct Driver : IOMobileFramebufferLegacy {
+    unsigned width = 2944, height = 1840, rateLimit = 144, frameRegister = 7;
+    uint64_t interval = 0;
+    Tb371fcCadence cadence{};
+    unsigned reads = 0, hz = 120, invalid = 0;
+    bool change = false;
+    bool dpuRead32(void *, unsigned reg, unsigned *frames) {
+        assert(reg == frameRegister);
+        if (++reads == invalid) return false;
+        *frames = UINT32_MAX-9 + uint32_t(now*hz/second);
+        if (change && reads == 3) *frames -= 15;
+        return true;
+    }
+""" + source[start:source.index("    bool start_hardware()", start)] + r"""
+    void start() {
+#if TB371FC_IOMFB_REFRESH
+        struct {unsigned v_width, v_height;} video = {2944,1840};
+#endif
+        sleeps = 0;
+        now = 0;
+""" + source[report:source.index('        IOLog("TB FB: %ux%u', report)] + r"""
+    }
+    void stop() {
+#if TB371FC_IOMFB_REFRESH
+        clearRefresh();
+#endif
+    }
+};
+void run() {
+    Driver disabled;
+    disabled.start();
+    assert(!sleeps && !disabled.publications);
+    enable = 1;
+    Driver fb;
+    fb.start();
+#if TB371FC_IOMFB_REFRESH
+    assert(fb.publications == 2 && fb.property == &fb.dict && fb.dict.refs == 0);
+    assert(fb.cadence.hz == 120 && sleeps == 2 && fb.reads == 3);
+    assert(fb.interval == (second / 120)*clockHz/second);
+    IOMFB::RefreshTimingAttributes reply{};
+    IOMobileFramebufferLegacy &family = fb;
+    assert(family.get_timing_attributes_gated(&reply, true) == 1);
+    assert(reply.word[0] == fixed/120 && reply.word[1] == fb.interval);
+    assert(reply.word[2] == fixed/120 && reply.word[3] == fb.interval && !reply.word[4] && !reply.word[5]);
+    fb.minimum = 90;
+    assert(family.get_timing_attributes_gated(&reply, true) == 1 && reply.word[0] == fixed/90);
+    fb.minimum = 60;
+    fb.stop();
+    assert(!fb.property && family.get_timing_attributes_gated(&reply, false) == 1);
+    assert(reply.word[0] == fixed/60 && reply.word[2] == fixed/24 && reply.word[5] == 42);
+
+    Driver existing;
+    existing.property = &existing.dict;
+    existing.start();
+    existing.stop();
+    assert(!existing.publications && !sleeps && existing.property == &existing.dict);
+    for (unsigned hz : {90u, 144u}) {
+        Driver other;
+        other.hz = hz;
+        other.start();
+        assert(other.cadence.hz == hz && other.dict.values[0].n == fixed/hz);
+        OSDictionary replacement;
+        other.property = &replacement;
+        other.stop();
+        assert(other.property == &replacement && !replacement.refs);
+    }
+    for (int i = 0; i < 7; ++i) {
+        Driver skip;
+        if (i == 0) skip.width = 1472;
+        if (i == 1) skip.rateLimit = 0;
+        if (i == 2) skip.rateLimit = 90;
+        if (i == 3) skip.hz = 60;
+        if (i == 4) skip.hz = 0;
+        if (i == 5) skip.invalid = 3;
+        if (i == 6) skip.change = true;
+        skip.start();
+        assert(!skip.publications && !skip.property && !skip.interval);
+        if (i <= 1) assert(!sleeps && !skip.reads);
+    }
+    for (int i = -7; i < 6; ++i) {
+        Driver reject;
+        if (i == -7) reject.dict.missing = 5;
+        if (i == -6) reject.refuse = 1;
+        if (i == -5) reject.result = 0;
+        if (i == -4) reject.minimum = 90;
+        if (i == -3) reject.maximum = 30;
+        if (i == -2) reject.wrongTicks = true;
+        if (i == -1) reject.refuse = 2;
+        reject.corrupt = i;
+        reject.start();
+        assert(!reject.property && !reject.interval && !reject.dict.refs);
+        assert(reject.publications == (i >= -1 ? 2u : 1u));
+        IOMobileFramebufferLegacy &parent = reject;
+        assert(parent.get_timing_attributes_gated(&reply, false) == reject.result);
+        if (reject.result) assert(reply.word[0] == fixed/reject.minimum && reply.word[4] == 23);
+    }
+#else
+    assert(!sleeps && !fb.publications && !fb.reads);
+#endif
+}
+}
+int main() {host::run();}
+"""
+
+
 class Display(unittest.TestCase):
+    @patch.multiple(display, OWN=2, INHERITED={0: None, 1: None}, METHODS={}, PURE_METHODS={})
+    def test_kernel_timing_override_binds_functions_without_parent_vtable(self):
+        compiler = shutil.which("clang++")
+        if not compiler:
+            self.skipTest("no clang++")
+        family = display.Family.__new__(display.Family)
+        query, publish = display.TIMING_QUERY, display.PUBLISH_REFRESH
+        family.size = lambda: 0x2400
+        family.slots = [({display.PREFIX + "D1Ev"}, 0), ({display.PREFIX + "D0Ev"}, 0), ({query}, 0)]
+        source = (ROOT / display.SOURCE).read_text()
+        methods = source[source.index("#if TB371FC_IOMFB_REFRESH"):source.index("    bool readRefresh")]
+        fixture = r"""
+namespace {
+struct Tb371fcMobileFramebuffer final : IOMobileFramebufferLegacy {
+    Tb371fcMobileFramebuffer() : IOMobileFramebufferLegacy(nullptr) {}
+""" + methods + r"""
+public:
+    bool begin() {modeTiming[0] = 1; return legacy_publish_refresh(this);}
+#else
+    bool begin() {return false;}
+#endif
+};
+}
+extern "C" void *create(bool *published) {
+    auto *fb = new Tb371fcMobileFramebuffer;
+    *published = fb->begin();
+    return fb;
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            iokit = Path(directory, "IOKit")
+            iokit.mkdir()
+            (iokit / "IOMemoryDescriptor.h").write_text("class IOMemoryDescriptor;\n")
+            (iokit / "IOUserClient.h").write_text("class IOUserClient;\n")
+            (iokit / "IOService.h").write_text("""
+#include <stdint.h>
+class OSMetaClass;
+class IOService {public: virtual ~IOService();};
+void clock_interval_to_absolutetime_interval(unsigned, unsigned, uint64_t *);
+void IOLog(const char *, ...);
+#define memcpy __builtin_memcpy
+""")
+            obj = Path(directory, "refresh.o")
+            family.owner = {query: [(display.FAMILY, 16)]}
+            for supported in (False, True):
+                if supported:
+                    family.owner[publish] = [(display.FAMILY, 32)]
+                Path(directory, "generated.h").write_text(family.declaration())
+                subprocess.run([compiler, "-target", "arm64-apple-ios27.0", "-std=c++17", "-O2", "-mkernel",
+                                "-fno-rtti", "-fno-exceptions", "-ffreestanding", "-I", directory, "-include",
+                                "generated.h", "-x", "c++", "-", "-c", "-o", obj], input=fixture, text=True, check=True)
+                data = obj.read_bytes()
+                self.assertEqual(family.check_vtable(data), [0, 1, 2] if supported else [0, 1])
+                undefined = display.external_names(data, False)
+                self.assertIn(query, undefined)
+                self.assertEqual(publish in undefined, supported)
+                self.assertNotIn(f"__ZTV{len(display.CLASS)}{display.CLASS}", undefined)
+
+    def test_refresh_requires_both_family_symbols_and_unique_query_slot(self):
+        family = display.Family.__new__(display.Family)
+        query, publish = display.TIMING_QUERY, display.PUBLISH_REFRESH
+        family.owner = {query: [(display.FAMILY, 16)], publish: [(display.FAMILY, 32)]}
+        family.slots = [({display.CLASS if i in display.INHERITED else "unused"}, 0) for i in range(display.OWN)]
+        family.slots.extend(({name}, 0) for name in display.METHODS)
+        family.slots.extend(({display.PURE}, key) for key in display.PURE_METHODS)
+        family.size = lambda: 0x2400
+        self.assertFalse(family.supports_refresh())
+        family.slots.append(({query}, 0))
+        enabled = family.declaration()
+        self.assertIn("#define TB371FC_IOMFB_REFRESH 1", enabled)
+        self.assertIn("get_timing_attributes_gated(IOMFB::RefreshTimingAttributes *, bool) const", enabled)
+        self.assertIn(publish, enabled)
+        with self.assertRaisesRegex(display.crypto.BuildError, "bind directly"):
+            family.contract({query, publish}, {query})
+        family.slots.append(({query}, 0))
+        self.assertFalse(family.supports_refresh())
+        family.slots.pop()
+        for owners in ([], [(display.SURFACE, 32)], [(display.FAMILY, 32), (display.FAMILY, 48)]):
+            family.owner[publish] = owners
+            inherited = family.declaration()
+            self.assertIn("#define TB371FC_IOMFB_REFRESH 0", inherited)
+            self.assertNotIn("legacy_publish_refresh", inherited)
+            self.assertIn(f'__asm__("{query}")', inherited)
+
+    def test_display_link_callback_tail(self):
+        compiler = shutil.which("cc")
+        if not compiler:
+            self.skipTest("no C compiler")
+        source = (ROOT / "scripts/route_a_native_metal/display_refresh_check.m").read_text()
+        metrics = source[source.index("enum { capacity"):source.index("@interface RefreshObserver")]
+        harness = r"""
+#include <assert.h>
+#include <stdint.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+""" + metrics + r"""
+int main(void) {
+    Sample samples[101] = {0};
+    for (unsigned i = 0; i <= 100; ++i) {
+        samples[i] = (Sample){i * 200000, 1.0/60, 1.0/120};
+    }
+    samples[100].arrival += 400000;
+    assert(report(samples, 100, 1.0/24000000, 0, 21600000));
+    assert(report(samples, 101, 1.0/24000000, 0, 20000000));
+    assert(!report(samples, 101, 1.0/24000000, 0, 21600000));
+    samples[100].arrival = samples[99].arrival;
+    assert(report(samples, 101, 1.0/24000000, 0, 21600000));
+    samples[0].period = NAN;
+    assert(report(samples, 101, 1.0/24000000, 0, 21600000));
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory, "metrics")
+            subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror", "-x", "c", "-", "-o", program],
+                           input=harness, text=True, check=True)
+            output = subprocess.check_output([program], text=True)
+        self.assertIn("duration_ms=8.3333 target_minus_timestamp_ms=16.6667", output)
+        self.assertIn("start_us=0 end_us=900000", output)
+        self.assertIn("trailing_wait_ms=50.000", output)
+        self.assertIn("hz=117.647", output)
+        self.assertIn("p99_ms=8.333 max_ms=25.000 low_1pct_hz=40.000", output)
+
+    def test_measured_refresh_publication(self):
+        compiler = shutil.which("c++")
+        if not compiler:
+            self.skipTest("no C++ compiler")
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory, "refresh")
+            for supported in (0, 1):
+                subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-O2",
+                                f"-DTB371FC_IOMFB_REFRESH={supported}", "-I", str(ROOT / Path(display.HEADER).parent),
+                                "-x", "c++", "-", "-o", program], input=refresh_program(), text=True, check=True)
+                log = subprocess.check_output([program], text=True)
+                self.assertEqual(log.count("IOMFBDisplayRefresh verified 120 Hz"), supported)
+
     def test_layer_copy(self):
         compiler = shutil.which("cc")
         if not compiler:
