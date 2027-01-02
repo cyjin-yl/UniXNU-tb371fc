@@ -263,31 +263,75 @@ static bool sdcc2_rails(uint32_t (&addrs)[2], OSSharedPtr<IOMemoryMap> &rsc_map)
     return bool(rsc_map);
 }
 
-static void set_sdcc2_rpmh_rails(bool on)
+// Resolve these once. The final platform halt runs after normal allocation,
+// scheduler and interrupt services may have stopped.
+static uint32_t railAddress[2];
+static OSSharedPtr<IOMemoryMap> railMapping;
+static uintptr_t railBase;
+
+static int releaseRails()
 {
-    uint32_t addrs[2] = {};
-    OSSharedPtr<IOMemoryMap> rsc_map;
-    if (!sdcc2_rails(addrs, rsc_map)) return;
-    uintptr_t rsc = rsc_map->getVirtualAddress();
-    for (unsigned i = 0; i < 2u; ++i) {
-        if (!on) {
-            if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 0u) != 0) break;
-            continue;
-        }
-        if (rpmh_amc_write(rsc, addrs[i] + 0x0u, 2960u) != 0) break;
-        if (rpmh_amc_write(rsc, addrs[i] + 0x8u, 7u) != 0) break;
-        if (rpmh_amc_write(rsc, addrs[i] + 0x4u, 1u) != 0) break;
-    }
-    IOSleep(on ? 20 : 100);
+    if (!railBase) return ENODEV;
+    // Remove the card supply and then the I/O supply, as sdhci-msm does.
+    // Even when the first vote fails, try the other one with the bus isolated.
+    const int card = rpmh_amc_write(railBase, railAddress[0] + 4u, 0u);
+    const int io = rpmh_amc_write(railBase, railAddress[1] + 4u, 0u);
+    return card ? card : io;
 }
 
-// The card's lines only: ldoc6 is vqmmc. The card itself stays at 2.96 V.
+static int enableRails()
+{
+    for (uint32_t addr : railAddress) {
+        int error = rpmh_amc_write(railBase, addr, 2960u);
+        if (!error) error = rpmh_amc_write(railBase, addr + 8u, 7u);
+        if (!error) error = rpmh_amc_write(railBase, addr + 4u, 1u);
+        if (error) {
+            (void)releaseRails();
+            return error;
+        }
+    }
+    IOSleep(20);
+    return 0;
+}
+
 static int io_1v8(sdcc2_host *)
 {
-    uint32_t addrs[2] = {};
-    OSSharedPtr<IOMemoryMap> rsc_map;
-    if (!sdcc2_rails(addrs, rsc_map)) return ENODEV;
-    return rpmh_amc_write(rsc_map->getVirtualAddress(), addrs[1], 1800u);
+    return railBase ? rpmh_amc_write(railBase, railAddress[1], 1800u) : ENODEV;
+}
+
+static int stopFailedProbe()
+{
+    // Touching SDHCI after a failed GCC clock start can stall the bus.
+    if (sdcc2Host.flags & SDCC2_HOST_ACCESSIBLE) {
+        store(0x0880402c, 2, 0);
+        store(0x08804029, 1, 0);
+    }
+    sdcc2_isolate(&sdcc2Host);
+    return railBase ? releaseRails() : 0;
+}
+
+// The IOLock serializes normal transfers. The final halt must never try to
+// acquire it: its owner may already have been stopped on another processor.
+static constexpr unsigned kReady = 1, kInFlight = 2, kStopping = 4;
+static unsigned transportState;
+
+static bool publishTransport()
+{
+    unsigned expected = 0;
+    return __atomic_compare_exchange_n(&transportState, &expected, kReady, false,
+                                       __ATOMIC_RELEASE, __ATOMIC_RELAXED);
+}
+
+static bool beginOperation()
+{
+    unsigned expected = kReady;
+    return __atomic_compare_exchange_n(&transportState, &expected, kReady | kInFlight, false,
+                                       __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
+
+static void endOperation()
+{
+    __atomic_fetch_and(&transportState, ~kInFlight, __ATOMIC_RELEASE);
 }
 } // namespace
 
@@ -319,23 +363,44 @@ extern "C" int RouteASdcc2Open(uint64_t *sectors)
     uint32_t uhs = 0;
     if (PE_parse_boot_argn("sdcc2-uhs", &uhs, sizeof uhs) && uhs == 1) sdcc2Host.io_1v8 = io_1v8;
     boot_progress_stage("sdcc2 rails");
-    set_sdcc2_rpmh_rails(true);
+    if (sdcc2_rails(railAddress, railMapping)) {
+        railBase = railMapping->getVirtualAddress();
+        sdcc2_isolate(&sdcc2Host);
+        int power = releaseRails();
+        if (power) return power;
+        IOSleep(100);
+        power = enableRails();
+        if (power) return power;
+    }
     int error = sdcc2_init(&sdcc2Host);
     // The loader's kernel used the card at 1.8 V, a state that only a loss of power ends.
     for (unsigned again = 0; error && again < 3; ++again) {
-        IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x silent %u; power cycle\n", sdcc2Host.last_command,
-              error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4), sdcc2Host.silent_commands);
+        if (sdcc2Host.flags & SDCC2_HOST_ACCESSIBLE) {
+            IOLog("RouteA SDCC2: start failed at CMD%u: %d, status %x present %x response %x silent %u; power cycle\n", sdcc2Host.last_command,
+                  error, load(0x08804030, 4), load(0x08804024, 4), load(0x08804010, 4), sdcc2Host.silent_commands);
+        } else {
+            IOLog("RouteA SDCC2: clock or reset failed: %d\n", error);
+        }
         sdcc2Host.io_1v8 = nullptr;   // 3 V from here on
-        store(0x0880402c, 2, 0);   // card clock off
-        store(0x08804029, 1, 0);   // bus power off
-        set_sdcc2_rpmh_rails(false);
-        set_sdcc2_rpmh_rails(true);
+        int power = stopFailedProbe();
+        if (power) return power;
+        if (railBase) {
+            IOSleep(100);
+            power = enableRails();
+            if (power) return power;
+        }
         error = sdcc2_init(&sdcc2Host);
     }
     if (!error) useDma();
     IOLog("RouteA SDCC2: %s, %s%s, %u commands without a completion bit\n", error ? "no card" : !(sdcc2Host.flags & SDCC2_HOST_HIGH_SPEED) ? "19.2 MHz" : sdcc2Host.flags & SDCC2_HOST_1V8 ? "100 MHz" : "50 MHz",
           sdcc2Host.dma_area ? "ADMA2" : "data port", sdcc2Host.wait_end ? " with interrupt" : "", sdcc2Host.silent_commands);
-    if (!error) *sectors = sdcc2Host.sectors;
+    if (!error) {
+        const uint64_t capacity = sdcc2Host.sectors;
+        if (!publishTransport()) return ENODEV;  // halt won the race with open
+        *sectors = capacity;
+    } else {
+        (void)stopFailedProbe();
+    }
     return error;
 }
 
@@ -343,6 +408,10 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
 {
     if (!lock) return ENODEV;
     IOLockLock(lock);
+    if (!beginOperation()) {
+        IOLockUnlock(lock);
+        return ENODEV;
+    }
     uint64_t start = mach_absolute_time(), ns = 0;
     int error = sdcc2_read(&sdcc2Host, offset, dst, bytes);
     absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
@@ -353,7 +422,8 @@ extern "C" int RouteASdcc2Read(void *, uint64_t offset, void *dst, size_t bytes)
     const uint64_t count = reads, sleeps = restCount, asked = restUs / 1000;
     bool report = error || (readBytes >> 23) != ((readBytes - bytes) >> 23);
     uint64_t total = readBytes, ms = readNs / 1000000;
-    uint32_t flags = sdcc2Host.flags | (sdcc2Host.dma_area ? 16u : 0u);
+    uint32_t flags = (sdcc2Host.flags & ~SDCC2_HOST_ACCESSIBLE) | (sdcc2Host.dma_area ? 16u : 0u);
+    endOperation();
     IOLockUnlock(lock);
     if (report) IOLog("RouteA SDCC2: %llu KiB read in %llu ms, %llu reads, %llu sleeps of %llu ms took %llu ms, flags %u, error %d\n",
                       total >> 10, ms, count, sleeps, asked, slept / 1000000, flags, error);
@@ -371,11 +441,16 @@ extern "C" int RouteASdcc2OpenData(const struct route_a_ufs_slice *root, uint64_
     if (!error && memcmp(block + 32, "NXSB", 4)) error = EFTYPE;
     IOFreeData(block, 4096);
     IOLockLock(lock);
+    if (!beginOperation()) {
+        IOLockUnlock(lock);
+        return ENODEV;
+    }
     if (!error && !sdcc2Host.dma_area) error = ENOTSUP;
     if (!error) {
         sdcc2Host.write_first = *first;
         sdcc2Host.write_count = *count;
     }
+    endOperation();
     IOLockUnlock(lock);
     if (error) IOLog("RouteA SDCC2: no data partition: %d\n", error);
     else IOLog("RouteA SDCC2: data partition at %llu, %llu sectors, writable\n", *first, *count);
@@ -387,6 +462,10 @@ extern "C" int RouteASdcc2Write(uint64_t offset, const void *src, size_t bytes)
 {
     if (!lock) return ENODEV;
     IOLockLock(lock);
+    if (!beginOperation()) {
+        IOLockUnlock(lock);
+        return ENODEV;
+    }
     const uint64_t start = mach_absolute_time(), before = writtenBytes;
     const int error = sdcc2_write(&sdcc2Host, offset, src, bytes);
     writtenTicks += mach_absolute_time() - start;
@@ -394,7 +473,20 @@ extern "C" int RouteASdcc2Write(uint64_t offset, const void *src, size_t bytes)
     const uint64_t total = writtenBytes, errors = writeErrors;
     uint64_t ns = 0;
     absolutetime_to_nanoseconds(writtenTicks, &ns);
+    endOperation();
     IOLockUnlock(lock);
     if (error || (total >> 24) != (before >> 24)) IOLog("RouteA SDCC2: %llu KiB written in %llu ms, %llu errors, last %d\n", total >> 10, ns / 1000000, errors, error);
     return error;
+}
+
+extern "C" int RouteASdcc2Shutdown(void)
+{
+    const unsigned previous = __atomic_fetch_or(&transportState, kStopping, __ATOMIC_ACQ_REL);
+    if (!(previous & kReady) || (previous & kStopping)) return 0;
+    for (unsigned i = 0; i < 10000; ++i) {
+        if (!(__atomic_load_n(&transportState, __ATOMIC_ACQUIRE) & kInFlight))
+            return sdcc2_shutdown(&sdcc2Host, releaseRails);
+        IODelay(10);
+    }
+    return EBUSY;  // leave a transfer on a halted CPU powered
 }

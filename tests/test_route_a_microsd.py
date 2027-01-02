@@ -83,6 +83,78 @@ class MicroSD(unittest.TestCase):
     def test_cmd18_multiblock_fallback_and_high_lba_mock(self):
         res = subprocess.run([self.reader, "mock"], capture_output=True, text=True, check=True, timeout=10)
         self.assertIn("PASS: sdcc2 mock CMD18+CMD12, fallback, and >4GiB LBA suite", res.stderr)
+        self.assertIn("PASS: SDCC2 shutdown", res.stderr)
+
+    def test_transport_halt_and_partial_rail_failure(self):
+        """Exercise the actual late-halt gate without an XNU scheduler or real RPMh."""
+        source = (ROOT / "scripts/route_a_owner_ufs_root/sdcc2_transport.cpp").read_text()
+        rails = source[source.index("static int releaseRails()"):source.index("static int io_1v8(")]
+        gate = source[source.index("static constexpr unsigned kReady"):source.index("} // namespace")]
+        halt = source[source.index('extern "C" int RouteASdcc2Shutdown('):]
+        program = r"""
+#include <cassert>
+#include <cerrno>
+#include <cstdint>
+static uintptr_t railBase = 1;
+static uint32_t railAddress[] = {0x100, 0x200};
+static unsigned calls, failAt, delays, finishAt, shutdowns, slept;
+static uint32_t addresses[10], values[10];
+static int sdcc2Host;
+static int rpmh_amc_write(uintptr_t base, uint32_t addr, uint32_t value) {
+    assert(base == 1 && calls < 10);
+    addresses[calls] = addr;
+    values[calls] = value;
+    return ++calls == failAt ? EIO : 0;
+}
+static void IOSleep(unsigned ms) { slept += ms; }
+""" + rails + gate + r"""
+static void IODelay(unsigned us) {
+    assert(us == 10 && !beginOperation());
+    if (++delays == finishAt) endOperation();
+}
+static int sdcc2_shutdown(int *host, int (*release)()) {
+    assert(host == &sdcc2Host && transportState == (kReady | kStopping));
+    ++shutdowns;
+    return release();
+}
+""" + halt + r"""
+int main() {
+    assert(!beginOperation() && !RouteASdcc2Shutdown());
+    assert(!publishTransport() && !calls); // late open cannot revive the host
+    transportState = 0;
+    assert(publishTransport() && beginOperation() && !beginOperation());
+    assert(RouteASdcc2Shutdown() == EBUSY && delays == 10000 && !calls);
+    endOperation();
+    assert(!beginOperation() && !RouteASdcc2Shutdown() && !calls);
+    for (unsigned failure = 0; failure <= 2; ++failure) {
+        calls = delays = transportState = 0;
+        failAt = failure;
+        finishAt = 3;
+        assert(publishTransport() && beginOperation());
+        assert(RouteASdcc2Shutdown() == (failure ? EIO : 0));
+        assert(delays == 3 && !beginOperation() && !RouteASdcc2Shutdown());
+        assert(calls == 2 && addresses[0] == 0x104 && addresses[1] == 0x204);
+        assert(!values[0] && !values[1] && !slept);
+    }
+    assert(shutdowns == 3);
+    for (failAt = 1; failAt <= 6; ++failAt) {
+        calls = 0;
+        assert(enableRails() == EIO && !slept && calls == failAt + 2);
+        assert(addresses[failAt] == 0x104 && addresses[failAt+1] == 0x204);
+        assert(!values[failAt] && !values[failAt+1]);
+    }
+    calls = failAt = 0;
+    assert(!enableRails() && calls == 6 && slept == 20);
+    assert(values[0] == 2960 && values[3] == 2960 && values[2] == 1 && values[5] == 1);
+    railBase = 0;
+    assert(releaseRails() == ENODEV && calls == 6);
+}
+"""
+        binary = self.path / "halt"
+        subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=undefined",
+                        "-fno-sanitize-recover=all", "-x", "c++", "-", "-o", binary],
+                       input=program, text=True, check=True)
+        subprocess.run([binary], check=True, timeout=10)
 
     def test_large_256gib_multi_gb_root_slice_above_4gib(self):
         # 256 GiB nominal SDXC card with an 8 GiB APFS rootfs extending well past LBA 0x00800000 (4 GiB).

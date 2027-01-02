@@ -158,8 +158,14 @@ public:
         IOLockUnlock(lock);
         return kIOReturnSuccess;
     }
-    IOReturn doSynchronizeCache() override {return kIOReturnSuccess;}
-    IOReturn doSynchronize(UInt64, UInt64, IOStorageSynchronizeOptions) override {return kIOReturnSuccess;}
+    IOReturn doSynchronizeCache() override {
+        // All chunks of an I/O run under this lock. Each SD write waits for
+        // DAT0 and CMD13, and this driver never enables the SD write cache.
+        IOLockLock(lock);
+        IOLockUnlock(lock);
+        return kIOReturnSuccess;
+    }
+    IOReturn doSynchronize(UInt64, UInt64, IOStorageSynchronizeOptions) override {return doSynchronizeCache();}
     IOReturn doEjectMedia() override {return kIOReturnUnsupported;}
     IOReturn doFormatMedia(UInt64) override {return kIOReturnUnsupported;}
     UInt32 doGetFormatCapacities(UInt64 *, UInt32) const override {return 0;}

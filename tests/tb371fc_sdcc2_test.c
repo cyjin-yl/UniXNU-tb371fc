@@ -461,10 +461,101 @@ static int run_uhs_suite(void)
     return 0;
 }
 
+static struct {
+    unsigned step, polls, releases;
+    uint32_t present, clock, vendor, ack;
+    int rail_error, stuck_clock;
+} halt;
+
+static uint32_t halt_load(uint32_t addr, unsigned width)
+{
+    (void)width;
+    mapped(addr);
+    switch (addr) {
+    case 0x08804024: return halt.present;
+    case 0x0880402c: return halt.clock;
+    case 0x08804240: return 5; /* BUS_OFF + IO_LOW */
+    case 0x0880420c: return halt.vendor;
+    case 0x0f9b7000: return 0xabcd3fffU;
+    default: return 0;
+    }
+}
+
+static void halt_store(uint32_t addr, unsigned width, uint32_t value)
+{
+    static const uint32_t order[] = {
+        0x08804038, 0x08804034, 0x08804244, 0x0880402c, 0x08804029,
+        0x0f54b004, 0x0f54b000, 0x0f9b7000
+    };
+    mapped(addr);
+    if (halt.step < sizeof(order)/sizeof(*order)) {
+        assert(addr == order[halt.step++]);
+        if (addr == 0x0f9b7000) assert(value == 0xabcd3e00U);
+        else if (addr == 0x0f54b000) assert(value == 512U);
+        else assert(value == 0);
+        if (addr == 0x0880402c && !halt.stuck_clock) halt.clock = value;
+        if (addr == 0x08804029) assert(width == 1 && !halt.clock);
+        return;
+    }
+    assert(halt.releases == 1);
+    switch (addr) {
+    case 0x0880420c:
+        assert(!halt.rail_error && value == (halt.vendor | 0x18000U));
+        halt.vendor = value;
+        break;
+    case 0x08804248: assert(value == 5); break;
+    case 0x0880424c: halt.ack = value; break;
+    default: assert(!"unexpected register during shutdown");
+    }
+}
+
+static int halt_release(void)
+{
+    assert(halt.step == 8 && !halt.clock);
+    ++halt.releases;
+    return halt.rail_error;
+}
+
+static void halt_delay(unsigned us)
+{
+    assert(us == 2);
+    ++halt.polls;
+}
+
+static int run_shutdown_suite(void)
+{
+    struct sdcc2_host h = {.load = halt_load, .store = halt_store, .delay_us = halt_delay};
+    assert(sdcc2_shutdown(&h, halt_release) == ENODEV && !halt.step);
+    for (unsigned scenario = 0; scenario < 6; ++scenario) {
+        memset(&halt, 0, sizeof halt);
+        halt.clock = 5;
+        halt.vendor = scenario == 0 ? 0xa1cU : 0x18a1cU;
+        halt.present = scenario == 1 ? 0 : 0x00110000U;
+        halt.rail_error = scenario == 2 ? EIO : 0;
+        if (scenario == 3) halt.present |= 2U;
+        if (scenario == 4) halt.present &= ~0x00100000U;
+        halt.stuck_clock = scenario == 5;
+        h.sectors = 1024;
+        h.write_count = 100;
+        const int err = sdcc2_shutdown(&h, halt_release);
+        if (scenario >= 3) {
+            assert(err == ETIMEDOUT && !halt.releases && halt.polls == 50000);
+            assert(halt.step == (halt.stuck_clock ? 4U : 0U));
+            continue;
+        }
+        assert(err == halt.rail_error && halt.ack == (err ? 10U : 5U));
+        assert(!h.sectors && !h.write_count && halt.releases == 1);
+        assert(halt.vendor == 0x18a1cU);
+        assert(sdcc2_shutdown(&h, halt_release) == ENODEV && halt.releases == 1);
+    }
+    fprintf(stderr, "PASS: SDCC2 shutdown, removal, failed votes, busy card and clock timeout\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2 && !strcmp(argv[1], "mock")) {
-        return run_mock_suite() | run_uhs_suite();
+        return run_mock_suite() | run_uhs_suite() | run_shutdown_suite();
     }
     assert(argc == 4 || argc == 5);
     setbuf(stdout, NULL);

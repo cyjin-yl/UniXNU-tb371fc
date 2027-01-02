@@ -99,6 +99,48 @@ static void power_ack(struct sdcc2_host *h)
     h->store(HC + 0x24c, 4, ((flags & 3) ? 1 : 0) | ((flags & 12) ? 4 : 0));
 }
 
+/* Match sm8250 sdc2_sleep_state. GPIO75's output latch must already be
+ * low when output enable takes effect, including on a warm handover. */
+void sdcc2_isolate(struct sdcc2_host *h)
+{
+    h->store(GPIO75 + 4, 4, 0);
+    h->store(GPIO75, 4, 1U << 9);
+    h->store(PADS, 4, (h->load(PADS, 4) & ~0xdfffU) | 0x1e00U);
+    (void)h->load(PADS, 4);
+}
+
+int sdcc2_shutdown(struct sdcc2_host *h, int (*release_rails)(void))
+{
+    if (!h || !h->load || !h->store || !h->delay_us || !release_rails) return EINVAL;
+    if (!h->sectors) return ENODEV;
+    /* CMD25 already waits for the card's CMD13 transfer/ready status.
+     * Check the pins again before gating SDCLK. No new card commands here. */
+    const uint32_t dat0 = (h->load(PRESENT, 4) & 0x10000U) || (h->load(0x0f90e004U, 4) & 1U)
+        ? 0x00100000U : 0;
+    if (wait_bits(h, PRESENT, 4, dat0 | 7U, dat0)) return ETIMEDOUT;
+    h->write_count = h->sectors = 0;
+    h->store(HC + 0x38, 4, 0);
+    h->store(HC + 0x34, 4, 0);
+    h->store(HC + 0x244, 4, 0);
+    h->store(CLOCK, 2, 0);
+    if (wait_bits(h, CLOCK, 2, 4, 0)) return ETIMEDOUT;
+    h->store(HC + 0x29, 1, 0);
+    for (unsigned i = 0; i < 100 && !(h->load(HC + 0x240, 4) & 1U); ++i) h->delay_us(100);
+    sdcc2_isolate(h);
+    const int err = release_rails();
+    /* BUS_OFF implies IO_LOW on this controller. Never request 3 V on
+     * a live UHS session, even if releasing a rail failed. */
+    if (!err) h->store(HC + 0x20c, 4, h->load(HC + 0x20c, 4) | (3U << 15));
+    const uint32_t pending = h->load(HC + 0x240, 4) & 15U;
+    if (pending) {
+        h->store(HC + 0x248, 4, pending);
+        uint32_t ack = (pending & 3U) ? (err || (pending & 2U) ? 2U : 1U) : 0;
+        if (pending & 12U) ack |= err || (pending & 8U) ? 8U : 4U;
+        h->store(HC + 0x24c, 4, ack);
+    }
+    return err;
+}
+
 /* CMD11 and what follows, as in Linux' mmc_host_set_uhs_voltage(): the card pulls its lines low, the clock rests while both sides
  * change to 1.8 V, and the card lets the lines go when it has seen the clock again. On an error only a loss of power helps. */
 static int low_voltage(struct sdcc2_host *h)
@@ -374,7 +416,8 @@ int sdcc2_init(struct sdcc2_host *h)
 {
     if (!h || !h->load || !h->store || !h->delay_us) return EINVAL;
     h->sectors = h->write_count = 0;
-    h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED | SDCC2_HOST_1V8);
+    h->flags &= ~(SDCC2_HOST_SINGLE_BLOCK_ONLY | SDCC2_HOST_WIDE_BUS | SDCC2_HOST_HIGH_SPEED |
+                  SDCC2_HOST_1V8 | SDCC2_HOST_ACCESSIBLE);
     note(h, "sdcc2 controller reset");
     /* As Linux' sdhci_msm_gcc_reset(): a kernel that started this one while it used the card leaves the controller in the middle of
      * its work, and the card's clock then never gets stable. The reset needs four cycles of the sleep clock, 122 us. */
@@ -395,6 +438,7 @@ int sdcc2_init(struct sdcc2_host *h)
     note(h, "sdcc2 host reset");
     h->store(HC + 0x2f, 1, 1);
     if (wait_bits(h, HC + 0x2f, 1, 1, 0)) return ETIMEDOUT;
+    h->flags |= SDCC2_HOST_ACCESSIBLE;
     power_ack(h);
     h->store(HC + 0x20c, 4, 0xa1c);
     h->store(HC + 0x244, 4, 15);

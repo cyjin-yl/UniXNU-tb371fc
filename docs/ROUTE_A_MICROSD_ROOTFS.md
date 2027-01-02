@@ -206,3 +206,43 @@ The first run with this change still failed once, at `CMD3: 5` with the valid re
 It does not end it, and one desktop start failed four times in a row. The times say what happens: every failed try is about 0.8 s longer than a good one, which is one full timeout of the wait for the completion bit. So the answer comes, no error bit is set, and at 400 kHz the completion bit sometimes never does. (The explanation above, a stale bit from the command before, is therefore not the whole cause; the check stays, because it costs nothing.)
 
 The driver now also takes a command as ended when the command line has been free for 2 ms without an error bit. The start line counts these: `N commands without a completion bit`. Why the controller drops the bit is not known. The vendor register `0x20c` is written as `0xa1c` here and as `0xa9c` by Linux; what bit 7 does is not in the public driver.
+
+## Warm handoff and power-off on TB371FC (2027-01-02)
+
+The SanDisk SR256 failed twice after Android with Linux 7.3.11 reporting
+`-84 writing Cache Enable bit` at CMD49. Masking SDR104 and DDR50 in the
+recovery device tree before the first probe kept UHS SDR50 at 100 MHz.
+The kernel reported four lines, VDD 2.9–3.0 V and 1.80 V signalling.
+Three recovery restarts and a normal macOS v83 restart back to recovery
+each produced a full 38,699,008-byte image read matching the original
+digest, with zero data and command CRC errors and timeouts. The test
+isolates a mode-dependent failure. Pin voltages and timing margin would
+require electrical measurement. See `tb371fc-mainline` patch 0098 and
+its `docs/debugging.md` for the Linux probe.
+
+The shutdown changes below postdate that v83 run. The disk's synchronize
+methods wait behind the same lock as a complete request. The driver waits
+for CMD13 after writes and keeps the card write cache disabled. On an
+orderly halt or restart the platform hook closes admission to SDCC2 before
+PSCI. It polls an existing transfer for up to 100 ms. Busy DAT0 or an
+active command or data path keeps the bus powered. The panic path skips
+the hook.
+
+With an idle bus, stop interrupt delivery, gate SDCLK, turn bus power off,
+isolate the BH201 on GPIO75 and apply the SM8250 `sdc2_sleep_state` pad
+settings. Release the `ldoc9` and `ldoc6` votes through the cached RPMh
+mapping. A failed vote is reported to the power controller and the other
+vote is still attempted. The next probe starts with the redriver isolated
+and a 100 ms off interval before either rail requests 2960 mV. CMD11
+remains the entry to 1.8 V. A failed clock start or reset excludes SDHCI
+registers from the failure diagnostics and cleanup.
+
+`tests/test_route_a_microsd.py` exercises the controller and the extracted
+C++ transport against synthetic hardware. It covers a late open, an
+outstanding operation completing or timing out, both rail failures and
+each partial enable, a busy or absent card, clock timeout and repeated
+shutdown. On Crater, nine tests passed including formatted exFAT and FAT
+media. Two board-emulator cases skipped. The separate `sdcc2` case in
+`test_route_a_first_light.py` passed. Hardware acceptance requires a
+kernel linked with the strong `RouteASdcc2Shutdown`, an orderly restart
+and a fresh probe and integrity check in recovery.
