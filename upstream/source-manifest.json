@@ -4826,15 +4826,22 @@
       "component": "route-a-macos",
       "source": "Project-owned read-only Foundation bookmark and CoreServices file reference probe for fixed system directories.",
       "local_revision": {
-        "derived_from_commit": "42dc170c2eb6e63cf5033150846317790e52a475",
-        "previous_bytes": 10406,
-        "previous_sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0",
-        "reason": "Isolate direct volume root conversion from parent lookup and first-use ordering.",
-        "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. On owner-smc-09 all 16 direct root conversions returned -50. All four same-volume child and parent round trips preserved object identity."
+        "derived_from_commit": "3b1d1262aad420ec13342da934f454b543be0c94",
+        "previous_bytes": 13870,
+        "previous_sha256": "a830a34992fb69b560109ef473dc33e29681f15ea36907163b4638cef91ca4f1",
+        "reason": "Compare worker bookmark resolution after checking the System and Data roots individually and in both orders through same-volume children.",
+        "validation": "Two identical arm64 macOS builds on Crater CPU. All 13 signature pages verified, same imports as fa9cc93, 157 synthetic cases passed. Native execution of the new worker modes is pending.",
+        "previous_revision": {
+          "derived_from_commit": "42dc170c2eb6e63cf5033150846317790e52a475",
+          "previous_bytes": 10406,
+          "previous_sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0",
+          "reason": "Isolate direct volume root conversion from parent lookup and first-use ordering.",
+          "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. On owner-smc-09 all 16 direct root conversions returned -50. All four same-volume child and parent round trips preserved object identity."
+        }
       },
-      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands, owner-smc-08 results with the previous revision and owner-smc-09 root controls with fa9cc93.",
-      "bytes": 13870,
-      "sha256": "a830a34992fb69b560109ef473dc33e29681f15ea36907163b4638cef91ca4f1"
+      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands, owner-smc-08 results with 42dc170 and owner-smc-09 root controls with fa9cc93.",
+      "bytes": 14939,
+      "sha256": "587ba621c49f2ac3f6c81fce696601e42fbe5ed9086853dbd7788913af068e91"
     },
     {
       "path": "scripts/route_a_absent_service/unixnu_absentd.c",
