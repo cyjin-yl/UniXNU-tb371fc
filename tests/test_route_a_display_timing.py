@@ -25,6 +25,11 @@ class DisplayTiming(unittest.TestCase):
             with self.assertRaises(ValueError):
                 windows([bad])
 
+    def test_fractional_panel_clock_and_counter_jump(self):
+        rows = windows([window(0), window(1442), window(2885),
+                        window(17_300).replace("10000000 us", "100000000 us")])
+        self.assertEqual([row["dpu_counter_hz"] for row in rows], [None, 144.2, None, 144.15])
+
     def test_repeated_picture_on_fast_panel(self):
         data = [f"{round(i * 1e9 / 144)},{i//2}" for i in range(145)]
         out = scanout(["timestamp_ns,frame_id", *data])

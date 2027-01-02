@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 import re
 
+# TB371FC's nominal 144 Hz mode uses two DSC links. The 375.888 MHz
+# aggregate pixel clock gives 144.151 Hz at 636 clocks per link per line.
+DSI_CLOCK_HZ = 375_888_000
+FASTEST_FRAME_CLOCKS = 2 * 636 * 2050
+
 WINDOW = re.compile(
     r"TB FB: window (\d+) us, tick (\d+) Hz, counter (\d+) valid ([01]), "
     r"(\d+) swaps, (\d+) unchanged, (\d+) late, (\d+) over budget, "
@@ -29,8 +34,9 @@ def windows(lines):
         hz = None
         if previous is not None and valid:
             delta = (count - previous) % 2**32
-            # No rate for a stopped counter or a discontinuity beyond this panel's range.
-            if delta and (delta - 1) * 1_000_000 <= 144 * us:
+            # Allow one scan at the boundary. Using 144 exactly would reject
+            # valid 1442-count windows and every sufficiently long sample.
+            if delta and (delta - 1) * FASTEST_FRAME_CLOCKS * 1_000_000 <= DSI_CLOCK_HZ * us:
                 hz = delta * 1_000_000 / us
         previous = count if valid else None
         result.append(dict(window_us=us, end_tick_hz=tick, dpu_counter_hz=hz,
