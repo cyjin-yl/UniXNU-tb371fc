@@ -4572,7 +4572,7 @@
       "path": "scripts/route_a_dp_empty.c",
       "component": "route-a-macos",
       "source": "Project-owned status-only Security.framework probe using a fresh random service and account pair.",
-      "validation": "Crater arm64 macOS rebuild matched the tested executable byte for byte. All 9 signature pages and 8 synthetic cases passed. Both empty queries returned -25300 on owner-smc-09. See docs/ROUTE_A_NPU_AND_APP_STORE.md.",
+      "validation": "Crater arm64 macOS rebuild matched the tested executable byte for byte. All 9 signature pages and 8 synthetic cases passed. On owner-smc-09 both selectors returned -25300 and the probe exited 0 in the locked session and the unlocked UID 501 control. See docs/ROUTE_A_NPU_AND_APP_STORE.md.",
       "bytes": 2017,
       "sha256": "71936d13fdc230b0eaede75aff4a22e45d8b7d1dd9b7293a2dfb8f7faa63ecc6"
     },

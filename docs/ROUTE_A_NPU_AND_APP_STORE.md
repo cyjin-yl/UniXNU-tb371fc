@@ -147,8 +147,11 @@ rc=0
 printf 'exit=%d\n' "$rc"
 ```
 
-The `owner-smc-09` capture from 2027-01-03 (UTC+8) reported `TBLOCKED`.
-Both calls returned the expected `errSecItemNotFound` for the fresh UUID.
+On 2027-01-03 (UTC+8) both `owner-smc-09` runs returned the expected
+`errSecItemNotFound` for each selector. The first capture reported
+`TBLOCKED`. The owner confirmed that the formal boot control ran unlocked
+as UID 501. Each invocation generated a new UUID and produced the same
+two status lines and exit code.
 
 ```text
 dp=0 status=-25300
@@ -164,8 +167,12 @@ Access to stored items, key generation and account sign-in require separate
 evidence.
 
 The tested arm64 executable had SHA-256
-`0e8a0ab6d41a966413cdd14da370df0048c11d69fbd5382a1dd74dae73718782`. The capture had SHA-256
-`6f35819298176f18e0b50b0054eb0cc159bd75e0939421dd79439dea03a8f0a9`.
+`0e8a0ab6d41a966413cdd14da370df0048c11d69fbd5382a1dd74dae73718782`.
+
+| Capture | SHA-256 |
+|---|---|
+| Locked | `6f35819298176f18e0b50b0054eb0cc159bd75e0939421dd79439dea03a8f0a9` |
+| Unlocked, UID 501 | `434ba09784aa87a2cf6bd726be0efaea087f184bf21c8f8c51d66125a63f91fe` |
 
 ### Volume registration and bookmarks
 
