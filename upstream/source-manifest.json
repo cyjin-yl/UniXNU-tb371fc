@@ -7485,8 +7485,8 @@
     },
     {
       "path": "package/Tb371fcInput/EthernetPort.cpp",
-      "sha256": "8cb6e28168dbb9f0f045e8cbc3664265a51758148d71667eb54f00432ff3fb8d",
-      "bytes": 7692,
+      "sha256": "596e214a01abedd1c3014761cc092a4969b3a5dba5a28c13e0c166b120fdeccd",
+      "bytes": 8650,
       "component": "route-a-macos"
     },
     {
@@ -7887,8 +7887,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "c160b5ab51d7e20cae967f0c5f8281d263361036f48e88b6a7179a07183990a3",
-      "bytes": 6541,
+      "sha256": "09a8a394a3ff9730f7acc803c4fda3b96da5581555f0519b904ec656ebc210d5",
+      "bytes": 7224,
       "component": "route-a-macos"
     },
     {

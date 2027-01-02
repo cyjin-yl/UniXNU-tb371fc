@@ -38,6 +38,7 @@ class Family(usb.Family):
     }
     FUNCTIONS = {
         "__ZN18IONetworkInterface11inputPacketEP6__mbufjjPv": "UInt32 family_inputPacket(IONetworkInterface *, mbuf_t, UInt32, IOOptionBits, void *)",
+        "__ZN18IONetworkInterface19setInterfaceSubTypeEj": "bool family_setInterfaceSubType(IONetworkInterface *, UInt32)",
         "__ZN15IONetworkMedium6mediumEjyjjPKc": "IONetworkMedium *family_medium(UInt32, UInt64, UInt32, UInt32, const char *)",
         "__ZN15IONetworkMedium9addMediumEP12OSDictionaryPKS_": "bool family_addMedium(OSDictionary *, const IONetworkMedium *)",
     }

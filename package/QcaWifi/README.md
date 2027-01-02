@@ -61,9 +61,16 @@ lines (state and counters) are safe, and `debug.tb371fc_wifi_packets` shows the 
 Seen on the tablet, 2027-01-02, macOS 27.3: the network works (pages in 0.2 s, 4 MB/s), and the Wi-Fi page of System Settings is of no use,
 because `airportd` finds no Wi-Fi card (`Apple80211GetIfListCopy`: 0 interfaces). Read in `IO80211.framework`:
 
-**Which interface is a Wi-Fi card.** Both must hold: `SIOCGIFMEDIA` says `IFM_IEEE80211` (ours did already), and the IORegistry node with the property
-`IOInterfaceName` has `IO80211InterfaceRole` = `Infrastructure` (`tb371fc_ethernet_infrastructure()` in `EthernetPort.cpp`).
-None of Apple's `IO80211Family` is needed.
+**Which interface is a Wi-Fi card.** Three programs look in three places, and the card needs all of it (`EthernetPort.cpp`):
+
+| Who | Looks at | What we set |
+|---|---|---|
+| `IO80211.framework` (`airportd`) | `SIOCGIFTYPE`: interface type 6 (Ethernet), subfamily 3. In one branch instead `SIOCGIFMEDIA`, `IFM_IEEE80211` | `setInterfaceSubType()` of Apple's `IONetworkInterface`, before the interface gets its name; the medium |
+| the same, to open a card | the IORegistry node whose `IOInterfaceName` is the name, with `IO80211InterfaceRole` = `Infrastructure` | both properties |
+| `SystemConfiguration` (System Settings, `networksetup`) | the class of the driver: `IO80211Controller`, `AirPortPCI` or `AirPortDriver` | our class for a Wi-Fi card is named `AirPortDriver` |
+
+None of Apple's `IO80211Family` is needed. First try in QEMU, 2027-01-02: with the medium and the two properties alone `airportd` counts 0 cards of 9 interfaces
+and never asks one; `networksetup` lists an "Ethernet Adapter".
 
 **How it talks to the card.** It tries a user client of the same node, and without one it uses two old ioctls on a socket: `_IOWR('i', 201)` to get and
 `_IOW('i', 200)` to set, 40 bytes each: interface name, request number, value, length, pointer. ENXIO and EOPNOTSUPP mean "the card cannot do that".
