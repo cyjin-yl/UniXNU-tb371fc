@@ -48,8 +48,12 @@ the link stayed up for about 12 minutes. From a subsequent disconnected
 state (`SCAN`, no lease), a temporary copy of the loop from `f39010a`
 selected `en2`, reached `RUN` and obtained an IPv4 address. Both
 `www.apple.com` and `idmsa.apple.com` returned HTTP 200 with successful
-certificate verification. Startup from an updated root and recovery
-after a radio power cycle need separate checks.
+certificate verification. The driver recorded one link-up and zero
+link-down events over the next eight minutes. After `networksetup`
+turned Wi-Fi off, the interface was still inactive at nine seconds.
+Turning Wi-Fi on restored the address by the seven-second check.
+Both HTTPS requests succeeded again. The driver recorded one down/up
+pair for this cycle. Startup from an updated root still needs verification.
 
 ## State
 

@@ -7789,15 +7789,29 @@
     },
     {
       "path": "package/MacRelay/README.md",
-      "sha256": "ce000269f61e7f9f9e9c8a68d649e48e9201659011b00b60ff7dd2c90db593f3",
-      "bytes": 4554,
+      "sha256": "bbab5b7e8b8f2757497bfea27f201d8e3370a2b143c46420e7c8b3e668fa45f1",
+      "bytes": 5399,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
-        "previous_bytes": 2540,
-        "previous_sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
-        "reason": "Describe v83 and legacy interface selection, association, power and DHCP recovery.",
-        "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+        "derived_from_commit": "15068db2a10865a66fc70dd7269ce027880a2e22",
+        "previous_bytes": 5103,
+        "previous_sha256": "a835b36abd3182eb8937e832891fa2d0691d98418a6aee6974efc12126b2c55d",
+        "reason": "Record link stability and recovery after cycling the radio through networksetup.",
+        "validation": "Observed eight minutes without a driver link-down, one intentional off/on cycle, an address by seven seconds and two verified HTTPS responses. All 12 MacRelay fixtures passed on Crater.",
+        "previous_revision": {
+          "derived_from_commit": "3907e39433cadde9e04a3f926758ccdf1669fccd",
+          "previous_bytes": 4554,
+          "previous_sha256": "ce000269f61e7f9f9e9c8a68d649e48e9201659011b00b60ff7dd2c90db593f3",
+          "reason": "Record physical v83 association recovery on the discovered Wi-Fi interface.",
+          "validation": "On the tablet, the loop from f39010a selected en2 after SCAN, obtained an address and reached two HTTPS endpoints with certificate checks.",
+          "previous_revision": {
+            "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+            "previous_bytes": 2540,
+            "previous_sha256": "221405336ba702b3e0ae782e39a1d01d89ddf84f96f90be99dcfc913bf7091b8",
+            "reason": "Describe v83 and legacy interface selection, association, power and DHCP recovery.",
+            "validation": "Host fixtures in tests/test_route_a_mac_relay.py under Bash 3.2 and 5.2, plus shell syntax and ShellCheck. Physical v83 verification is pending."
+          }
+        }
       }
     },
     {
