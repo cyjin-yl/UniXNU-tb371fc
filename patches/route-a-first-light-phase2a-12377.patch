@@ -29,7 +29,7 @@
  
  #if defined(XNU_ROUTE_A_TB371FC_BOARD_HW) && XNU_ROUTE_A_TB371FC_BOARD_HW
  int RouteATb371fcBoardHwInitialize(void);
-@@ -150,25 +152,45 @@
+@@ -170,25 +172,45 @@
  {
  	mach_timespec_t         t;
  
@@ -78,7 +78,7 @@
  }
  
  void
-@@ -241,7 +263,9 @@
+@@ -261,7 +283,9 @@
  	if (__improbable(!ok)) {
  		panic("Failed to initialize IOKit root nub");
  	}
@@ -88,7 +88,7 @@
  
  	/* If the bootstrap segment set up a function to record startup
  	 * extensions, call it now.
-@@ -263,10 +287,12 @@
+@@ -283,10 +307,12 @@
  {
  	SOCD_TRACE_XNU(START_IOKIT, SOCD_TRACE_MODE_NONE);
  	assert(gRootNub != NULL);

@@ -44,7 +44,7 @@ HEADER = "osfmk/kern/boot_progress.h"
 PHASE2A_EXTRA_UNITS = {
     # IOStartIOKit.cpp comes from the launchd increment's patched source directory.
     "iokit/DEVELOPMENT/IOStartIOKit.cpo": ("iokit/Kernel/IOStartIOKit.cpp",
-        "d3c3f127eaafe3aed915532dee7782e0a6c5f499cd15a8e314cd10f866649bd5", True),
+        "14b31c4411b858ac52e39b0abec7bdb4132d3ef6686f7ea60c706781591ff645", True),
     "iokit/DEVELOPMENT/IOPlatformExpert.cpo": ("iokit/Kernel/IOPlatformExpert.cpp",
         "59650602ded0f82dbc8000463042a592d72acceee28caa23da1f6b1699eff476", False),
     "iokit/DEVELOPMENT/IOKitBSDInit.cpo": ("iokit/bsddev/IOKitBSDInit.cpp",
