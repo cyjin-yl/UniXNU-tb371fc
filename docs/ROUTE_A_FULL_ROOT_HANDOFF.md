@@ -6,14 +6,18 @@
 
 ## 现在到哪了（`v81` + `out7`，真机）
 
-- **用户登录成功**（2027-01-02，真机日志：控制台属于 uid 501，约 190 个进程，个人设置向导在等用户操作）。桌面本身还没有确认。
+- **macOS 桌面出来了**（2027-01-02，`v82` + `out9`，用户亲眼确认，日志也对得上）：用户用自己的账户登录，Finder、Dock、菜单栏在运行。
+  "天气"和 `UIKitSystem`（Catalyst 程序，补丁表修好以前一启动就退出）在运行。
+- 桌面上弹出"**XProtect 已损坏**"：不是坏文件。`XProtect.app` 在数据分区（`/Library/Apple`），转换后只有我们的临时签名，`syspolicyd` 因此拒绝它。弹窗点"取消"，不要移到废纸篓。**还没有修。**
+  在修好以前，XProtect 的清除程序不工作。不要用关掉 Gatekeeper 的办法解决。
+- **用户登录成功**（2027-01-02，真机日志：控制台属于 uid 501，约 190 个进程）。
   先给账户加了 `;DisabledTags;SecureToken`，再设密码；`dscl . -authonly` 对的通过、错的被拒。
 - 登录前后用户看到"WindowServer 意外退出"。日志里它在切换会话时以代码 0 退出，没有崩溃报告，之后一直在运行；提示框从哪来还没有查清。
 - **卡上现在是 `v82` + `out9`**，已启动，用户用存下来的密码重新登录过。启动后 4 分钟里没有新的 Catalyst 程序崩溃报告；这些程序能不能正常用，还没有逐个打开看。
   以后的根卷差异都相对 `out9` 做。新建账户能否存下密码（`no_sep_credential.py`）还没有试过。
 - **Apple 账号登录不了，也不会做**：`akd` 要安全芯片的密钥和设备证明（`Failed to generate keypair`、`Error getting certs from DeviceIdentity`）。不伪造设备身份。
   在向导里点"稍后设置"后它不翻页，重启后又从这一页开始，原因没有查清。
-  改用苹果的管理设置跳过这一页：`/Library/Managed Preferences/com.apple.SetupAssistant.managed.plist`，`SkipCloudSetup` 和 `SkipSetupItems`=`AppleID`（系统认它是强制设置）。**是否有效还没有确认。**
+  改用苹果的管理设置跳过这一页：`/Library/Managed Preferences/com.apple.SetupAssistant.managed.plist`，`SkipCloudSetup` 和 `SkipSetupItems`=`AppleID`（系统认它是强制设置）。设置以后，用户重新登录并到了桌面。
   结束向导进程会把用户退回登录窗口，做之前先告诉用户。
 - **用户的账户已经在 `tb371fc-macos-data` 里：不截屏，不重写数据分区，不在日志和文档里写账户名。**
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
