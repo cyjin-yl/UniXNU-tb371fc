@@ -67,7 +67,13 @@ struct Tb371fcMobileFramebuffer {
         store(this, kCurrentSwap, static_cast<void *>(nullptr));
         if (rearmOnComplete) swap_begin_gated();
     }
-    unsigned present(unsigned layers) {++draws; return layers;}
+    unsigned present(unsigned layers) {
+        ++draws;
+        windowLayers.single = windowLayers.bgra = windowLayers.full = windowLayers.candidates = 1;
+        windowLayers.candidateCopy.add(2000000, interval);
+        now += 2000000;
+        return layers;
+    }
     void legacy_vsync(void *, uint64_t, uint64_t, uint64_t period) {
         assert(period == interval);
         ++syncs;
@@ -128,7 +134,7 @@ void run() {
     assert(timer.deadline == now + second / 120);
     fb.fire();
     assert(!*head && fb.completions == 1 && fb.draws == 1);
-    assert(timer.deadline == now + second / 120); // Reentrant family request wins.
+    assert(timer.deadline == now - 2000000 + second / 120); // Reentrant family request wins.
     fb.fire();
     assert(timer.deadline == now + second / 2);
 
@@ -139,6 +145,7 @@ void run() {
     assert(fb.syncs == 1 && timer.deadline == now + second / 120);
     for (unsigned i = 0; i < 1200; ++i) fb.fire();
     assert(fb.syncs == 1201 && fb.draws == 1);
+    assert(!fb.windowLayers.single && !fb.windowLayers.candidateCopy.attempts);
     store(&fb, kVsyncClients, static_cast<void *>(nullptr));
     fb.fire();
     fb.fire(2 * second); // A real work-loop stall still invalidates the estimate.
@@ -178,6 +185,13 @@ class DisplayTiming(unittest.TestCase):
             log = subprocess.check_output([program], text=True)
         rows = windows(log.splitlines())
         self.assertEqual([row["swaps"] for row in rows], [0, 0, 1])
+        end = rows[2]["end_us"]
+        self.assertEqual([line for line in log.splitlines() if line.startswith(("TB FB: layers", "TB FB: copy"))], [
+            f"TB FB: layers end {end} us, single 1 multi 0 pointer 0, BGRA 1 RGhA 0 full 1 "
+            "offset 0 badOffset 0 badLength 0 candidates 1",
+            f"TB FB: copy end {end} us, attempts/us/over candidate 1/2000/0 RGhA 0/0/0 "
+            "pointer 0/0/0 multi 0/0/0 other 0/0/0",
+        ])
         self.assertEqual([row["frame_timer_fires"] for row in rows[:2]], [1, 0])
         self.assertEqual([row["vsync_dispatches"] for row in rows[:2]], [0, 0])
         self.assertGreater(rows[2]["vsync_dispatches"], 600)

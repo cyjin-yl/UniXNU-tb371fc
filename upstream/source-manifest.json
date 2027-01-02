@@ -2470,74 +2470,81 @@
       "path": "package/Tb371fcDisplay/MobileFramebuffer.cpp",
       "component": "route-a-macos",
       "source": "Project-owned source.",
-      "validation": "Crater host replay of the registration, query, rollback and gated timer paths with synthetic DPU samples, registry and clients. Actual family binding and panel behavior remain unverified.",
-      "bytes": 48641,
-      "sha256": "a1a7e612c0ac153eb058cc4e78e1f2dbdaec1a13b75066a60c624ff7b0582f91",
+      "validation": "Crater host replay of present(), the timer and the mock A650 ring in tests/test_route_a_native_adreno_scanout.py and tests/test_route_a_display_timing.py. Physical scanout and kernel integration remain unverified.",
+      "bytes": 52377,
+      "sha256": "7a795829a3de890f9e9e3a59693446df2505a576a7f58ac28001925173de48a8",
       "local_revision": {
-        "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
-        "previous_bytes": 42790,
-        "previous_sha256": "7b6766e5d5a0ff2c8b32b6b4426f71bc7192bb7a52044003d6efa1f4dfbc7c8e",
-        "reason": "Report a measured fixed loader mode through the original IOMFB timing query and publisher on explicit request. Count frame callbacks and vsync dispatches in the same window as swaps.",
-        "validation": "Crater host replay of the registration, query, rollback and gated timer paths with synthetic DPU samples, registry and clients. Actual family binding and panel behavior remain unverified.",
+        "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
+        "previous_bytes": 48641,
+        "previous_sha256": "a1a7e612c0ac153eb058cc4e78e1f2dbdaec1a13b75066a60c624ff7b0582f91",
+        "reason": "Measure displayed layers and copy costs in existing cadence windows. Check the IOSurface allocation, offset and descriptor length before preparing a flip.",
+        "validation": "Crater host replay of present(), the timer and the mock A650 ring in tests/test_route_a_native_adreno_scanout.py and tests/test_route_a_display_timing.py. Physical scanout and kernel integration remain unverified.",
         "previous_revision": {
-          "derived_from_commit": "52ef77877d6d58dacabac1da2c15abb08b1b5889",
-          "previous_bytes": 41497,
-          "previous_sha256": "92064ef58f5e52f9f85bf46333cd9669f752a81b9f4e0201b301991fd5b7fe32",
-          "reason": "Keep DPU cadence samples fresh while the frame timer is idle or the swap fence is blocked. Timestamp serial windows to detect missing observations.",
-          "validation": "Crater host replay of the gated timer with a synthetic 120 Hz counter, mock fences, reentrant wakeups, power cycles, delayed delivery and serial continuity checks. Device timing remains unverified.",
+          "derived_from_commit": "9cfeba42c2337741c6b3f8d19b890aa55d4bd177",
+          "previous_bytes": 42790,
+          "previous_sha256": "7b6766e5d5a0ff2c8b32b6b4426f71bc7192bb7a52044003d6efa1f4dfbc7c8e",
+          "reason": "Report a measured fixed loader mode through the original IOMFB timing query and publisher on explicit request. Count frame callbacks and vsync dispatches in the same window as swaps.",
+          "validation": "Crater host replay of the registration, query, rollback and gated timer paths with synthetic DPU samples, registry and clients. Actual family binding and panel behavior remain unverified.",
           "previous_revision": {
-            "derived_from_commit": "d9ca23c51b88c38e3054e48b1da6d646bd568ff6",
-            "previous_bytes": 40558,
-            "previous_sha256": "9c0fe173f41f969da97abc0e8e67fce6119e513b8dd5583b1566b1a9a8e189d3",
-            "reason": "Check clipped pointer coverage and overlay scaling before the A650 background batch. Track publication independently of CPU presentation and count completed nonempty batches.",
-            "validation": "Crater host display and fence tests, mock A650 batch and IOSurface publication counts, CPU fallback pixel checks and pinned standalone scanout models. Physical timing remains unmeasured.",
+            "derived_from_commit": "52ef77877d6d58dacabac1da2c15abb08b1b5889",
+            "previous_bytes": 41497,
+            "previous_sha256": "92064ef58f5e52f9f85bf46333cd9669f752a81b9f4e0201b301991fd5b7fe32",
+            "reason": "Keep DPU cadence samples fresh while the frame timer is idle or the swap fence is blocked. Timestamp serial windows to detect missing observations.",
+            "validation": "Crater host replay of the gated timer with a synthetic 120 Hz counter, mock fences, reentrant wakeups, power cycles, delayed delivery and serial continuity checks. Device timing remains unverified.",
             "previous_revision": {
-              "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
-              "previous_bytes": 40463,
-              "previous_sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
-              "reason": "Keep the work-loop phase after a late copy, bound cursor composition area and invalidate stale flip state.",
-              "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
+              "derived_from_commit": "d9ca23c51b88c38e3054e48b1da6d646bd568ff6",
+              "previous_bytes": 40558,
+              "previous_sha256": "9c0fe173f41f969da97abc0e8e67fce6119e513b8dd5583b1566b1a9a8e189d3",
+              "reason": "Check clipped pointer coverage and overlay scaling before the A650 background batch. Track publication independently of CPU presentation and count completed nonempty batches.",
+              "validation": "Crater host display and fence tests, mock A650 batch and IOSurface publication counts, CPU fallback pixel checks and pinned standalone scanout models. Physical timing remains unmeasured.",
               "previous_revision": {
-                "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
-                "previous_bytes": 37624,
-                "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
-                "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
-                "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+                "derived_from_commit": "24b94c7a7650919127055f42b46f32858a7de9f7",
+                "previous_bytes": 40463,
+                "previous_sha256": "7267fc8db62c987362e928d30ba3eb79fe23c61fd71636906f166c017aa12595",
+                "reason": "Keep the work-loop phase after a late copy, bound cursor composition area and invalidate stale flip state.",
+                "validation": "Crater host display copy, cadence, DPU and mock Adreno batch suites. No physical frame-rate claim.",
                 "previous_revision": {
-                  "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
-                  "previous_bytes": 37447,
-                  "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
-                  "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
-                  "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+                  "derived_from_commit": "0ab3fc99a96baf13e1893cce8cd620aa4ba26a13",
+                  "previous_bytes": 37624,
+                  "previous_sha256": "a32a7c2688973a0ddf63076108ce41a6ebbe26413fae54cc58720cc50cde0398",
+                  "reason": "Gate faster work-loop ticks on two matching DPU counter samples. Leave the panel mode and page-flip policy alone.",
+                  "validation": "Host C11 cadence, deadline and DPU tests in tests/test_route_a_native_display.py. Kernel integration and physical scanout timing remain unverified.",
+                  "previous_revision": {
+                    "derived_from_commit": "ce40405869fef374eeefdb90aa04cddbcdfa1c15",
+                    "previous_bytes": 37447,
+                    "previous_sha256": "3725691f66e69c920721222080e25d19c4a86eec445c321ebb491f2fc514e21e",
+                    "reason": "Submit the up to four scanout rectangles around the pointer in one A650 job while preserving each IB and its cache events.",
+                    "validation": "Host C++17 display and submission paths with a mock ring, byte comparisons against standalone PM4 streams and timeout checks in tests/test_route_a_native_adreno_scanout.py. No hardware run."
+                  }
                 }
               }
             }
+          },
+          "previous_validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
+          "abi_reference": {
+            "repository": "https://github.com/lenzhang/UniXNU-xiaomipad8pro",
+            "commit": "10a5f74186b2c263a7a6c287e2112ed247dcf9bb",
+            "use": "Reference for macOS 27.3 function names, timing fields and units. Independent TB371FC implementation.",
+            "files": [
+              {
+                "path": "package/NativeGopDisplay/NativeGopDisplay.cpp",
+                "license": "GPL-2.0-or-later",
+                "bytes": 573578,
+                "sha256": "913252dfd77fbc29f06bbe50a84583601c67d69bbbcd2076ecd5013dd0471d65"
+              },
+              {
+                "path": "package/NativeGopDisplay/GopRefresh.h",
+                "license": "GPL-2.0-or-later",
+                "bytes": 4653,
+                "sha256": "1362d953b5e9517e11fbda611d132bdbe5c0239ff97543a10e6ccb8a2620d8a3"
+              },
+              {
+                "path": "docs/drivers/native-gop-display.md",
+                "bytes": 94615,
+                "sha256": "6e1537048fcbdd7bebb6fb480815a32afb3a41023e5d6f6488e5749735332f64"
+              }
+            ]
           }
-        },
-        "previous_validation": "QEMU tb371fc board: docs/ROUTE_A_MACOS_METAL_BUNDLE.md. Not run on the physical tablet.",
-        "abi_reference": {
-          "repository": "https://github.com/lenzhang/UniXNU-xiaomipad8pro",
-          "commit": "10a5f74186b2c263a7a6c287e2112ed247dcf9bb",
-          "use": "Reference for macOS 27.3 function names, timing fields and units. Independent TB371FC implementation.",
-          "files": [
-            {
-              "path": "package/NativeGopDisplay/NativeGopDisplay.cpp",
-              "license": "GPL-2.0-or-later",
-              "bytes": 573578,
-              "sha256": "913252dfd77fbc29f06bbe50a84583601c67d69bbbcd2076ecd5013dd0471d65"
-            },
-            {
-              "path": "package/NativeGopDisplay/GopRefresh.h",
-              "license": "GPL-2.0-or-later",
-              "bytes": 4653,
-              "sha256": "1362d953b5e9517e11fbda611d132bdbe5c0239ff97543a10e6ccb8a2620d8a3"
-            },
-            {
-              "path": "docs/drivers/native-gop-display.md",
-              "bytes": 94615,
-              "sha256": "6e1537048fcbdd7bebb6fb480815a32afb3a41023e5d6f6488e5749735332f64"
-            }
-          ]
         }
       }
     },
@@ -6840,6 +6847,21 @@
       }
     },
     {
+      "path": "tests/test_route_a_display_timing.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Run the extracted work-loop callbacks with synthetic timestamps and serial capture on a Crater CPU.",
+      "bytes": 12049,
+      "sha256": "6236f845ee6306675d59dd4c8fe52a4af3d4efd82705fb446730156435367f31",
+      "local_revision": {
+        "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
+        "previous_bytes": 11299,
+        "previous_sha256": "c4ac9165e1f124ba3701f7005cba936b5fa90c6e2e26e21c133e4fba3798429b",
+        "reason": "Check layer and copy records against the window timestamp, idle suppression and reset.",
+        "validation": "Run the extracted work-loop callbacks with synthetic timestamps and serial capture on a Crater CPU."
+      }
+    },
+    {
       "path": "tests/test_route_a_exclusive_edits.py",
       "sha256": "3ecda50c635a201d44887be079510717db2fee27e8d84efb4294fcb8b73a4560",
       "bytes": 14634,
@@ -7209,6 +7231,21 @@
           "reason": "Add one finite ordinary host lifecycle method to the unchanged existing harness: pending, partial and final automatic retirement; pure observer behavior; unissued-timestamp poison/ref retention; and completed last-fence retirement during exhaustion rejection.",
           "validation": "New lifecycle coverage is defined but has not been compiled or executed while preparing this candidate. Parent PR142 normal push CI48768880587 executed its three prior host methods; that result is preserved and is not reused as qualification of this follow-up."
         }
+      }
+    },
+    {
+      "path": "tests/test_route_a_native_adreno_scanout.py",
+      "component": "route-a-macos",
+      "source": "Project-owned source.",
+      "validation": "Compile the production display and A650 paths with host IOKit substitutes, a mock ring and the project PM4 encoder on a Crater CPU.",
+      "bytes": 21814,
+      "sha256": "948cdd6f3ae19f170a8b9a2f7e539c1363a0a446b54ce8f3e28a6026cf8697d1",
+      "local_revision": {
+        "derived_from_commit": "33d65cb43473ba2100c2d988ebc41cbe75922186",
+        "previous_bytes": 18073,
+        "previous_sha256": "1da4dbad61191714e2e44f910eb10bf564ba32ee82c357d7a605b23e8b4f81cd",
+        "reason": "Exercise the complete present() gate, separate descriptor and allocation bounds, segment rejection and copy costs by layer composition.",
+        "validation": "Compile the production display and A650 paths with host IOKit substitutes, a mock ring and the project PM4 encoder on a Crater CPU."
       }
     },
     {
@@ -8404,5 +8441,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 998
+  "file_count": 1000
 }

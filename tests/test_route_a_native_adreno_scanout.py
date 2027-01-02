@@ -30,13 +30,12 @@ def batch_program():
     begin = gpu.index("namespace {", gpu.index("/* Scanout copies:"))
     engine = display.index("    IOReturn engineCopy(")
     frame = display.index("    struct Frame {")
-    # Run the boot-framebuffer branch after DPU handling. At the ARM barrier
-    # check map lifetimes on the host. This harness cannot model ordering.
-    present = display.index("        Frame frame;", display.index("    unsigned present("))
-    body = display[present:display.index("\npublic:", present)].replace(
+    stats = display.index("    struct CopyCost {")
+    # Run present() including its flip gate. Check map lifetimes at the ARM barrier.
+    body = display[engine:display.index("\npublic:", engine)].replace(
         '__asm__ volatile("dsb sy" ::: "memory");', 'assert(!maps);')
     return r"""
-#include "MobileFramebufferCopy.h"
+#include "MobileFramebufferDpuFlip.h"
 #include "NativeAdrenoScanout.h"
 #include <cassert>
 #include <cstring>
@@ -44,6 +43,10 @@ def batch_program():
 using IOReturn = int;
 enum { kIOReturnSuccess, kIOReturnTimeout, kIOReturnNotReady, kIOReturnBadArgument, kIOReturnUnsupported };
 static unsigned publishes, submits, waits, maps;
+static unsigned mapCalls, prepares, segments, completes;
+using IOByteCount = uint64_t;
+using addr64_t = uint64_t;
+constexpr int kIOMemoryMapperNone = 0;
 static size_t publishedBytes;
 static bool late, refusePublish;
 enum { kIOMapAnywhere=1, kIOMapReadOnly=2, kLayers=4, kPatchPixels=256*256 };
@@ -57,7 +60,18 @@ struct IOMemoryMap {
 struct IOMemoryDescriptor {
     size_t size;
     IOMemoryMap *mapping=nullptr;
+    size_t getLength() {return size;}
+    int prepare() {++prepares; return kIOReturnSuccess;}
+    void complete() {++completes;}
+    void retain() {assert(false);}
+    addr64_t getPhysicalSegment(IOByteCount offset, IOByteCount *length, int) {
+        ++segments;
+        assert(offset < size);
+        *length = size - offset - 1; // Fragmented final byte must still reject the flip.
+        return 0xd0000000;
+    }
     IOMemoryMap *map(unsigned flags) {
+        ++mapCalls;
         assert(!late && flags==(kIOMapAnywhere|kIOMapReadOnly));
         if (mapping) ++maps;
         return mapping;
@@ -67,10 +81,11 @@ struct IOMemoryDescriptor {
 struct IOSurface {
     IOMemoryDescriptor *memory;
     uint32_t width, height, stride, format, seed;
+    size_t allocation=0, offset=0;
 };
 static IOMemoryDescriptor *surface_memory(IOSurface *s) {return s->memory;}
-static size_t surface_size(IOSurface *s) {return s->memory->size;}
-static size_t surface_offset(IOSurface *) {return 0;}
+static size_t surface_size(IOSurface *s) {return s->allocation ? s->allocation : s->memory->size;}
+static size_t surface_offset(IOSurface *s) {return s->offset;}
 static uint32_t surface_stride(IOSurface *s) {return s->stride;}
 static uint32_t surface_width(IOSurface *s) {return s->width;}
 static uint32_t surface_height(IOSurface *s) {return s->height;}
@@ -79,7 +94,8 @@ static uint32_t surface_lock_seed(IOSurface *s) {return s->seed;}
 static uint32_t surface_unlock_seed(IOSurface *s) {return s->seed;}
 static uint64_t native_gpu_work_count() {return 1;}
 static void *IOMallocData(size_t) {assert(false); return nullptr;}
-static uint64_t mach_absolute_time() {return 1;}
+static uint64_t copyTicks=1000;
+static uint64_t mach_absolute_time() {static uint64_t now; return now+=copyTicks;}
 static void absolutetime_to_nanoseconds(uint64_t t, uint64_t *ns) {*ns=t;}
 #define IOLog(...) ((void)0)
 static uint32_t page[1024];
@@ -143,6 +159,14 @@ struct Ring {
 struct {bool published; int lock; unsigned output_bits; Vm *vm; Ring *submit; Clock clock;} g={true,0,40,&vm,&ring,{}};
 """ + gpu[begin:gpu.index("/* The GPU stopped for good", begin)] + r"""
 struct Display {
+    Tb371fcDpuState dpu{};
+    IOMemoryDescriptor *dpuActiveMem=nullptr;
+    static const Tb371fcDpuOps &dpuOps() {static const Tb371fcDpuOps ops{}; return ops;}
+    void retirePreviousDpuSurface() {}
+    bool hasPendingRetiredDpuSurface() {return false;}
+    void queueRetiredDpuSurface(IOMemoryDescriptor *) {assert(false);}
+    uint32_t rateLimit=120;
+    uint64_t interval=1000;
     IOMemoryDescriptor *panelMemory;
     uint32_t width=64,height=32,panelStride=256;
     IOMemoryMap *panel=nullptr;
@@ -158,9 +182,8 @@ struct Display {
         else memcpy(&value, &targets[(offset-96)/16], sizeof value);
         return value;
     }
-""" + display[frame:display.index("    static bool dpuRead32(", frame)] + display[engine:display.index("    unsigned present(", engine)] + r"""
-    unsigned present(unsigned enabled) {
-""" + body + r"""
+""" + display[stats:display.index("    void resetWindow(", stats)] + display[
+        frame:display.index("    static bool dpuRead32(", frame)] + body + r"""
 };
 
 static void test_patch_fallback() {
@@ -206,7 +229,9 @@ static void test_patch_fallback() {
     assert(submits==before+2 && waits==waited+2 && publishes==cleaned+2);
     ++surface.seed;
     late=true;
+    copyTicks=1500;
     assert(d.present(3)==1 && d.late==1 && !d.lastShown && !maps);
+    copyTicks=1000;
     assert(submits==before+3 && waits==waited+3 && publishes==cleaned+3);
     late=false;
     assert(d.present(3)==3 && d.patched==2 && !maps);
@@ -262,6 +287,68 @@ static void test_patch_fallback() {
     assert(pixels[5*64+63]==background[5*64+59]);
     assert(d.present(2)==3 && d.unchanged==1 && !maps);
     assert(submits==batches && waits==fences && publishes==cleaned+8);
+    const auto &s=d.windowLayers;
+    assert(s.single==1 && s.multi==d.presents-1 && s.pointer==s.multi && s.bgra==d.presents);
+    assert(!s.full && !s.candidates && s.otherCopy.attempts==1);
+    assert(s.pointerCopy.attempts==s.multi-1 && s.pointerCopy.over==1);
+    assert(s.pointerCopy.ticks==1000*s.pointerCopy.attempts+500);
+    d.surfaces[1]=nullptr;
+    d.surfaces[2]=&cursor;
+    d.sources[2]=d.sources[1];
+    d.targets[2]=d.targets[1];
+    assert(d.present(4)==5 && s.multi==s.pointer+1 && s.multiCopy.attempts==1);
+    d.surfaces[0]=d.surfaces[2]=nullptr;
+    assert(!d.present(0) && s.otherCopy.attempts==1);
+    assert(!prepares && !segments);
+}
+
+static void test_flip_bounds_and_stats() {
+    constexpr unsigned bytes=256*32, offset=64;
+    IOMemoryDescriptor panel{bytes}, base{bytes+offset};
+    IOSurface surface{&base,64,32,256,0x42475241,1,bytes+offset,offset};
+    Display d{};
+    d.panelMemory=&panel;
+    d.surfaces[0]=&surface;
+    d.sources[0]=d.targets[0]={0,0,64,32};
+    const unsigned before=mapCalls;
+    const auto &s=d.windowLayers;
+    assert(d.present(1)==1 && d.present(1)==1);
+    assert(s.single==2 && s.full==2 && s.offset==2 && s.candidates==2);
+    assert(s.candidateCopy.attempts==1 && s.candidateCopy.us()==1 && !s.candidateCopy.over);
+    assert(!prepares && !segments && mapCalls==before);
+
+    d.dpu.active=true;
+    d.dpu.panel_width=64;
+    d.dpu.panel_height=32;
+    // Identical seeds take the unchanged path after classification and flip preflight.
+    --surface.allocation;
+    assert(d.present(1)==1 && s.badLength==1);
+    ++surface.allocation;
+    --base.size;
+    assert(d.present(1)==1 && s.badLength==2);
+    ++base.size;
+    surface.offset=UINT64_MAX-3;
+    assert(d.present(1)==1 && s.badOffset==1);
+    surface.offset=1;
+    assert(d.present(1)==1 && s.badOffset==2);
+    surface.offset=offset;
+    surface.height=0x1000020; // stride * height wraps to 8192 in 32 bits.
+    assert(d.present(1)==1 && s.badLength==3 && s.candidates==2);
+    d.rateLimit=0;
+    assert(d.present(1)==1 && !prepares && !segments && s.badLength==3);
+    surface.height=32;
+    assert(d.present(1)==1 && prepares==1 && segments==1 && completes==1 && mapCalls==before);
+    assert(!d.dpu.flips_committed && s.candidates==2);
+
+    d.rateLimit=120;
+    IOMemoryDescriptor halfBuffer{2*bytes+offset};
+    IOSurface half{&halfBuffer,64,32,512,0x52476841,1,halfBuffer.size,offset};
+    d.surfaces[0]=&half;
+    copyTicks=2000;
+    late=true;
+    assert(d.present(1)==1 && d.late==1 && !d.lastShown);
+    assert(s.rgha==1 && s.halfCopy.attempts==1 && s.halfCopy.over==1 && s.halfCopy.us()==2);
+    assert(prepares==1 && segments==1 && mapCalls==before);
 }
 
 int main() {
@@ -326,6 +413,8 @@ int main() {
     g.clock={};
     gScanout={};
     test_patch_fallback();
+    gScanout={};
+    test_flip_bounds_and_stats();
     return 0;
 }
 """
