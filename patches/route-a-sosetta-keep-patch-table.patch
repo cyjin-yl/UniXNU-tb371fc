@@ -1,0 +1,35 @@
+diff --git a/crates/sosetta-cli/src/cache_trim.rs b/crates/sosetta-cli/src/cache_trim.rs
+index 747f9de..bc41a5e 100644
+--- a/crates/sosetta-cli/src/cache_trim.rs
++++ b/crates/sosetta-cli/src/cache_trim.rs
+@@ -1910,6 +1910,7 @@ pub fn cmd_cache_seal(args: &[String]) -> Result<i32, String> {
+     let mut output_path: Option<PathBuf> = None;
+     let mut report_path: Option<PathBuf> = None;
+     let mut threads: usize = 1;
++    let mut keep_patch_table = false;
+ 
+     let mut i = 0;
+     while i < args.len() {
+@@ -1927,6 +1928,7 @@ pub fn cmd_cache_seal(args: &[String]) -> Result<i32, String> {
+                     .filter(|&n| n >= 1)
+                     .ok_or_else(|| format!("invalid --threads value (must be >= 1): {raw}"))?;
+             }
++            "--keep-patch-table" => keep_patch_table = true,
+             other => return Err(format!("unknown cache-seal argument: {other}")),
+         }
+         i += 1;
+@@ -1993,11 +1995,12 @@ pub fn cmd_cache_seal(args: &[String]) -> Result<i32, String> {
+         clear.entry(name).or_default().push((at, at + (end - start)));
+     }
+ 
+-    // The patch table serves only a file on disk that replaces an image of the cache.
++    // dyld needs the patch table where an image replaces another one: a file on disk, and in every Mac Catalyst process the
++    // /System/iOSSupport twin of a macOS image. A small root without such programs saves the space.
+     let patch_hdr = read_exact_at(&cache.files[&cache.main_name], 0x98, 16)?;
+     let patch_addr = le_u64(&patch_hdr, 0)?;
+     let patch_size = le_u64(&patch_hdr, 8)?;
+-    if patch_size > 0 {
++    if patch_size > 0 && !keep_patch_table {
+         let (name, at) = cache.locate(patch_addr)?;
+         clear.entry(name).or_default().push((at, at + patch_size));
+     }

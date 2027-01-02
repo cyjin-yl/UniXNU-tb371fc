@@ -57,7 +57,7 @@ C=$(dirname $W/dsc/*/dyld_shared_cache_arm64e)
 python3 $T/cache_plan.py $C/dyld_shared_cache_arm64e $W/plan.json $W/images.txt; mapfile -t I < $W/images.txt
 $SOSETTA cache-translate --cache $C/dyld_shared_cache_arm64e "${I[@]}" --threads 10 --apply-pauth --leave-unproven-pac \
   --preserve-unsealed-fips --pacga-policy qarma5-svc-v1 --pacga-kernel $KERNEL --output-dir $W/cout --report $W/cache-code.json
-$SOSETTA cache-seal --cache $C --translated $W/cout --plan $W/plan.json --output $W/cache --report $W/cache.json
+$SOSETTA cache-seal --cache $C --translated $W/cout --plan $W/plan.json --output $W/cache --report $W/cache.json --keep-patch-table
 ```
 
 **检查**：27.3 有 4142 个映像，4140 个进入计划。两个 `libcorecrypto` 变体有意略去。

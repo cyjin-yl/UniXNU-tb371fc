@@ -4,15 +4,20 @@
 
 目标：新的 256 GB 卡上跑完整的 macOS 27.3，首次启动走 Apple 的设置助理（账户由用户自己建），全部外设可用。
 
-## 现在到哪了
+## 现在到哪了（`v81` + `out7`，真机）
 
-- **真机上看到的**（根卷 `out5`、内核 `v77`）：**Apple 设置助理的第一页"语言选择"出来了**（用户亲眼确认）。Wi-Fi 自动连上，`WindowServer` 正常画图。
-  选择语言有效（`zh-Hans` 已保存），**但之后又回到语言页**：`SetupAssistantSpringboard` 报 `Failed to create SetupUserSession` 后退出，`loginwindow` 重来。原因未查清，这是当前第一要务。动画慢：大纹理分配失败，线程在等显存（`tb371fc-gpu-pool=256`）。
+- **Apple 设置助理走到了建账户**（用户确认）。账户已建，但**密码没有存下来**，登录窗口进不去，原因见下面第 0 条。
+- **用户的账户已经在 `tb371fc-macos-data` 里：不截屏，不重写数据分区，不在日志和文档里写账户名。**
 - 原因和每个坑：[ROUTE_A_FULL_ROOT_FIRST_STARTS.md](ROUTE_A_FULL_ROOT_FIRST_STARTS.md)。
   从 IPSW 构建：[ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md](ROUTE_A_BUILD_MACOS_27_3_FROM_IPSW.md)。
 
 ## 下一步（按顺序）
 
+0. **让用户能登录。** 系统要先在安全芯片里建凭据，失败后连普通密码也放弃（`opendirectoryd` 日志：`Failed to create first SEP credential`）。
+   - 现有账户：给它的 `AuthenticationAuthority` 加 `;DisabledTags;SecureToken`（macOS 自带的设置），再设密码。**已问用户能否先设临时密码，等答复，没有答复不要做。**
+   - 以后的账户：`no_sep_credential.py` 改 `PlistFile`，转换后放进根卷（做 `out9`，基于 `out8`）。还没有启动过。
+   - `out8`（工作站，已签名，差异在 `delta8/`，360 MiB）恢复了共享缓存的补丁表，小组件和所有 Catalyst 程序都要它。还没有装到卡上。
+   - 占满一个核的 `PerfPowerServices`：见坑表，还没有解决。
 1. **选完语言后的黑屏已过**（真机，`v80` + `out7`，日志）：设置助理通过了安全检查，`applicationDidFinishLaunching`，语言 zh-Hans，列出 257 个国家和地区，在检查更新和网络。屏幕上看到什么还要用户确认。
    原因和改法：它用 `aks_fv_sidp_status`（`IOService:/IOResources/AppleKeyStore`，选择子 0x54，操作 0x1a）问安全芯片；没有这个节点时库返回笼统错误，它就弹"需要修复安全状态"并永远等待，提示框被它自己的黑色遮罩盖住。
    `package/Tb371fcKeyStore/NoKeyStore.cpp`（启动参数 `tb371fc-no-keystore=1`）提供这个节点：0 号"打开连接"成功，这一问答 `kIOReturnUnsupportedMode`（本板没有这种保护），其余一律拒绝并记下谁问了什么。

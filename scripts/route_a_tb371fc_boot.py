@@ -171,7 +171,11 @@ def make_adt(seed, *, native_gicv3=False, native_devices=False, memory_map=(), r
         node("options"),
         node("product", [("product-name", b"Lenovo TB371FC\0" if hardware
                           else b"QEMU TB371FC primary CPU probe\0"),
-                         ("model", b"lenovo,tb371fc\0")]),
+                         ("model", b"lenovo,tb371fc\0"),
+                         # MobileGestalt's descriptions of the product and the board. Without "sub-product-type" apsd ends with an
+                         # exception again and again, and Setup Assistant waits for it forever. Names of our own, as above.
+                         *([("product-description", b"Lenovo TB371FC\0"), ("sub-product-type", b"TB371FC1,1\0"),
+                            ("unique-model", b"TB371FCAP\0")] if hardware else [])]),
         node("arm-io", [("device_type", b"qcom,sm8250\0"),
                         ("ranges", struct.pack("<QQQ", 0, SOC_BASE, SOC_SIZE))], [
             # The legacy ArmCpu provider owns /intc. Native XNU owns /gic and
