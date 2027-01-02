@@ -7887,8 +7887,8 @@
     },
     {
       "path": "package/QcaWifi/Host.h",
-      "sha256": "0a15a84ca1217825e1d3df9f2ef444ee7216959d13a3eb81d790189654254522",
-      "bytes": 4290,
+      "sha256": "11f460371faf561e400f509eefe228bc52e3eae4e48b40517a9fd06b9be88d0b",
+      "bytes": 4425,
       "component": "route-a-macos"
     },
     {
@@ -7899,8 +7899,8 @@
     },
     {
       "path": "package/QcaWifi/Shim.c",
-      "sha256": "face95265d15bbfd2dc0077dd0546ed1f88e430acd70e33019599dc0a881ef28",
-      "bytes": 39804,
+      "sha256": "21bc5714cb115460fdca84b1bb621188d0235071bd096a1f014c217bfbb3c00a",
+      "bytes": 39864,
       "component": "route-a-macos"
     },
     {
