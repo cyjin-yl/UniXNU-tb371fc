@@ -44,9 +44,27 @@ Every complete reset-to-enable sequence in those snapshots lacked
 LE Set Random Address (`0x2005`). Bluetooth Core 5.4, Vol 4, Part E,
 [§7.8.11](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-54/out/en/host-controller-interface/host-controller-interface-functional-specification.html)
 specifies `0x12` for this address type when the random address is
-uninitialized. To isolate this condition, check the completion of
-`0x2005` and repeat the same scan on this controller. Keep the
-controller status separate from the daemon's [restart reason 718](../package/QcaBluetooth/README.md#tablet-le-scan-startup).
+uninitialized. The daemon reported [restart reason 718](../package/QcaBluetooth/README.md#tablet-le-scan-startup).
+
+An independent arm64 program opened the idle controller exclusively
+between two daemon runs. On each trial it reset the controller, cleared
+the LE event mask to suppress reports, optionally set a fresh non-resolvable
+private address and submitted the same parameters and enable flags.
+Each command completed with one available command credit.
+
+| Trial | Set Random Address | Set Scan Parameters | Enable | Immediate disable |
+|---|---|---|---|---|
+| 1 | omitted | `00` | `12` | — |
+| 2 | `00` | `00` | `00` | `00` |
+| 3 | `00` | `00` | `00` | `00` |
+| 4 | omitted | `00` | `12` | — |
+
+The program reset the controller once more and closed the port.
+The next daemon runs reproduced `12`. This isolates the missing
+address initialization for the captured request. The [controller
+model test](../tests/test_route_a_bluetooth_model.py) repeats the
+four trials over a local socket pair. Extended scans still receive
+the model's fixed reply.
 
 ## Interrupts
 

@@ -19,7 +19,7 @@ STATES = bytes.fromhex("ffffffffff030000")
 STORE = {
     0x0c01, 0x0c05, 0x0c13, 0x0c16, 0x0c18, 0x0c1a, 0x0c1c, 0x0c1e, 0x0c20, 0x0c22, 0x0c24, 0x0c26, 0x0c28, 0x0c2f, 0x0c31, 0x0c33, 0x0c35,
     0x0c3a, 0x0c3f, 0x0c43, 0x0c45, 0x0c47, 0x0c49, 0x0c52, 0x0c56, 0x0c59, 0x0c5b, 0x0c5e, 0x0c63, 0x0c6d, 0x0c7a, 0x0c7c, 0x0c80, 0x0c84,
-    0x080f, 0x0402, 0x0403, 0x2001, 0x2005, 0x2006, 0x2008, 0x2009, 0x200a, 0x200b, 0x200c, 0x2010, 0x2011, 0x2012, 0x2024, 0x2027,
+    0x080f, 0x0402, 0x0403, 0x2001, 0x2006, 0x2008, 0x2009, 0x200a, 0x2010, 0x2011, 0x2012, 0x2024, 0x2027,
     0x2028, 0x2029, 0x202d, 0x202e, 0x2031, 0x2035, 0x2036, 0x2037, 0x2038, 0x2039, 0x203c, 0x203d, 0x2040, 0x2041, 0x2042, 0x204e, 0x2055,
     0x2074,
 }
@@ -63,6 +63,37 @@ class Controller:
     def __init__(self, stream, verbose):
         self.stream, self.verbose, self.data = stream, verbose, b""
         self.address, self.patched, self.file, self.unknown = bytes.fromhex("ad5a00000000"), 0, b"", set()
+        self.reset_scan()
+
+    def reset_scan(self):
+        self.random_address_set = False
+        self.scan_address_type = 0
+        self.scanning = False
+
+    def legacy_scan(self, code, data):
+        """Legacy HCI scan state observed on QCA6390. Keep no random address bytes."""
+        if code == 0x2005:
+            if len(data) != 6:
+                return 0x12
+            if self.scanning:
+                return 0x0c
+            self.random_address_set = True
+        elif code == 0x200b:
+            if len(data) != 7:
+                return 0x12
+            if self.scanning:
+                return 0x0c
+            kind, interval, window, own, policy = struct.unpack("<BHHBB", data)
+            if kind > 1 or not 4 <= window <= interval <= 0x4000 or own > 3 or policy > 3:
+                return 0x12
+            self.scan_address_type = own
+        else:  # LE Set Scan Enable, Core Vol 4 Part E section 7.8.11
+            if len(data) != 2 or data[0] > 1 or data[1] > 1:
+                return 0x12
+            if data[0] and self.scan_address_type in (1, 3) and not self.random_address_set:
+                return 0x12
+            self.scanning = bool(data[0])
+        return 0
 
     def read(self, size):
         while len(self.data) < size:
@@ -108,7 +139,12 @@ class Controller:
             self.address = data[::-1]
             self.complete(code)
         elif code == 0x0c03:
+            if data:
+                return self.complete(code, b"\x12")
+            self.reset_scan()
             self.complete(code)
+        elif code in (0x2005, 0x200b, 0x200c):
+            self.complete(code, bytes((self.legacy_scan(code, data),)))
         elif code == 0x1002:
             self.complete(code, b"\0" + self.supported())
         elif code == 0x1004:

@@ -70,6 +70,34 @@ class BluetoothModelTest(unittest.TestCase):
                 self.assertEqual(self.ask(parameters, bytes.fromhex(config)), b"\0")
                 self.assertEqual(self.ask(enable, bytes.fromhex(start)), b"\0")
 
+    def test_tablet_passive_scan_after_reset(self):
+        parameters = bytes.fromhex("00e00130000100")
+        for initialize in (False, True, True, False):
+            self.assertEqual(self.ask(0x0c03), b"\0")
+            self.assertEqual(self.ask(0x2001, bytes(8)), b"\0")
+            if initialize:
+                self.assertEqual(self.ask(0x2005, bytes(range(6))), b"\0")
+            self.assertEqual(self.ask(0x200b, parameters), b"\0")
+            self.assertEqual(self.ask(0x200c, b"\1\1"), b"\0" if initialize else b"\x12")
+            if initialize:
+                self.assertEqual(self.ask(0x2005, bytes(range(6))), b"\x0c")
+                self.assertEqual(self.ask(0x200b, parameters), b"\x0c")
+            self.assertEqual(self.ask(0x200c, b"\0\0"), b"\0")
+
+    def test_rejected_scan_commands_leave_address_state_intact(self):
+        self.assertEqual(self.ask(0x200b, bytes.fromhex("00100008000300")), b"\0")
+        self.assertEqual(self.ask(0x2005, bytes(5)), b"\x12")
+        self.assertEqual(self.ask(0x200b, b""), b"\x12")
+        self.assertEqual(self.ask(0x200b, bytes.fromhex("00080010000000")), b"\x12")
+        self.assertEqual(self.ask(0x200c, b"\1\0"), b"\x12")
+        self.assertEqual(self.ask(0x2005, bytes(range(6))), b"\0")
+        self.assertEqual(self.ask(0x200c, b"\1\2"), b"\x12")
+        self.assertEqual(self.ask(0x0c03, b"\0"), b"\x12")
+        self.assertEqual(self.ask(0x200c, b"\1\0"), b"\0")
+        self.assertEqual(self.ask(0x0c03), b"\0")
+        self.assertEqual(self.ask(0x200b, bytes.fromhex("00100008000200")), b"\0")
+        self.assertEqual(self.ask(0x200c, b"\1\0"), b"\0")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3907,9 +3907,16 @@
     },
     {
       "path": "scripts/route_a_first_light/bluetooth_model.py",
-      "sha256": "03bb548602a02b6b49b0db17e7ecf39e2ff9d6bce816e7addbd52bce632e1685",
-      "bytes": 9416,
-      "component": "route-a-macos"
+      "sha256": "8d347d2a3580a7fb37c3605543c171f9254ffad3a4c719c5361eb62cb67c2c96",
+      "bytes": 10811,
+      "component": "route-a-macos",
+      "local_revision": {
+        "derived_from_commit": "e9dc4a8afb37cd3e34bcf129a6d608f1857d1a00",
+        "previous_bytes": 9416,
+        "previous_sha256": "03bb548602a02b6b49b0db17e7ecf39e2ff9d6bce816e7addbd52bce632e1685",
+        "reason": "Model legacy LE scan enable rejection when the host requests a random address after HCI Reset without initializing it.",
+        "validation": "Six Bluetooth model and driver tests passed with Clang on VM100. The socket-pair test reproduces four trials from owner-smc-05. Extended scan commands retain fixed model replies."
+      }
     },
     {
       "path": "scripts/route_a_first_light/boot_progress.c",
@@ -8120,21 +8127,28 @@
     },
     {
       "path": "package/QcaBluetooth/README.md",
-      "sha256": "be9cbbe02ac61667b0fa65b1bcc4a6e984b7947aa45129d96c65bcb06e6b0416",
-      "bytes": 8216,
+      "sha256": "7e14b1b74ce7ae8a4c49fd47925516e497bbfea542c7f963baf51b1ed19370f0",
+      "bytes": 8513,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
-        "previous_bytes": 4844,
-        "previous_sha256": "0d927cac45dd2fb15b29af28d9480acfe81adf4959e36ca55c91e54fc70653d7",
-        "reason": "Document interrupt and IBS operation, the read-only UART history and comparison of QEMU and real LE scan responses.",
-        "validation": "Cross-check opcode families against Bluetooth Core Vol 4 Part E, the model socket exchange and driver snapshot tests.",
+        "derived_from_commit": "e9dc4a8afb37cd3e34bcf129a6d608f1857d1a00",
+        "previous_bytes": 8216,
+        "previous_sha256": "be9cbbe02ac61667b0fa65b1bcc4a6e984b7947aa45129d96c65bcb06e6b0416",
+        "reason": "Describe the legacy scan state and link the controlled physical QCA6390 replay.",
+        "validation": "Six Bluetooth model and driver tests passed with Clang on VM100. The socket-pair test reproduces four trials from owner-smc-05. Extended scan commands retain fixed model replies.",
         "previous_revision": {
-          "derived_from_commit": "262901625007e1a6e71caed159c9d628a5cecd77",
-          "previous_bytes": 3958,
-          "previous_sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
-          "reason": "Record firmware, UART and repeated LE scan restarts on the physical QCA6390.",
-          "validation": "Reviewed the macOS 27.3 service state, controller version and the final LE scan messages at exit on owner-smc-01."
+          "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+          "previous_bytes": 4844,
+          "previous_sha256": "0d927cac45dd2fb15b29af28d9480acfe81adf4959e36ca55c91e54fc70653d7",
+          "reason": "Document interrupt and IBS operation, the read-only UART history and comparison of QEMU and real LE scan responses.",
+          "validation": "Cross-check opcode families against Bluetooth Core Vol 4 Part E, the model socket exchange and driver snapshot tests.",
+          "previous_revision": {
+            "derived_from_commit": "262901625007e1a6e71caed159c9d628a5cecd77",
+            "previous_bytes": 3958,
+            "previous_sha256": "56907ed822f5399766579cfb21a39777f49163ddaa0b38c14bae3f9b6cee7fd3",
+            "reason": "Record firmware, UART and repeated LE scan restarts on the physical QCA6390.",
+            "validation": "Reviewed the macOS 27.3 service state, controller version and the final LE scan messages at exit on owner-smc-01."
+          }
         }
       }
     },
