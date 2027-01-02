@@ -118,6 +118,13 @@ mounted state after login. The registration sequence is still open.
 The relationship between the user agent crash, the timeout and
 Apple Account sign-in is unresolved.
 
+On `owner-smc-05` the `/.vol/<device>/2` and `/.vol/<device>/@`
+lookups both returned the requested device and inode 2 for each of the
+two volumes. `/private`, `/Library` and `/System/Library/Caches` matched
+their respective Data paths by device and inode. Following `..` from
+each returned the corresponding parent on the system volume.
+The user `ctkd` job still reported signal 6 at run 16.
+
 ### Planned
 
 1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.

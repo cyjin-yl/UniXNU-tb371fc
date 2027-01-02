@@ -503,7 +503,24 @@ own DPU counter, generated declarations and registry checks. Validation here
 covers synthetic host callbacks and family responses, arm64 kernel object
 relocations against a synthetic class and an Objective-C compile with
 declaration stubs. Actual family binding, SDK linkage, desktop reports and
-performance on the panel remain unverified.
+performance on the panel require separate measurements.
+
+### Tablet refresh control
+
+On 2027-01-03 (UTC+8), `owner-smc-05` used the earlier display driver
+with `tb371fc-display-hz=144`. The signed arm64 display probe ran on the
+tablet in the logged-in session. The mobile framebuffer exposed none
+of the three timing properties queried above. Core Graphics returned
+2944 × 1840 at 60.0000 Hz. AppKit reported a maximum of 60 Hz at 2×,
+with both intervals 16.6667 ms. `CADisplayLink` reported the same
+duration and target spacing.
+
+The probe ran from 369843564 to 379844964 µs on the Mach clock.
+Its 599 completed intervals measured 60.000 Hz, 45.170 Hz for the
+slowest 1%, p50/p95/p99 of 16.665/16.727/16.823 ms and a maximum
+of 38.950 ms. The two overlapping driver windows ended at 372477783
+and 382495627 µs. Each counted 1,202 DPU scans in about 10.018 s
+and zero swaps. This probe schedules callbacks without drawing.
 
 ### AppKit glass window on the tablet
 
@@ -552,6 +569,12 @@ Six contiguous DPU counter deltas captured during this series measured
 AppKit callback ceiling. Their low rates changed order on the reverse
 pass. Distinct images on the panel and their 1% low still need the
 [frame-ID measurement](#measuring-high-refresh-scanout-on-tb371fc).
+
+After an orderly restart from the unlocked desktop, `owner-smc-05`
+completed one visible grouped run immediately after automatic login.
+The 900 intervals measured 59.934 Hz, low 46.874 Hz, p50 16.668 ms,
+p99 16.951 ms and maximum 34.772 ms. All callbacks began before
+their target time.
 
 
 ## Touch and the keyboard cover

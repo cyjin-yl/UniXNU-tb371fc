@@ -294,3 +294,9 @@ full-file checksum matched and all four CRC and timeout counters
 were zero on each pass. The `owner-smc-03` macOS boot logged one
 command without a completion bit. The recovery readings describe
 the controller after reinitialization. The shutdown waveform is open.
+
+Two more recovery restarts and three orderly `owner-smc-04` restarts
+raised the total to 19. All five first probes and full reference reads
+passed with the same settings and zero CRC errors or timeouts. The
+three `owner-smc-04` startups counted 1, 1 and 0 commands without the
+completion bit. The following `owner-smc-05` startup counted 1.

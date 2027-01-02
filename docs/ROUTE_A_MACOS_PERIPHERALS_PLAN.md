@@ -15,7 +15,7 @@ Updated on 2027-01-03.
 | Wi-Fi | `ath11k` QCA6390 | Tablet. macOS reports Wi-Fi on `en2`. The new relay recovers after a radio cycle and the updated root obtains a default route. Two boots each logged three successful disassociation requests before stabilizing. | Identify the cause of the startup disassociations and test the Settings interface |
 | Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark (QEMU, 2026-12-31). macOS's display sleep switches the light off; the key or a touch wakes the display, and the lock screen can be unlocked (QEMU, 2026-12-31). No sleep of the machine: nothing could wake it | PSCI suspend with the key as wake source |
 | Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
-| Bluetooth | `hci_uart` QCA6390, UART6 | The QEMU model starts the stack. The tablet loads firmware for chip `0x400a0200`, ROM `0x200` and exposes `/dev/cu.BLTH`. On `owner-smc-01` the daemon repeatedly restarts at LE scan startup. [Failure sequence](../package/QcaBluetooth/README.md#tablet-le-scan-startup) | Trace the scan request and controller completion, then verify sustained power-on and pairing |
+| Bluetooth | `hci_uart` QCA6390, UART6 | The QEMU model starts the stack. The tablet loads firmware for chip `0x400a0200`, ROM `0x200` and exposes `/dev/cu.BLTH`. On `owner-smc-05` the controller [rejects LE Scan Enable](#qca6390-scan-enable-on-the-tablet) with `0x12`. | Verify random address setup, sustained power-on and pairing |
 | Cover switch | `0081`, `0082` | Written; protocol tested against a made-up DSP only (`package/MacSensors`) | The tablet's sensor files in the root; sleep on closing, once the machine can sleep |
 | Speakers, microphones | `0013`, `0014`, `q6afe`, LPASS macros, WCD938x | On the tablet the default input and output both report two channels at 48 kHz. `afplay` completed two seconds of silent 16-bit stereo PCM with status 0. | Audible output and microphone capture |
 | Motion, light, compass | `hexagonrpcd`, `libssc` | Base written: `package/QcomDsp`, host test only | QRTR over GLINK, the DSP's file server, SSC |
@@ -28,6 +28,25 @@ Updated on 2027-01-03.
 | NPU | `npu/` | Missing | After the desktop; Core ML has no public backend interface |
 
 Parts that share a base: ADSP, SLPI and CDSP all need the same three things (loading a signed image through PAS, shared memory with GLINK, and QRTR or APR on top). The first two are in `package/QcomDsp`.
+
+## QCA6390 scan enable on the tablet
+
+On macOS 27.3 `owner-smc-05`, two separate snapshots of
+[`kern.tb_bt_hci`](../package/QcaBluetooth/README.md#comparing-le-scan-startup)
+each contained three successive scan failures. The controller accepted
+LE Set Scan Parameters (`0x200b`, `00 e0 01 30 00 01 00`) for passive
+scanning with a 300 ms interval, a 30 ms window and own address type
+`0x01`. LE Set Scan Enable (`0x200c`, `01 01`) returned Command Complete
+with one command credit and status `0x12`. The UART closed with zero
+unread bytes. By launchd run 46 both advertising report counts were zero.
+
+Every complete reset-to-enable sequence in those snapshots lacked
+LE Set Random Address (`0x2005`). Bluetooth Core 5.4, Vol 4, Part E,
+[§7.8.11](https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-54/out/en/host-controller-interface/host-controller-interface-functional-specification.html)
+specifies `0x12` for this address type when the random address is
+uninitialized. To isolate this condition, check the completion of
+`0x2005` and repeat the same scan on this controller. Keep the
+controller status separate from the daemon's [restart reason 718](../package/QcaBluetooth/README.md#tablet-le-scan-startup).
 
 ## Interrupts
 

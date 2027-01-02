@@ -115,6 +115,23 @@ USB 模块加载，`PerfPowerServices` 同一进程 211 秒内从 6.22 增至 10
 [六轮 AppKit 实测](ROUTE_A_MACOS_METAL_BUNDLE.md#appkit-glass-window-on-the-tablet)
 均成功。测试结束后在确认屏幕仍解锁时正常重启。
 
+### 2027-01-03 的蓝牙和显示对照
+
+第二次经 `macos` 入口启动 `owner-smc-04`，94 秒采样时已进入用户会话。
+随后以单次菜单项启动 `owner-smc-05`。集合 SHA-256 为
+`3405492f53bc756245838a739e127a6b0445122817f1a955d33a29c29bc6204c`，
+启动镜像为 `8bbfa5ac2849c4d7d051d4e5a80865ee4171899b64b5ab33a4e80db4b6d76d80`。
+这次保留 `04` 的显示和电源驱动，加入 `9395fd7` 的蓝牙传输修复与诊断。
+从菜单选择开始到第 96 秒，系统已自动进入可交互桌面。
+累计八次无人输入登录，确认时间在 94 至 98 秒之间。
+
+`en2` 已取得地址。YPC 索引读取成功 12 次，结束 1 次，拒绝和未知命令均为零。
+一次 `tsens0=0` 时 `cpu_mc=-1`，有效键数降为 11。后续采样恢复到
+`tsens0=0xffff`，CPU 62.5 °C，GPU 44.2 °C，键数 12。
+[蓝牙控制器响应](ROUTE_A_MACOS_PERIPHERALS_PLAN.md#qca6390-scan-enable-on-the-tablet)
+和[桌面刷新基准](ROUTE_A_MACOS_METAL_BUNDLE.md#tablet-refresh-control)
+分别记录了此次启动的两条故障路径。
+
 ## `v83` + `out9` 真机复测
 
 平板运行 macOS 27.3，Darwin 25.5.0，8 个 CPU。对照从卡上读回的 v83 镜像，
