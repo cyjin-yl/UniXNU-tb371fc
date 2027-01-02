@@ -67,12 +67,31 @@ IOUSBHostFamily 1.2 和 AppleUSBHostMergeProperties 1.2。串口继续工作。
 `kern.tb_thermal` 报告 12 个键，温度、电量计和充电输入状态有效。
 `kern.tb_smc_enum` 的 YPC 索引读取成功 12 次，越界结束 1 次，拒绝和未知命令均为 0。
 `PerfPowerServices` 正常运行，同一 PID 的 CPU 时间在 307 秒内从 3.42 增至
-9.86 秒，平均占单核 2.10%。一次瞬时读数达 114.2%。[计数器和取样方法](ROUTE_A_FULL_ROOT_FIRST_STARTS.md#checking-perfpowerservices-after-login)
+9.86 秒，平均占单核 2.10%。把同一次观察延长到 2,116 秒，累计值为 21.49 秒，
+平均占单核 0.854%。一次瞬时读数达 114.2%。[计数器和取样方法](ROUTE_A_FULL_ROOT_FIRST_STARTS.md#checking-perfpowerservices-after-login)
 可用于后续内核对照。
 
 启动初期再次出现四次链路建立、三次断开和三次成功的 AirPort `set 16`，
 几分钟后稳定。`akd` 在五分钟内仍记录六次生成密钥对失败和三次从
 DeviceIdentity 取证书失败。蓝牙控制器枚举为 UART，系统报告电源关闭。
+
+### 锁屏视频与功耗
+
+`owner-smc-03` 包含 `52ef778` 的指针覆盖检查和 `f5de3f1` 的空闲显示采样修复。
+集合 SHA-256 为 `7cc94dedf10ecb58806c7e8bfa4b3586717aa31c3aacb4012069ba3faa217273`，
+启动镜像为 `3e261ce46fe562d38eb1b918f5333e15d0974942d98b6bca74d6328319884620`。
+第四次无人输入启动在 95 秒采样时已进入桌面。YPC 枚举完成，电池、温度可读，
+Wi-Fi 取得地址，AirPort `set 16` 随后增至四次。
+
+锁屏航拍动画运行时，`VTDecoderXPCService` 约占四个核，WindowServer 占
+42–52% 单核，WallpaperAerialsExtension 约占 23% 单核。已锁屏时执行
+`pmset displaysleepnow`，解码进程随后读数为 0%。下表是两个状态的瞬时值，
+屏幕背光和合成负载也同时发生了变化。
+
+| 状态 | CPU 温度 | GPU 温度 | 电池放电电流 |
+|---|---:|---:|---:|
+| 播放航拍动画 | 95.0 °C | 72.9 °C | 3,181 mA |
+| 显示器休眠后 | 48.2 °C | 44.8 °C | 910 mA |
 
 ## `v83` + `out9` 真机复测
 

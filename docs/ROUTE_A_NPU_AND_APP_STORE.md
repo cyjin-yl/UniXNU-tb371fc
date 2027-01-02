@@ -103,6 +103,12 @@ crash CarbonCore logged a duplicate `FileIDTree` device entry for
 the root device. The stack includes `FSNode_VolumeMounted` and
 `FSNodeStorageGetAndLockCurrentUniverse`. The system and Data APFS
 mounts had distinct device identifiers, volume UUIDs and containers.
+In a follow-up on `owner-smc-03`, `getmntinfo`, `statfs` and
+`getattrlist` agreed in both the system and logged-in user contexts.
+The root and Data filesystem IDs were `0x1000002:0x1a` and
+`0x1000005:0x1a` respectively. The duplicate entry logged by
+CarbonCore referred to `0x1000002` twice. These queries cover the
+mounted state after login. The registration sequence is still open.
 The relationship between the user agent crash, the timeout and
 Apple Account sign-in is unresolved.
 

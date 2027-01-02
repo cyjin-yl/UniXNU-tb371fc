@@ -285,3 +285,12 @@ three v83 and two `owner-01` boots returning to recovery). All ten
 matched the 38,699,008-byte reference and reported zero command and
 data CRC errors and timeouts. The next `owner-smc-01` macOS boot
 reported zero missing command completions.
+
+By 2027-01-03 (UTC+8), two more recovery restarts and one orderly
+restart each from `owner-smc-01` and `owner-smc-03` brought the total
+to 14. All four additional probes reported SDR50 at 100 MHz, 4-bit,
+1.80 V signalling, 2.9–3.0 V VDD and caps `0x4047020f`. The same
+full-file checksum matched and all four CRC and timeout counters
+were zero on each pass. The `owner-smc-03` macOS boot logged one
+command without a completion bit. The recovery readings describe
+the controller after reinitialization. The shutdown waveform is open.

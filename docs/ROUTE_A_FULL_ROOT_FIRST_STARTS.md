@@ -125,8 +125,10 @@ On `owner-01` with the same root, `PerfPowerServices` repeatedly read
 92–100% CPU. On `owner-smc-01` its running process used 0.11 CPU seconds
 in the first 25 seconds sampled. Over the full 307 seconds it consumed
 6.44 CPU seconds (3.42 to 9.86, 2.10% of one core on average), including
-a brief 114.2% reading. The system service was already running. These
-counters combine all clients, so the identity of the enumerator remains open.
+a brief 114.2% reading. Extending that same sample to 2,116 seconds
+gave 18.07 CPU seconds (3.42 to 21.49, 0.854% of one core). The system
+service was already running. The YPC counters combine all clients, so
+the identity of the enumerator remains open.
 
 ```sh
 python3 tests/test_route_a_tb371fc_smc.py -v
