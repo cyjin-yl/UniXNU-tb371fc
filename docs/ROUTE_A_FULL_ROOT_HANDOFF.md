@@ -30,7 +30,7 @@
    - 以后的账户：`no_sep_credential.py` 改 `PlistFile`，转换后已放进 `out9`（基于 `out8`）。还没有启动过。
    - `out8`（工作站，已签名，差异在 `delta8/`，360 MiB）恢复了共享缓存的补丁表，小组件和所有 Catalyst 程序都要它。还没有装到卡上。
    - 占满一个核的 `PerfPowerServices`：在用户的平板上用 `launchctl disable system/com.apple.PerfPowerServices` 停用了，下次启动生效（SIP 不让当场停）。代价是没有它收集的用电统计。根因未解决。
-   - **设置里的 Wi-Fi 页面**：苹果怎样认定 Wi-Fi 网卡已经查清，见 [QcaWifi 的说明](../package/QcaWifi/README.md)最后一节。请求格式已经读出，第一版写在 `package/QcaWifi/Airport.c`（状态、扫描、结果、开关、加入、离开）。**还没有在 QEMU 或平板上运行过。** 下一步：QEMU 里加启动参数 `usb-ethernet-as-wifi=1`，看 `sysctl debug.tb371fc_wifi_requests` 里 `airportd` 问了什么；然后上平板。
+   - **设置里的 Wi-Fi 页面**：苹果怎样认定 Wi-Fi 网卡已经查清，见 [QcaWifi 的说明](../package/QcaWifi/README.md)最后一节。请求格式已经读出，第一版写在 `package/QcaWifi/Airport.c`（状态、扫描、结果、开关、加入、离开）。2027-01-02 第一次在 QEMU 里运行：`airportd` 没有把它认作 Wi-Fi 网卡，原因（内核里的子类、驱动类名）已查清，写在 QcaWifi 的说明里，改好的版本正在编译。下一步：QEMU 里加启动参数 `usb-ethernet-as-wifi=1`，看 `sysctl debug.tb371fc_wifi_requests` 里 `airportd` 问了什么；然后上平板。
 1. **选完语言后的黑屏已过**（真机，`v80` + `out7`，日志）：设置助理通过了安全检查，`applicationDidFinishLaunching`，语言 zh-Hans，列出 257 个国家和地区，在检查更新和网络。屏幕上看到什么还要用户确认。
    原因和改法：它用 `aks_fv_sidp_status`（`IOService:/IOResources/AppleKeyStore`，选择子 0x54，操作 0x1a）问安全芯片；没有这个节点时库返回笼统错误，它就弹"需要修复安全状态"并永远等待，提示框被它自己的黑色遮罩盖住。
    `package/Tb371fcKeyStore/NoKeyStore.cpp`（启动参数 `tb371fc-no-keystore=1`）提供这个节点：0 号"打开连接"成功，这一问答 `kIOReturnUnsupportedMode`（本板没有这种保护），其余一律拒绝并记下谁问了什么。

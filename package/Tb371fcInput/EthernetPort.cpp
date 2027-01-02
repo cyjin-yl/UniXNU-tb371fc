@@ -8,6 +8,7 @@
 #include <libkern/c++/OSKext.h>
 #include <net/ethernet.h>
 #include <net/if_media.h>
+#include <net/kpi_interface.h>
 #include <string.h>
 #include <sys/kpi_mbuf.h>
 
@@ -15,18 +16,24 @@
 
 namespace {
 constexpr char kFamily[] = "com.apple.iokit.IONetworkingFamily", kClass[] = "Tb371fcEthernet";
+// SystemConfiguration takes a card for Wi-Fi by the class of its driver: IO80211Controller, AirPortPCI or AirPortDriver. The first is a class
+// of IO80211Family, which a kernel collection may hold; the other two are of old drivers that are gone.
+constexpr char kWifiClass[] = "AirPortDriver";
 constexpr UInt32 kLinkValid = 1, kLinkActive = 2, kOutputDone = 0;
+
+bool isWifi(const tb371fc_ethernet *card) {return IFM_TYPE(card->medium) == IFM_IEEE80211;}
 
 class LateMetaClass final : public OSMetaClass {
 public:
-    LateMetaClass(const OSMetaClass *parent, unsigned size) : OSMetaClass(kClass, parent, size) {}
+    LateMetaClass(const char *name, const OSMetaClass *parent, unsigned size) : OSMetaClass(name, parent, size) {}
     OSObject *alloc() const override;
     static void *operator new(size_t, void *storage) {return storage;}
 };
-alignas(LateMetaClass) uint8_t metaStorage[sizeof(LateMetaClass)];
-LateMetaClass *lateMeta;
+alignas(LateMetaClass) uint8_t metaStorage[2][sizeof(LateMetaClass)];
+LateMetaClass *lateMeta, *wifiMeta;     // the second derives from the first
 
 class Tb371fcEthernet final : public IOEthernetController {
+    const LateMetaClass *const meta;
     tb371fc_ethernet *card;
     IOWorkLoop *loop;
     IONetworkMedium *medium;
@@ -34,15 +41,15 @@ class Tb371fcEthernet final : public IOEthernetController {
     volatile bool enabled;
 
 public:
-    Tb371fcEthernet() : IOEthernetController(lateMeta), card(nullptr), loop(nullptr), medium(nullptr), interface(nullptr), enabled(false) {
-        lateMeta->instanceConstructed();
+    explicit Tb371fcEthernet(const LateMetaClass *made) : IOEthernetController(made), meta(made), card(nullptr), loop(nullptr), medium(nullptr), interface(nullptr), enabled(false) {
+        meta->instanceConstructed();
     }
     static void *operator new(size_t size);
     static void operator delete(void *memory, size_t size);
-    const OSMetaClass *getMetaClass() const override {return lateMeta;}
+    const OSMetaClass *getMetaClass() const override {return meta;}
 
     static Tb371fcEthernet *publish(tb371fc_ethernet *card) {
-        auto *port = static_cast<Tb371fcEthernet *>(lateMeta->alloc());
+        auto *port = static_cast<Tb371fcEthernet *>((isWifi(card) ? wifiMeta : lateMeta)->alloc());
         IOService *service = port, *platform = IOService::getPlatform();
         if (!port) return nullptr;
         port->card = card;
@@ -116,6 +123,8 @@ private:
         link(false);
         if (!attachInterface(&interface, false)) return false;
         // configd reads these when it picks the name.
+        // With it the kernel knows that this is Wi-Fi: SIOCGIFTYPE, by which macOS finds its cards, and the rules for costly networks.
+        if (isWifi(card) && !family_setInterfaceSubType(interface, IFNET_SUBFAMILY_WIFI)) return false;
         IOService *nub = reinterpret_cast<IOService *>(interface);
         nub->IORegistryEntry::setProperty("IOBuiltin", card->builtin);
         nub->IORegistryEntry::setProperty("IOPrimaryInterface", card->builtin);
@@ -124,7 +133,7 @@ private:
     }
 };
 OSDefineOperatorMethods(Tb371fcEthernet)
-OSObject *LateMetaClass::alloc() const {return new Tb371fcEthernet;}
+OSObject *LateMetaClass::alloc() const {return new Tb371fcEthernet(this);}
 
 // As in MacHidInput.cpp: the parent class exists only once the family has been started. Two cards may come at the same time.
 bool registerClass() {
@@ -141,7 +150,8 @@ bool registerClass() {
         if (handle && parentName) {
             const OSMetaClass *parent = OSMetaClass::getMetaClassWithName(parentName);
             if (parent && parent->getClassSize() == sizeof(IOEthernetController))
-                made = new (metaStorage) LateMetaClass(parent, sizeof(Tb371fcEthernet));
+                made = new (metaStorage[0]) LateMetaClass(kClass, parent, sizeof(Tb371fcEthernet));
+            if (made) wifiMeta = new (metaStorage[1]) LateMetaClass(kWifiClass, made, sizeof(Tb371fcEthernet));
             if (OSMetaClass::postModLoad(handle) != kOSReturnSuccess) made = nullptr;
         }
         OSSafeReleaseNULL(parentName);
