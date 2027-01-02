@@ -41,8 +41,9 @@ void note(const char *who, uint32_t selector, uint64_t first) {
 }
 } // namespace
 
-class Tb371fcNoKeyStoreClient final : public IOUserClient {
-    OSDeclareFinalStructors(Tb371fcNoKeyStoreClient)
+// Apple's sandbox profiles allow a user client by the name of its class.
+class AppleKeyStoreUserClient final : public IOUserClient {
+    OSDeclareFinalStructors(AppleKeyStoreUserClient)
     char name[20] = {};
 
 public:
@@ -68,14 +69,14 @@ public:
         return operation && first == kSidpStatus ? kIOReturnUnsupportedMode : kIOReturnUnsupported;
     }
 };
-OSDefineMetaClassAndFinalStructors(Tb371fcNoKeyStoreClient, IOUserClient)
+OSDefineMetaClassAndFinalStructors(AppleKeyStoreUserClient, IOUserClient)
 
 class Tb371fcNoKeyStore final : public IOService {
     OSDeclareFinalStructors(Tb371fcNoKeyStore)
 
 public:
     IOReturn newUserClient(task_t task, void *token, UInt32 type, OSDictionary *properties, IOUserClient **handler) override {
-        Tb371fcNoKeyStoreClient *client = OSTypeAlloc(Tb371fcNoKeyStoreClient);
+        AppleKeyStoreUserClient *client = OSTypeAlloc(AppleKeyStoreUserClient);
         if (!client) return kIOReturnNoMemory;
         if (client->initWithTask(task, token, type, properties) && client->attach(this)) {
             if (client->start(this)) {
