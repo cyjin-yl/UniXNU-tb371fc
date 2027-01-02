@@ -320,6 +320,36 @@ Source `fa9cc93` produced the tested arm64 executable with SHA-256
 `63893e73d19a1b916d65d7f16a5efa055d038dc9643f072cbf37a2a5115f7c64`. The capture had SHA-256
 `48d2f646ccf1452c0969b158de1a748bae51df9f5eae3abed56599fda64ba393`.
 
+#### Resolve a bookmark after successful parent lookups
+
+`carbon private` encountered two failed direct root conversions. The
+following controls use the successful child-to-parent route in the same
+process that resolves a fresh bookmark. Each invocation receives the
+bookmark from a new helper. The main thread verifies the selected parent
+references in order, then starts the same worker used by `worker private`.
+The baseline `worker` skips the parent checks.
+
+```sh
+for mode in worker worker-root worker-data worker-root-data worker-data-root
+do
+  rc=0
+  "$probe" "$mode" private || rc=$?
+  printf 'mode=%s exit=%d\n' "$mode" "$rc"
+done
+```
+
+In the four added modes, look for `op=parent` with `same=1` for each
+requested volume, then `stage=parents_checked` before `stage=resolve`.
+A failed parent check stops the run before the worker starts. Compare the
+last stage, `stale`, `op=bookmark` identity and exit status across orders.
+For an order-dependent failure, repeat that mode with `dprivate` (the
+physical Data path) and `systemlib` (a previously fresh control). A stale
+bookmark can still resolve to the expected object and exit 0.
+
+The Crater arm64 build has SHA-256
+`117b3cb1ced109c2165083e19288bdc8001d0dba0e5595c17db6282c08a4c67e`.
+The new combinations await native execution.
+
 ### Planned
 
 1. One matched kernel and root in which launchd keeps a small set of Apple daemons alive.

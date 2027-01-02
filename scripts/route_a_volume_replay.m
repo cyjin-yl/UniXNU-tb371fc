@@ -37,6 +37,20 @@ static const struct target targets[] = {
     {"local", "/usr/local", NULL}
 };
 
+/* The main thread checks these roots before starting the bookmark worker.
+ * Keep the original worker as the control with no File Manager calls. */
+struct worker_mode {
+    const char *name;
+    const struct target *roots[2];
+};
+static const struct worker_mode workers[] = {
+    {"worker", {NULL, NULL}},
+    {"worker-root", {&targets[SYSTEM_ROOT], NULL}},
+    {"worker-data", {&targets[DATA_ROOT], NULL}},
+    {"worker-root-data", {&targets[SYSTEM_ROOT], &targets[DATA_ROOT]}},
+    {"worker-data-root", {&targets[DATA_ROOT], &targets[SYSTEM_ROOT]}}
+};
+
 static const struct target *lookup(const char *key, int by_path) {
     if (!key) return NULL;
     size_t n = strlen(key);
@@ -293,14 +307,16 @@ static void *run_resolver(void *context) {
     return NULL;
 }
 
-static int run(const char *mode, const struct target *t, int root_control_mode) {
+static int run(const char *mode, const struct target *t, int root_control_mode,
+               const struct worker_mode *worker) {
     if (!strcmp(mode, "parents")) {
         int rc = 0;
         for (size_t i = 0; i < COUNT(targets); ++i) rc |= parent_check(&targets[i]);
         return rc;
     }
     if (!strcmp(mode, "warm")) return resolve(t, original(t));
-    if ((root_control_mode || !strcmp(mode, "carbon")) && (!FSPathMakeRef || !FSRefMakePath)) {
+    int needs_carbon = root_control_mode || !strcmp(mode, "carbon") || (worker && worker->roots[0]);
+    if (needs_carbon && (!FSPathMakeRef || !FSRefMakePath)) {
         puts("vr carbon_unavailable=1");
         return 1;
     }
@@ -316,7 +332,11 @@ static int run(const char *mode, const struct target *t, int root_control_mode) 
         failed |= carbon(&targets[DATA_ROOT]);
         failed |= carbon(t);
     }
-    if (!strcmp(mode, "worker")) {
+    if (worker) {
+        for (size_t i = 0; i < COUNT(worker->roots) && worker->roots[i]; ++i) {
+            if (via_child(worker->roots[i])) return 1;
+        }
+        if (worker->roots[0]) stage("parents_checked", t, 0);
         pthread_t thread;
         int error = pthread_create(&thread, NULL, run_resolver, &job);
         if (!error) error = pthread_join(thread, NULL);
@@ -336,20 +356,24 @@ int main(int argc, char **argv) {
     if (t && !strcmp(mode, "--produce")) {
         @autoreleasepool { return produce(t); }
     }
+    const struct worker_mode *worker = NULL;
+    for (size_t i = 0; i < COUNT(workers); ++i) {
+        if (!strcmp(mode, workers[i].name)) worker = &workers[i];
+    }
     int parents = argc == 2 && !strcmp(mode, "parents");
     int root_control_mode = !strcmp(mode, "root-first") || !strcmp(mode, "child-first");
-    int bookmark_mode = !strcmp(mode, "warm") || !strcmp(mode, "cold") ||
-                        !strcmp(mode, "worker") || !strcmp(mode, "carbon");
+    int bookmark_mode = worker || !strcmp(mode, "warm") || !strcmp(mode, "cold") || !strcmp(mode, "carbon");
     int valid_root = t == &targets[SYSTEM_ROOT] || t == &targets[DATA_ROOT];
     if (!(parents || (root_control_mode && valid_root) || (bookmark_mode && t))) {
         puts("usage: volume_replay parents | {root-first|child-first} {root|data} | "
-             "{warm|cold|worker|carbon} {root|data|system|dsystem|private|dprivate|library|dlibrary|caches|dcaches|systemlib|dparent|local}");
+             "{warm|cold|carbon|worker|worker-root|worker-data|worker-root-data|worker-data-root} "
+             "{root|data|system|dsystem|private|dprivate|library|dlibrary|caches|dcaches|systemlib|dparent|local}");
         return 64;
     }
     printf("vr mode=%s target=%s stage=start\n", mode, t ? t->name : "pairs");
     fflush(stdout);
     int rc;
-    @autoreleasepool { rc = run(mode, t, root_control_mode); }
+    @autoreleasepool { rc = run(mode, t, root_control_mode, worker); }
     printf("vr mode=%s stage=done rc=%d\n", mode, rc);
     return rc;
 }
