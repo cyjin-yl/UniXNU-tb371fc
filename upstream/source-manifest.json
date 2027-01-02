@@ -8095,15 +8095,22 @@
     },
     {
       "path": "package/QcaBluetooth/BluetoothHost.c",
-      "sha256": "f2421f653039851262cde5b0e64ac37247a6261cad38395e80bc13ec703f3607",
-      "bytes": 31530,
+      "sha256": "3bef7c1a8373174b660ba327a106d7641014f0818caaa39a1137810447e7919e",
+      "bytes": 41077,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
-        "previous_bytes": 25315,
-        "previous_sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
-        "reason": "Serialize UART setup and in-band wake replies, defer ACKs until H4 packet boundaries, and arm the silence timer before command dispatch. Expose bounded, read-only command and scan diagnostics.",
-        "validation": "Replay split writes, crossed wake, immediate completion, ACL and send failure in the host callback harness. Compile with the owner-smc-01 XNU recipe and check new imports. Physical scan startup remains unverified."
+        "derived_from_commit": "e9dc4a8afb37cd3e34bcf129a6d608f1857d1a00",
+        "previous_bytes": 31530,
+        "previous_sha256": "f2421f653039851262cde5b0e64ac37247a6261cad38395e80bc13ec703f3607",
+        "reason": "Prepare a fresh non-resolvable private address for the first passive random-address scan on QCA6390 ROM 0x0200 when the host omitted LE Set Random Address after Reset. Serialize the real controller exchange and expose only its command metadata.",
+        "validation": "Replay the sanitized startup opcode order with synthetic payloads, fragmented H4, concurrent writers, controller errors and credit recovery under sanitizers. Recompile with the owner-smc-05 XNU commands and check new imports. Device validation of this driver change remains separate.",
+        "previous_revision": {
+          "derived_from_commit": "d16deaa651b05fbf7410c5830f0762468ed0b368",
+          "previous_bytes": 25315,
+          "previous_sha256": "347013bc193b77524b2a1239e4d68103fecdfaf2554759fe190c5bbb19a224da",
+          "reason": "Serialize UART setup and in-band wake replies, defer ACKs until H4 packet boundaries, and arm the silence timer before command dispatch. Expose bounded, read-only command and scan diagnostics.",
+          "validation": "Replay split writes, crossed wake, immediate completion, ACL and send failure in the host callback harness. Compile with the owner-smc-01 XNU recipe and check new imports. Physical scan startup remains unverified."
+        }
       }
     },
     {
