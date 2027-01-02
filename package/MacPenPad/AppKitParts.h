@@ -3,7 +3,16 @@
 #import <Foundation/Foundation.h>
 
 @class NSWindow, NSMenu;
-typedef NS_ENUM(short, NSEventSubtype) {NSEventSubtypeTabletPoint = 1};
+typedef NS_ENUM(NSUInteger, NSEventType) {
+    NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp = 2, NSEventTypeLeftMouseDragged = 6,
+    NSEventTypeTabletPoint = 23, NSEventTypeTabletProximity = 24, NSEventTypePressure = 34
+};
+typedef NS_ENUM(short, NSEventSubtype) {NSEventSubtypeTabletPoint = 1, NSEventSubtypeTabletProximity = 2};
+typedef NS_OPTIONS(unsigned long long, NSEventMask) {
+    NSEventMaskLeftMouseDown = 1ULL << NSEventTypeLeftMouseDown, NSEventMaskLeftMouseUp = 1ULL << NSEventTypeLeftMouseUp,
+    NSEventMaskLeftMouseDragged = 1ULL << NSEventTypeLeftMouseDragged, NSEventMaskTabletPoint = 1ULL << NSEventTypeTabletPoint,
+    NSEventMaskTabletProximity = 1ULL << NSEventTypeTabletProximity, NSEventMaskPressure = 1ULL << NSEventTypePressure
+};
 typedef NS_ENUM(NSInteger, NSApplicationActivationPolicy) {NSApplicationActivationPolicyRegular = 0};
 typedef NS_ENUM(NSUInteger, NSLineCapStyle) {NSLineCapStyleRound = 1};
 typedef NS_ENUM(NSUInteger, NSBackingStoreType) {NSBackingStoreBuffered = 2};
@@ -12,10 +21,16 @@ typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
 };
 
 @interface NSEvent : NSObject
++ (id)addLocalMonitorForEventsMatchingMask:(NSEventMask)mask handler:(NSEvent *(^)(NSEvent *))handler;
++ (void)removeMonitor:(id)monitor;
 @property (class, getter=isMouseCoalescingEnabled) BOOL mouseCoalescingEnabled;
+@property (readonly) NSEventType type;
 @property (readonly) NSEventSubtype subtype;
 @property (readonly) NSPoint locationInWindow, tilt;
 @property (readonly) float pressure;
+@property (readonly, getter=isEnteringProximity) BOOL enteringProximity;
+@property (readonly) NSUInteger pointingDeviceType;
+@property (readonly) NSInteger capabilityMask;
 @end
 
 @interface NSResponder : NSObject
@@ -23,6 +38,9 @@ typedef NS_OPTIONS(NSUInteger, NSWindowStyleMask) {
 - (void)mouseDown:(NSEvent *)event;
 - (void)mouseDragged:(NSEvent *)event;
 - (void)mouseUp:(NSEvent *)event;
+- (void)tabletPoint:(NSEvent *)event;
+- (void)tabletProximity:(NSEvent *)event;
+- (void)pressureChangeWithEvent:(NSEvent *)event;
 @end
 
 @interface NSView : NSResponder
