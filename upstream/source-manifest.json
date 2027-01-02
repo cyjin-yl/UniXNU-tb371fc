@@ -7893,8 +7893,8 @@
     },
     {
       "path": "package/QcaWifi/README.md",
-      "sha256": "09a8a394a3ff9730f7acc803c4fda3b96da5581555f0519b904ec656ebc210d5",
-      "bytes": 7224,
+      "sha256": "868d27a0095a23fffb2c193317cf0ba6341e0dce35f4ab3d8f82289c5fa6e43f",
+      "bytes": 7574,
       "component": "route-a-macos"
     },
     {
