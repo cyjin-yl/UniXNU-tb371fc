@@ -7437,8 +7437,8 @@
     },
     {
       "path": "scripts/route_a_native_input.py",
-      "sha256": "1f1031df7936f7d87c0cbfd90c702c3589818a2aacca4b96f7ca017873bd8e5b",
-      "bytes": 20612,
+      "sha256": "19482e4c4a1266834d7033edffccd9ea89d7a4a3c754bcad8fd496ee4427e8be",
+      "bytes": 20572,
       "component": "route-a-macos"
     },
     {
@@ -7517,12 +7517,6 @@
       "path": "package/Tb371fcKeyStore/NoKeyStore.cpp",
       "sha256": "16635b376be460394586ac80fb7d06406d18b9cab9221fc404508804a00c36bd",
       "bytes": 5236,
-      "component": "route-a-macos"
-    },
-    {
-      "path": "package/Tb371fcSmc/NoSmc.cpp",
-      "sha256": "5078b5d25af16d69d380ba7fa2e1fd0aa5b5a353b3da657061d148fbbf172d0c",
-      "bytes": 4943,
       "component": "route-a-macos"
     },
     {
@@ -7904,5 +7898,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 972
+  "file_count": 971
 }
