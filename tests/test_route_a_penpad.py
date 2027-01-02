@@ -30,6 +30,76 @@ def replay(program, *sources, c=False):
 
 
 class PenPad(unittest.TestCase):
+    def test_device_creation_probe(self):
+        # The probe uses string literals for public UUIDs. Stand in for CF and
+        # IOKit so we can exercise the actual failure branches and ownership.
+        probe = between((PAD / "PenProbe.h").read_text(), "static void probeInterface(", "static bool probeProperties(")
+        probe = probe.replace('@"', '"').replace("NSString *", "const char *").replace("(__bridge CFStringRef)", "")
+        lines = replay(r'''
+#include <assert.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+typedef const char *CFTypeRef, *CFUUIDRef, *PenDevice;
+typedef struct Interface {
+    int (*QueryInterface)(void *, const char *, void **);
+    unsigned (*Release)(void *);
+} IUnknownVTbl, PenPlugin;
+static unsigned mode, refs, factories, queries, destroyed;
+static CFTypeRef retain(CFTypeRef value) {++refs; return value;}
+static void CFRelease(CFTypeRef value) {assert(value && refs); --refs;}
+#define CFUUIDCreateFromString(allocator, value) retain(value)
+#define CFUUIDGetUUIDBytes(value) (value)
+#define CFGetTypeID(value) 1
+#define CFDictionaryGetTypeID() 1
+#define CFDictionaryGetValue(dict, key) (dict)
+#define CFEqual(a, b) (!strcmp(a, b))
+static int query(void *plugin, const char *uuid, void **out) {
+    ++queries;
+    bool required = !strcmp(uuid, "474BDC8E-9F4A-11DA-B366-000D936D06D2");
+    assert(required || !strcmp(uuid, "B473256C-6A72-4E04-B694-C4001D202020"));
+    if ((mode == 2 && required) || (mode == 3 && !required)) return -1;
+    ++refs;
+    *out = plugin;
+    return 0;
+}
+static unsigned release(void *plugin) {assert(refs); return --refs;}
+static int factory(unsigned service, CFUUIDRef type, CFUUIDRef base, PenPlugin ***out, int32_t *score) {
+    static PenPlugin table = {query, release}, *ptr = &table;
+    assert(service == 7 && !strcmp(type, "7DDEECA8-A7B4-11DA-8A0E-0014519758EF"));
+    assert(!strcmp(base, "C244E858-109C-11D4-91D4-0050E4C6426F"));
+    ++factories;
+    if (mode == 1) return -1;
+    *out = &ptr;
+    return 0;
+}
+static CFTypeRef property(unsigned service, const char *key, void *allocator, unsigned options) {
+    assert(!strcmp(key, "IOCFPlugInTypes"));
+    return retain("IOHIDFamily.kext/Contents/PlugIns/IOHIDLib.plugin");
+}
+static PenDevice create(void *allocator, unsigned service) {return mode ? NULL : retain("device");}
+static void destroy(PenPlugin **plugin) {++destroyed;}
+static struct {
+    CFTypeRef (*IORegistryEntryCreateCFProperty)(unsigned, const char *, void *, unsigned);
+    PenDevice (*IOHIDDeviceCreate)(void *, unsigned);
+    int (*IOCreatePlugInInterfaceForService)(unsigned, CFUUIDRef, CFUUIDRef, PenPlugin ***, int32_t *);
+    void (*IODestroyPlugInInterface)(PenPlugin **);
+} probe = {property, create, factory, destroy};
+''' + probe + r'''
+int main(void) {
+    for (mode = 0; mode < 5; ++mode) {
+        probeCreation(7);
+        assert(!refs && factories == mode);
+        assert(destroyed == (mode > 1 ? mode - 1 : 0) && queries == destroyed * 2);
+    }
+}
+''', c=True)
+        self.assertIn("penpad hid probe create=1", lines)
+        for field in ("plugin", "interface", "timestampInterface"):
+            self.assertIn(f"penpad hid probe {field}=0xffffffff returned=0", lines)
+            self.assertIn(f"penpad hid probe {field}=0 returned=1", lines)
+
     def test_event_sources_and_valid_accessors(self):
         header = (PAD / "AppKitParts.h").read_text()
         app = (PAD / "PenPad.m").read_text()

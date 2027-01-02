@@ -7412,14 +7412,21 @@
       "component": "route-a-macos",
       "source": "Project-owned host fixtures for Pen Pad and the TB371FC synthetic stylus.",
       "validation": "Replay the event classifier with checked accessors and the driver input path with a recording HID sink on Crater CPU.",
-      "bytes": 9797,
-      "sha256": "35a0c800b329c567c1ebccb30a57a96e0329f52ef83c576361ffac8826bdfe28",
+      "bytes": 13102,
+      "sha256": "0ade0dd2622efcbe9078f5baa13bd1ad501167888cdaff8088918fadd4390161",
       "local_revision": {
-        "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
-        "previous_bytes": 5213,
-        "previous_sha256": "7ef1bacda7c2f5c0ed4de9b4fa5586bfc41c0fb8ca3827b9fa606daca979fb75",
-        "reason": "Exercise the driver descriptor, full input reports, signed tilt, timestamp and position matching, sender checks and invalid data.",
-        "validation": "Run the Pen Pad C and C++ host fixtures on Crater CPU with warnings as errors."
+        "derived_from_commit": "80da37e79d4033e538ec3666eaa5547694dce7b3",
+        "previous_bytes": 9797,
+        "previous_sha256": "35a0c800b329c567c1ebccb30a57a96e0329f52ef83c576361ffac8826bdfe28",
+        "reason": "Check the probe with successful and failed HID creation, plugin and interface results, and balanced release counts.",
+        "validation": "Crater CPU C11 and C++17 Pen Pad tests with warnings as errors.",
+        "previous_revision": {
+          "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+          "previous_bytes": 5213,
+          "previous_sha256": "7ef1bacda7c2f5c0ed4de9b4fa5586bfc41c0fb8ca3827b9fa606daca979fb75",
+          "reason": "Exercise the driver descriptor, full input reports, signed tilt, timestamp and position matching, sender checks and invalid data.",
+          "validation": "Run the Pen Pad C and C++ host fixtures on Crater CPU with warnings as errors."
+        }
       }
     },
     {
@@ -8195,15 +8202,30 @@
       "component": "route-a-macos",
       "source": "Project-owned IOHIDManager reader. Public IOKit API signatures checked against apple-oss-distributions/IOKitUser 323ead896d04424f87184d8f6ff0cce811aab106, hid.subproj.",
       "validation": "Crater CPU Clang 18 arm64 macOS 27 build with local SDK declarations. Chained fixups and all 19 ad hoc 4 KiB pages checked. Tablet IOHID access and event timing pending.",
-      "bytes": 8047,
-      "sha256": "9ef575103e72b33d367f8aebac3324d351690f8cfc94c139146b70feaba97c5b",
+      "bytes": 8250,
+      "sha256": "e77161243194c646bd8a8e5d25f8951d22da146836bcd345f0a6a860d38cccb3",
       "local_revision": {
-        "derived_from_commit": "8a82decb63e5a661c5c95f9e2fb99e2e0c672369",
-        "previous_bytes": 7014,
-        "previous_sha256": "cb3704405c8657d5127f8c7a418cf42242656a5121aba4acedbf20498189ea31",
-        "reason": "Open IOHIDManager explicitly and enumerate the current VID/PID matches before waiting for notifications. Verify the complete identity and layout before shared device access.",
-        "validation": "Crater CPU arm64 build and 19 verified 4 KiB pages. Mocked manager failure, empty set, initial snapshot without a callback, attach, duplicate notification and removal. Hardware delivery pending."
+        "derived_from_commit": "80da37e79d4033e538ec3666eaa5547694dce7b3",
+        "previous_bytes": 8047,
+        "previous_sha256": "9ef575103e72b33d367f8aebac3324d351690f8cfc94c139146b70feaba97c5b",
+        "reason": "Run the targeted device creation probe only for an empty manager snapshot when logging is enabled. Share identity and layout checks.",
+        "validation": "Crater CPU Clang 18 arm64 build with 19 verified 4 KiB pages, host factory and interface replay, plus nine temporary Objective-C mock scenarios. Device results pending.",
+        "previous_revision": {
+          "derived_from_commit": "8a82decb63e5a661c5c95f9e2fb99e2e0c672369",
+          "previous_bytes": 7014,
+          "previous_sha256": "cb3704405c8657d5127f8c7a418cf42242656a5121aba4acedbf20498189ea31",
+          "reason": "Open IOHIDManager explicitly and enumerate the current VID/PID matches before waiting for notifications. Verify the complete identity and layout before shared device access.",
+          "validation": "Crater CPU arm64 build and 19 verified 4 KiB pages. Mocked manager failure, empty set, initial snapshot without a callback, attach, duplicate notification and removal. Hardware delivery pending."
+        }
       }
+    },
+    {
+      "path": "package/MacPenPad/PenProbe.h",
+      "component": "route-a-macos",
+      "source": "Project-owned diagnostic. Public IOKit interfaces and UUIDs checked against apple-oss-distributions/IOKitUser 323ead896d04424f87184d8f6ff0cce811aab106 (IOCFPlugIn.h and hid.subproj/IOHIDDevicePlugIn.h).",
+      "validation": "Crater CPU Clang 18 arm64 build with 19 verified 4 KiB pages, host factory and interface replay, plus nine temporary Objective-C mock scenarios. Device results pending.",
+      "bytes": 6287,
+      "sha256": "277657929f1c6816156e6603889b49d385e9265c41a4bf9230f2ea1bcccdb884"
     },
     {
       "path": "package/MacPenPad/PenReport.h",
@@ -8254,27 +8276,34 @@
     },
     {
       "path": "package/MacPenPad/README.md",
-      "sha256": "c82627bd9e61bd1592c6cf3388498ceea4f218672168b383a4de7a5589495991",
-      "bytes": 7928,
+      "sha256": "9f1774f240cb0b8ee54888a5b03e7f0e6a522a8ab9a6413342c07ddfe95f19e4",
+      "bytes": 11614,
       "component": "route-a-macos",
       "local_revision": {
-        "derived_from_commit": "f318a23f0fcdca0d21df37752d7bd26fccc31821",
-        "previous_bytes": 3517,
-        "previous_sha256": "4d7e623cc2e0ff3b96e784ba30afee6bc65d4783914071453a261afc0457d736",
-        "reason": "Combine the macOS signing instructions and smc8 evidence with the Pen Pad HID reader notes from e00dd18798ef3a19cbd94c704a6b2f7131d9ee68.",
-        "validation": "Compare the merged workflow and event evidence with the two parents.",
+        "derived_from_commit": "80da37e79d4033e538ec3666eaa5547694dce7b3",
+        "previous_bytes": 7928,
+        "previous_sha256": "c82627bd9e61bd1592c6cf3388498ceea4f218672168b383a4de7a5589495991",
+        "reason": "Preserve smc8 and signing evidence, record smc9 HID trials, explain service and device enumeration and the targeted diagnostic.",
+        "validation": "Compared the log keys with the probe and the owner records. Five Pen Pad host tests passed on Crater CPU.",
         "previous_revision": {
-          "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
-          "previous_bytes": 1918,
-          "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
-          "reason": "Record the complete bundle workflow and the tablet event comparison through the local monitor and view.",
-          "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree.",
+          "derived_from_commit": "f318a23f0fcdca0d21df37752d7bd26fccc31821",
+          "previous_bytes": 3517,
+          "previous_sha256": "4d7e623cc2e0ff3b96e784ba30afee6bc65d4783914071453a261afc0457d736",
+          "reason": "Combine the macOS signing instructions and smc8 evidence with the Pen Pad HID reader notes from e00dd18798ef3a19cbd94c704a6b2f7131d9ee68.",
+          "validation": "Compare the merged workflow and event evidence with the two parents.",
           "previous_revision": {
-            "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
-            "previous_bytes": 932,
-            "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
-            "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
-            "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+            "derived_from_commit": "68b30542509eacdc2e2e4c431141805672da346b",
+            "previous_bytes": 1918,
+            "previous_sha256": "34645194c0dde5f1322d4e62508907a4b65bf7ab37d8e6c9733665991c75b8aa",
+            "reason": "Record the complete bundle workflow and the tablet event comparison through the local monitor and view.",
+            "validation": "Shell syntax and two Pen Pad host tests on VM100. The signing mode ran on owner-smc-08 and the verified app received synthetic pen, touch and pad events. The returned bundle preserved all 14 page hashes and both external special slots through own_tree.",
+            "previous_revision": {
+              "derived_from_commit": "b8cd1e08bf42519c0172b39e4631494c6ff1ebb6",
+              "previous_bytes": 932,
+              "previous_sha256": "94049c29aaa9a96cd07859088b8361f0148ed8f963c93cfb80e646f13608f24e",
+              "reason": "Explain dispatch and view records, numeric event sources, sample limits and the drawing fallback.",
+              "validation": "Compare the logging contract with the host event replay and the synthetic pen input path."
+            }
           }
         }
       }
@@ -8683,5 +8712,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1007
+  "file_count": 1010
 }

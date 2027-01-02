@@ -38,8 +38,9 @@ static struct {
     unsigned reports, invalid;
 } penInput;
 
+static void *framework;
+
 static bool loadHID(void) {
-    static void *framework;
     if (!framework) framework = dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", RTLD_LOCAL | RTLD_NOW);
     if (!framework) return false;
 #define LOAD(name) do { hid.name = dlsym(framework, #name); if (!hid.name) return false; } while (0)
@@ -90,15 +91,24 @@ static NSDictionary *penProducts(void) {
     return @{@"VendorID": @0x17ef, @"ProductID": @3};
 }
 
+static NSDictionary *penUsage(void) {
+    return @{@"PrimaryUsagePage": @13, @"PrimaryUsage": @2};
+}
+
+static NSDictionary *penLayout(void) {
+    return @{
+        @"Built-In": @YES, @"Transport": @"SPI", @"Product": @"TB371FC pen", @"VersionNumber": @1,
+        @"MaxInputReportSize": @(PenReportBytes), @"ReportDescriptor": [NSData dataWithBytes:penDescriptor length:sizeof(penDescriptor)]};
+}
+
+#include "PenProbe.h"
+
 static void openPen(const void *candidate, void *manager) {
     PenDevice device = (PenDevice)candidate;
     if (!device || manager != penInput.manager || penInput.device) return;
     // Recheck the matched device itself before requesting shared access. A similar
     // device with different field offsets must never be decoded as a TB371FC pen.
-    NSDictionary *layout = @{@"PrimaryUsagePage": @13, @"PrimaryUsage": @2,
-        @"Built-In": @YES, @"Transport": @"SPI", @"Product": @"TB371FC pen", @"VersionNumber": @1,
-        @"MaxInputReportSize": @(PenReportBytes), @"ReportDescriptor": [NSData dataWithBytes:penDescriptor length:sizeof(penDescriptor)]};
-    for (NSDictionary *properties in @[penProducts(), layout]) {
+    for (NSDictionary *properties in @[penProducts(), penUsage(), penLayout()]) {
         for (NSString *key in properties) {
             CFTypeRef actual = hid.IOHIDDeviceGetProperty(device, (__bridge CFStringRef)key);
             if (!actual || !CFEqual(actual, (__bridge CFTypeRef)properties[key])) {
@@ -151,7 +161,11 @@ static void startPen(void) {
     }
     hid.IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), kCFRunLoopCommonModes);
     CFSetRef devices = hid.IOHIDManagerCopyDevices(manager);
-    if (logging) fprintf(stderr, "penpad hid snapshot count=%ld\n", devices ? (long)CFSetGetCount(devices) : 0L);
+    if (logging) {
+        long count = devices ? (long)CFSetGetCount(devices) : 0;
+        fprintf(stderr, "penpad hid snapshot count=%ld\n", count);
+        if (!count) probePen(framework);
+    }
     if (devices) {
         CFSetApplyFunction(devices, openPen, manager);
         CFRelease(devices);

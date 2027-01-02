@@ -70,6 +70,33 @@ The `monitor=local` line confirms that the app installed a local AppKit monitor.
 | `type=34` | An independent pressure change. |
 | `subtype=-1` | The logger skipped the mouse subtype accessor for this event type. |
 
+## Empty device snapshot
+
+With `PENPAD_LOG=1`, the first empty snapshot triggers a startup probe. Launch the signed app in the logged-in
+session and collect the `penpad hid probe` lines. The probe needs no drawing. It compares the manager's VID/PID
+filter with the same `IOHIDDevice` registry search. If that finds zero entries, it tries the project class with
+`IOPropertyMatch` for the same VID/PID. It checks class conformance and all four pen IDs before trying object
+creation on the first verified service. Layout differences are logged separately. The temporary object is
+released immediately. Only the regular manager callback or snapshot can open a device after all ten checks.
+
+| Probe output | Interpretation |
+| --- | --- |
+| `registry=… status=… count=… verified=…` | Compare registry errors, candidate count and exact pen matches. `local` and `conforms` test the project class and `IOHIDDevice`. |
+| `layout=0` | Check `mismatch` for a missing or different layout property. This would also prevent opening an enumerated device. |
+| `types`, `deviceType`, `expectedPath` | The service has an `IOCFPlugInTypes` dictionary, the exact uppercase HID device UUID key and the standard relative IOHIDLib path, respectively. These are metadata checks. |
+| `create=1` with an empty manager | Direct `IOHIDDeviceCreate` succeeded. Investigate matching notifications, timing and manager bookkeeping. |
+| `create=0` | Direct creation failed. The following lines repeat the public factory and interface calls to recover status codes. |
+| `plugin=… returned=…` | `IOCreatePlugInInterfaceForService` status and whether it returned an interface. A nonzero status localizes the retry to plugin lookup, creation, probe or start. |
+| `interface=…`, `timestampInterface=…` | `QueryInterface` status for the required device interface and optional timestamp interface. A later successful retry cannot identify the original failure by itself. |
+
+The published [IOHIDManager implementation](https://github.com/apple-oss-distributions/IOKitUser/blob/323ead896d04424f87184d8f6ff0cce811aab106/hid.subproj/IOHIDManager.c#L424-L494)
+creates a device for each matched registry service and registers removal notifications before adding it to the set.
+[IOHIDDeviceCreate](https://github.com/apple-oss-distributions/IOKitUser/blob/323ead896d04424f87184d8f6ff0cce811aab106/hid.subproj/IOHIDDevice.c#L414-L483)
+requires a service reference, plugin, device interface and object allocation. It tolerates a missing timestamp interface.
+The [plugin loader](https://github.com/apple-oss-distributions/IOKitUser/blob/323ead896d04424f87184d8f6ff0cce811aab106/IOCFPlugIn.c#L94-L253)
+looks up a factory for the requested type. A visible event service and the presence of the plugin directory alone
+leave those steps untested.
+
 ## Why the two paths are compared
 
 The project driver emits a single stylus report with tip pressure and both tilt axes. Apple's published
@@ -94,9 +121,19 @@ The pen, screen and cover pad produced respectively 4, 2 and 2 drags at both lay
 zero tablet points, proximity events and pressure changes. The next comparison is between the pen's
 HID input report and the event delivered to the application.
 
-On smc9 the first HID build logged `hid matching` and zero paired samples. That build relied solely on the
-initial matching callback and logged only candidates that reached the property checks. The explicit manager
-open, device snapshot and callback entry logs distinguish those stages even before drawing a stroke.
+On smc9 the owner ran both signed builds in the unlocked session. The first build (`8a82dec`) logged `hid matching`
+and 0/4 and 0/3 paired points. The second (`e00dd18`) logged `manager open=0`, `snapshot count=0`, pen 0/6 and touch
+0/3. Both strokes used pressure 0.300. The application quit. The manager opened in independent-device mode,
+so its success code covers the manager only. The empty set precedes per-device opening and sample pairing.
 
-`python3 -m unittest tests.test_route_a_penpad` replays the project's synthetic pen producer, report decoder, timestamp
-pairing and AppKit trace classifier on a host. System authorization, event order and screen alignment need a tablet run.
+The owner saw `Transport=SPI`, `HIDDefaultBehavior=Yes`, VID/PID 6127/3, primary usage 13/2 and usage pairs
+13/2 and 13/32 on both `Tb371fcHidDevice` and `IOHIDInterface`. The device reported `IOUserClientClass=IOHIDLibUserClient`.
+`IOCFPlugInTypes` referenced `IOHIDFamily.kext/Contents/PlugIns/IOHIDLib.plugin`, which existed. In the same console
+user's session `hidutil list` filtered by VID/PID showed one service and zero devices. Direct creation and the status
+of each interface on smc9 remain to be measured.
+
+On Crater CPU, `python3 -m unittest tests.test_route_a_penpad` passed five host tests covering the synthetic driver,
+report validation, timestamp pairing, AppKit trace classifier and device creation probe. The last test simulates
+factory and interface failures and checks ownership. A separate temporary Objective-C harness exercised nine
+registry, object creation and lifecycle cases. Hardware authorization, event order and screen alignment still need
+a tablet run.
