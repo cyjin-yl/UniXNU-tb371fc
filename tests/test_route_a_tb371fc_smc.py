@@ -107,6 +107,7 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
         "    const char *str;\n"
         "    explicit OSSymbol(const char *s);\n"
         "    const char *getCStringNoCopy() const { return str; }\n"
+        "    bool isEqualTo(const char *s) const;\n"
         "    static const OSSymbol *withCString(const char *s);\n"
         "};\n"
         "class OSMetaClass {\n"
@@ -116,14 +117,18 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
         "    OSMetaClass(const char *n, const OSMetaClass *p, unsigned s);\n"
         "    virtual ~OSMetaClass() = default;\n"
         "    virtual OSObject *alloc() const { return nullptr; }\n"
-        "    void instanceConstructed() {}\n"
+        "    mutable int pins = 0;\n"
+        "    void instanceConstructed() const {}\n"
         "    unsigned getClassSize() const { return size_; }\n"
-        "    const OSMetaClass *superClass() const { return parent_; }\n"
+        "    const OSMetaClass *getSuperClass() const { return parent_; }\n"
         "    const char *getName() const { return name_; }\n"
+        "    const OSSymbol *getClassNameSymbol() const;\n"
         "    const OSSymbol *getKmodName() const;\n"
         "    static void *preModLoad(const char *);\n"
         "    static kern_return_t postModLoad(void *);\n"
         "    static const OSMetaClass *getMetaClassWithName(const OSSymbol *sym);\n"
+        "    static const OSMetaClass *copyMetaClassWithName(const OSSymbol *sym);\n"
+        "    void releaseMetaClass() const { --pins; }\n"
         "};\n"
         "#define OSDefineOperatorMethods(T) \\\n"
         "    void *T::operator new(size_t s) { return malloc(s); } \\\n"
@@ -161,7 +166,7 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
             "    bool attach(IOService *) { attached_ = true; return true; }",
             "    void detach(IOService *) { attached_ = false; }",
             "    void registerService() { registered_ = true; }",
-            "    void setProperty(const char *k, const char *v) { putProp(k, v); }",
+            "    bool setProperty(const char *k, const char *v) { putProp(k, v); return true; }",
             "    bool attached_ = false, registered_ = false;",
             "    char props_[4][2][64]{}; int nprops_ = 0;",
             "    void putProp(const char *k, const char *v);",
@@ -200,10 +205,17 @@ def _write_applesmc_mocks(root: Path, generated_header: str, *, exact_slots_from
             "    bool attach(IOService *) { attached_ = canAttach; return attached_; }\n"
             "    void detach(IOService *) { ++detachCalls; attached_ = false; }\n"
             "    void registerService() { registered_ = true; registeredService = this; }\n"
-            "    void setProperty(const char *k, const char *v) { putProp(k, v); }\n"
+            "    static inline bool canSetProperty = true;\n"
+            "    bool setProperty(const char *k, const char *v) {\n"
+            "        if (!canSetProperty) return false;\n"
+            "        putProp(k, v); return true;\n"
+            "    }\n"
             "};\n"
         )
-    (root / "IOKit/IOUserClient.h").write_text("#pragma once\n#include <IOKit/IOService.h>\nclass IOUserClient : public IOService {};\n")
+    (root / "IOKit/IOUserClient.h").write_text(
+        "#pragma once\n#include <IOKit/IOService.h>\n"
+        "class IOUserClient : public IOService { public: static OSMetaClass *metaClass; };\n"
+    )
     (root / "IOKit/IOKitKeys.h").write_text("#pragma once\n")
     (root / "IOKit/IOPlatformExpert.h").write_text("#pragma once\n#include <IOKit/IOService.h>\n")
     (root / "kern/startup.h").write_text(
@@ -610,8 +622,7 @@ int main() {
         load_pos = source.index("OSKext::loadKextWithIdentifier(kFamilyKext")
         pre_pos = source.index("OSMetaClass::preModLoad(")
         alloc_pos = source.index("new (metaStorage) LateMetaClass(")
-        post_pos = source.index("if (OSMetaClass::postModLoad(handle) != kOSReturnSuccess)")
-        self.assertLess(source.index("if (lateMeta) return true;"), load_pos)
+        post_pos = source.index("OSMetaClass::postModLoad(handle)")
         self.assertLess(load_pos, pre_pos)
         self.assertLess(pre_pos, alloc_pos)
         self.assertLess(alloc_pos, post_pos)
@@ -680,6 +691,13 @@ static bool gInsideAppleKextLoad = false;
 static int gKextLoadCalls = 0, gPostModLoadCalls = 0, gFamilyStartCalls = 0, gFamilyStopCalls = 0;
 static bool gUnexpectedAppleMeta = false;
 static OSMetaClass *gAppleParent = nullptr;
+static OSMetaClass *gAppleFamily = nullptr;
+static OSMetaClass *gAppleClient = nullptr;
+static OSMetaClass *gPending = nullptr;
+static OSMetaClass *gRegistered = nullptr;
+static unsigned gPlacements = 0;
+static bool gClientAvailable = true;
+static bool gWrongOwner = false;
 static bool gPlatformAvailable = true;
 static IOService gPlatformStorage;
 static tb371fc_smc_table_t gLiveTable = {};
@@ -695,6 +713,7 @@ static void checkBinding(const char *expected) {
 }
 
 OSMetaClass *IOService::metaClass = nullptr;
+OSMetaClass *IOUserClient::metaClass = nullptr;
 IOService *IOService::getPlatform() { return gPlatformAvailable ? &gPlatformStorage : nullptr; }
 
 void IOService::putProp(const char *k, const char *v) {
@@ -714,22 +733,49 @@ const char *IOService::prop(const char *k) const {
 
 OSMetaClass::OSMetaClass(const char *n, const OSMetaClass *p, unsigned s) : name_(n), parent_(p), size_(s) {
     if (!gInsideAppleKextLoad && streq(n, "AppleSMC")) gUnexpectedAppleMeta = true;
+    if (streq(n, "Tb371fcAppleSMC")) {
+        ++gPlacements;
+        gPending = this;
+    }
 }
-const OSSymbol *OSMetaClass::getKmodName() const { static OSSymbol sym("com.apple.kernel"); return &sym; }
+const OSSymbol *OSMetaClass::getClassNameSymbol() const {
+    static OSSymbol family("AppleSMCFamily");
+    return this == gAppleFamily ? &family : nullptr;
+}
+const OSSymbol *OSMetaClass::getKmodName() const {
+    static OSSymbol kernel("com.apple.kernel"), apple("com.apple.driver.AppleSMC");
+    if (this == gAppleParent || this == gAppleFamily || (this == gAppleClient && !gWrongOwner)) return &apple;
+    return &kernel;
+}
 void *OSMetaClass::preModLoad(const char *kmod) {
     return kmod ? reinterpret_cast<void *>(0x1234) : nullptr;
 }
 kern_return_t OSMetaClass::postModLoad(void *handle) {
     ++gPostModLoadCalls;
+    if (gPending) {
+        // XNU inserts into the dictionary before addClass can fail. A second
+        // caller may allocate through that dictionary before registration returns.
+        gRegistered = gPending;
+        gPending = nullptr;
+        CHECK(gRegistered->alloc() == nullptr);
+    }
     return (handle && !gPostModLoadFails) ? kOSReturnSuccess : -1;
 }
 const OSMetaClass *OSMetaClass::getMetaClassWithName(const OSSymbol *sym) {
-    if (!sym || !gParentAvailable) return nullptr;
-    if (streq(sym->getCStringNoCopy(), "AppleSMC")) return gAppleParent;
+    if (!sym) return nullptr;
+    if (sym->isEqualTo("AppleSMC") && gParentAvailable) return gAppleParent;
+    if (sym->isEqualTo("AppleSMCClient") && gClientAvailable) return gAppleClient;
+    if (sym->isEqualTo("Tb371fcAppleSMC")) return gRegistered;
     return nullptr;
+}
+const OSMetaClass *OSMetaClass::copyMetaClassWithName(const OSSymbol *sym) {
+    const auto *meta = getMetaClassWithName(sym);
+    if (meta) ++meta->pins;
+    return meta;
 }
 
 OSSymbol::OSSymbol(const char *s) : str(s) {}
+bool OSSymbol::isEqualTo(const char *s) const { return streq(str, s); }
 const OSSymbol *OSSymbol::withCString(const char *s) { return new OSSymbol(s); }
 
 kern_return_t OSKext::loadKextWithIdentifier(const char *id, bool, bool, unsigned, unsigned) {
@@ -738,7 +784,9 @@ kern_return_t OSKext::loadKextWithIdentifier(const char *id, bool, bool, unsigne
     if (gKextLoadFails || !streq(id, "com.apple.driver.AppleSMC")) return -1;
     if (!gAppleParent) {
         gInsideAppleKextLoad = true;
-        gAppleParent = new OSMetaClass("AppleSMC", IOService::metaClass, 0x600);
+        gAppleFamily = new OSMetaClass("AppleSMCFamily", IOService::metaClass, 0xc0);
+        gAppleParent = new OSMetaClass("AppleSMC", gAppleFamily, 0x600);
+        gAppleClient = new OSMetaClass("AppleSMCClient", IOUserClient::metaClass, 0x110);
         gInsideAppleKextLoad = false;
     }
     return kOSReturnSuccess;
@@ -773,9 +821,11 @@ extern "C" void family_service_stop(IOService *self, IOService *provider) {
 AppleSMC::AppleSMC(const OSMetaClass *) : IOService() {}
 AppleSMC::~AppleSMC() {}
 
-int main() {
+int main(int argc, char **) {
     static OSMetaClass ioServiceMeta("IOService", nullptr, 176);
     IOService::metaClass = &ioServiceMeta;
+    static OSMetaClass userClientMeta("IOUserClient", &ioServiceMeta, 200);
+    IOUserClient::metaClass = &userClientMeta;
 
     // 1. Boot-arg gate: default OFF spawns no thread.
     appleSmcStart();
@@ -791,40 +841,65 @@ int main() {
     CHECK(gThreadStarts == 2);
     checkBinding("binding=waiting");
 
-    // 2. registerClass failure modes never leave a half-registered metaclass behind.
+    // 2. Retry unavailable dependencies only before constructing the metaclass.
     gKextLoadFails = true;
     bindingLoop(nullptr, 0);
     checkBinding("binding=registration_failed");
     CHECK(gKextLoadCalls == 120);
-    CHECK(lateMeta == nullptr);
+    CHECK(registeredMeta() == nullptr);
     gKextLoadFails = false;
 
     gParentAvailable = false;
-    CHECK(!registerClass());
-    CHECK(lateMeta == nullptr);
+    CHECK(registerClass() == Registration::Retry);
     gParentAvailable = true;
-
-    gPostModLoadFails = true;
-    CHECK(!registerClass());
-    CHECK(lateMeta == nullptr);
-    gPostModLoadFails = false;
+    gClientAvailable = false;
+    CHECK(registerClass() == Registration::Retry);
+    gClientAvailable = true;
+    gWrongOwner = true;
+    CHECK(registerClass() == Registration::Failed);
+    gWrongOwner = false;
+    gRegistered = &ioServiceMeta;
+    CHECK(registerClass() == Registration::Failed);
+    gRegistered = nullptr;
+    auto *parent = gAppleParent;
+    OSMetaClass unrelated("Other", &ioServiceMeta, 0x600);
+    gAppleParent = &unrelated;
+    CHECK(registerClass() == Registration::Failed);
+    gAppleParent = parent;
+    CHECK(gAppleParent->pins == 0 && unrelated.pins == 0 && gPlacements == 0);
+    CHECK(gPostModLoadCalls == 5);
+    if (argc > 1) {
+        gPostModLoadFails = true;
+        bindingLoop(nullptr, 0);
+        checkBinding("binding=registration_failed");
+        CHECK(gPostModLoadCalls == 6 && gPlacements == 1);
+        CHECK(registeredMeta() == nullptr && gRegistered && gRegistered->alloc() == nullptr);
+        CHECK(gAppleParent->pins == 1 && !IOService::registeredService);
+        CHECK(registerClass() == Registration::Failed);
+        CHECK(gAppleParent->pins == 1 && gPlacements == 1);
+        return failures ? 1 : 0;
+    }
 
     // 3. Successful registration derives from Apple's already-loaded AppleSMC metaclass without replacing it.
-    CHECK(registerClass());
-    CHECK(lateMeta != nullptr);
-    CHECK(registerClass()); // idempotent
-    CHECK(streq(lateMeta->getName(), "Tb371fcAppleSMC"));
-    CHECK(lateMeta->superClass() == gAppleParent);
-    CHECK(lateMeta->getClassSize() == 0x600);
+    CHECK(registerClass() == Registration::Ready);
+    CHECK(registeredMeta() != nullptr && registeredMeta() == gRegistered);
+    CHECK(registerClass() == Registration::Ready);
+    CHECK(streq(registeredMeta()->getName(), "Tb371fcAppleSMC"));
+    CHECK(registeredMeta()->getSuperClass() == gAppleParent);
+    CHECK(registeredMeta()->getClassSize() == 0x600);
     CHECK(sizeof(Tb371fcAppleSMC) == 0x600);
     CHECK(!gUnexpectedAppleMeta);
     const OSSymbol *lookup = OSSymbol::withCString("AppleSMC");
     CHECK(OSMetaClass::getMetaClassWithName(lookup) == gAppleParent);
     lookup->release();
-    CHECK(gKextLoadCalls == 120 + 3);
-    CHECK(gPostModLoadCalls == 3);
+    CHECK(gPostModLoadCalls == 6 && gPlacements == 1 && gAppleParent->pins == 1);
 
     // 4. publishService attaches, starts via IOService::start (not RTBuddy AppleSMC::start), and registers.
+    IOService::canSetProperty = false;
+    bindingLoop(nullptr, 0);
+    checkBinding("binding=publish_failed");
+    CHECK(IOService::registeredService == nullptr && gFamilyStartCalls == 0);
+    IOService::canSetProperty = true;
     IOService::canAttach = false;
     bindingLoop(nullptr, 0);
     checkBinding("binding=publish_failed");
@@ -839,7 +914,7 @@ int main() {
     checkBinding("binding=submitted");
     auto *svc = static_cast<Tb371fcAppleSMC *>(IOService::registeredService);
     CHECK(svc != nullptr);
-    CHECK(svc->getMetaClass() == lateMeta);
+    CHECK(svc->getMetaClass() == registeredMeta());
     CHECK(svc->attached_ && svc->registered_);
     CHECK(gFamilyStartCalls == 2);
     const char *ucClass = svc->prop("IOUserClientClass");
@@ -1002,6 +1077,8 @@ int main() {
                  "-I", str(root), "-I", str(SMC_DIR), str(harness), "-o", str(binary)],
                 check=True,
             )
+            partial = subprocess.run([str(binary), "partial-registration"], capture_output=True, text=True)
+            self.assertEqual(partial.returncode, 0, partial.stdout + "\n" + partial.stderr)
             res = subprocess.run([str(binary)], capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stdout + "\n" + res.stderr)
             self.assertIn("PASS: Tb371fcAppleSMC host C++17 binding harness", res.stdout)
