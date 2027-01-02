@@ -9,11 +9,11 @@ Updated on 2027-01-03.
 | Panel, GPU, backlight | `drm/msm`, `0008` KTZ8866 | Tablet. GPU copy, [120 Hz AppKit callbacks](ROUTE_A_MACOS_METAL_BUNDLE.md#paired-refresh-measurements-on-owner-smc-06) and [backlight sleep and wake](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-07) observed. | Measure distinct displayed frames, repeat the high-refresh test and check slider response |
 | Touch | `0023` NT36523 | The controller works on the tablet. Its events did not reach WindowServer until two missing parts were found in QEMU (2026-12-31, see "Touch, keys and pen reach nobody" in the bundle document) | A tap and a stroke on the tablet |
 | Pen | `0023`, `0069` | Written: position, pressure, tilt, both buttons as a HID digitizer; fingers are ignored while the pen is near. On the tablet the pen did nothing (2027-01-01): the controller reported valid frames without a pen. The driver had never sent the host command that Linux sends after every download (`0x7b`, on, generation 1: `tb371fc_pen_version=1`). With it the pen moves the pointer and drags on the tablet, but at the wrong place: the driver took 20 units a pixel (`novatek,stylus-resol-double`) where the controller has the 10 of `novatek,super-resolution`, which comes first in the Linux driver. So the pointer went half the way. With the right scale the owner reports the pen as fixed on the tablet (2027-01-02 local time); pressure and tilt have not been looked at there yet. At more than 120 Hz the controller stays in mode 1 | The app Pen Pad (`package/MacPenPad`) shows pressure and tilt; `kern.tb_input="w …"` moves a pen in QEMU. Then the tablet |
-| Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet. [Intermittent report descriptor timeout](#keyboard-cover-initialization) prevented publication on 3 of 11 boots. | Verify RESET completion, a physical key and touchpad gestures |
+| Keyboard cover, touchpad | `i2c-hid`, `0060` | Tablet. [Report descriptor timeout](#keyboard-cover-initialization) on one of two `owner-smc-09` boots. Both received RESET completion. | Verify FIFO recovery, a physical key and touchpad gestures |
 | Volume keys, battery, clock, CPU speed, microSD | PMIC, MM8013, RTC, EPSS, `sdhci-msm` | Tablet. `owner-smc-01` reports gauge and temperature data. Writable APFS Data and 100 MHz interrupt-driven SD reads work. [Orderly reboot checks](ROUTE_A_MICROSD_ROOTFS.md#warm-handoff-and-power-off-on-tb371fc-2027-01-02) | Clock offset, physical supply and signalling transitions during shutdown |
 | USB network | CDC-ECM gadget | Tablet. With `owner-smc-03`, macOS downloaded a 1,422,258-byte archive over IPv6 link-local TCP bound to `en1` alongside the USB console. Archive and executable digests matched, both signatures verified and the [Sosetta benchmark](https://github.com/cyjin-yl/sosetta/blob/48394c7424da99cfe547061aa80473d176db2076/docs/TRANSPARENT_RUNTIME.md#tb371fc-running-macos-273) ran. QEMU also configured DHCP and DNS. | Repeat across physical unplug and reconnect |
-| Wi-Fi | `ath11k` QCA6390 | Tablet. macOS reports Wi-Fi on `en2`. The new relay recovers after a radio cycle and the updated root obtains a default route. Two boots each logged three successful disassociation requests before stabilizing. | Identify the cause of the startup disassociations and test the Settings interface |
-| Power key, sleep | `pm8941-pwrkey`, `s2idle` | Power key: backlight off and on, touches ignored in the dark (QEMU, 2026-12-31). macOS's display sleep switches the light off; the key or a touch wakes the display, and the lock screen can be unlocked (QEMU, 2026-12-31). No sleep of the machine: nothing could wake it | PSCI suspend with the key as wake source |
+| Wi-Fi | `ath11k` QCA6390 | Tablet. The relay recovered after a radio cycle. Wi-Fi held the default route on `en2` through `owner-smc-07` and `en0` on `owner-smc-08` and both `owner-smc-09` boots. | Identify the cause of the startup disassociations and test the Settings interface |
+| Power key, sleep | `pm8941-pwrkey`, `s2idle` | Tablet. [Display sleep, keyboard wake and normal unlock](ROUTE_A_FULL_ROOT_HANDOFF.md#owner-smc-07) preserved the session. Power key and suppression of touches in the dark tested in QEMU. | Whole-machine suspend with a verified wake source, then lid close and reopen |
 | Charging | `0007` PM8150B charger | Written: charging stops when the battery is too hot, too cold or too full, and the input limit follows the source's Type-C resistor up to 3 A (`Charging.h`). Host test only | QEMU, then the tablet; USB PD contracts, watchdog |
 | Bluetooth | `hci_uart` QCA6390, UART6 | Tablet. On `owner-smc-07` the controller [accepted the initial scan and subsequent restarts](#qca6390-scan-enable-on-the-tablet). The same daemon remained active through display sleep and wake. | Pair a peripheral, use its profile and verify reconnect |
 | Cover switch | `0081`, `0082` | Written; protocol tested against a made-up DSP only (`package/MacSensors`) | The tablet's sensor files in the root; sleep on closing, once the machine can sleep |
@@ -100,8 +100,24 @@ RESET completion, records the pending count, and retries a descriptor
 timeout at most twice if SE13 is idle and both FIFOs are empty. The
 [host replay](../tests/test_route_a_tb371fc_i2c.py) includes pending
 input before the sentinel, a quiet or stuck line, a malformed report,
-repeated timeouts and a busy controller. The association between pending
-input and a timeout still needs a physical comparison.
+repeated timeouts and a busy controller.
+
+`owner-smc-08` read all 604 bytes. The two `owner-smc-09` starts with
+`62e3577` both took 8 ms to see the RESET sentinel after one pending
+input. The one-shot boot read 604 bytes, reported 32-byte input and
+published the keyboard and touchpad. The saved entry returned `-6` and
+zero descriptor bytes. Its first timeout reported an inactive SE13
+master, 16 words in the receive FIFO and an empty transmit FIFO. Both
+cover devices were absent from IORegistry. The pending count alone
+cannot predict the timeout.
+
+`afd8955` accepts at most 16 residual words from a stopped master with
+an empty transmit FIFO. It checks that the count drops by one after
+every read and rechecks both FIFOs and the master before retrying the
+whole descriptor from byte zero. The total remains bounded at three
+attempts. The host tests include the observed 16-word state and reject
+unexpected count changes or new activity. A tablet run must check for
+a complete descriptor, both devices in IORegistry and actual input.
 
 ## Interrupts
 

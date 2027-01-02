@@ -125,6 +125,56 @@ their respective Data paths by device and inode. Following `..` from
 each returned the corresponding parent on the system volume.
 The user `ctkd` job still reported signal 6 at run 16.
 
+### Compare empty keychain queries
+
+Build [dp_empty](../scripts/route_a_dp_empty.c) with the macOS SDK. Run
+it without arguments in the logged-in user's session. Each run generates
+one random UUID and uses it for both the service and account of a
+`kSecClassGenericPassword` query. The two calls to
+`SecItemCopyMatching(query, NULL)` differ only in
+`kSecUseDataProtectionKeychain`. Both limit the match to one item, disable
+authentication UI and request no result fields. The program prints only
+the selector and numeric status.
+
+```sh
+probe_dir=$(mktemp -d)
+xcrun clang -arch arm64 -mmacosx-version-min=27.0 -O2 \
+  scripts/route_a_dp_empty.c -framework CoreFoundation -framework Security \
+  -o "$probe_dir/dp_empty"
+codesign --verify --strict "$probe_dir/dp_empty"
+rc=0
+"$probe_dir/dp_empty" || rc=$?
+printf 'exit=%d\n' "$rc"
+```
+
+On 2027-01-03 (UTC+8) two runs on the same `owner-smc-09` saved-entry
+boot returned the expected `errSecItemNotFound` for each selector.
+Both ran as the logged-in user. The console session was locked for the
+first run and unlocked for the second. Each invocation generated a fresh
+UUID and produced the same two status lines and exit code.
+
+```text
+dp=0 status=-25300
+dp=1 status=-25300
+exit=0
+```
+
+Exit bits 1 and 2 flag an unexpected status for `dp=0` and `dp=1`,
+respectively. Exit 64 rejects arguments, root or mismatched real and
+effective user IDs. Exit 124 indicates a 15-second per-call timeout and
+125 a setup failure. This checks only how the two empty queries complete.
+Access to stored items, key generation and account sign-in require separate
+evidence. On this boot the user `ctkd` job still reported signal 6 after
+17 runs.
+
+The tested arm64 executable had SHA-256
+`0e8a0ab6d41a966413cdd14da370df0048c11d69fbd5382a1dd74dae73718782`.
+
+| Capture | SHA-256 |
+|---|---|
+| Locked | `6f35819298176f18e0b50b0054eb0cc159bd75e0939421dd79439dea03a8f0a9` |
+| Unlocked, UID 501 | `434ba09784aa87a2cf6bd726be0efaea087f184bf21c8f8c51d66125a63f91fe` |
+
 ### Volume registration and bookmarks
 
 Build the [read-only probe](../scripts/route_a_volume_check.m) with the
@@ -225,8 +275,12 @@ bookmarks. Run the same build on a reference Mac for comparison.
 ```sh
 for volume in root data
 do
-  "$probe" root-first "$volume"
-  "$probe" child-first "$volume"
+  for order in root-first child-first
+  do
+    rc=0
+    "$probe" "$order" "$volume" || rc=$?
+    printf 'order=%s volume=%s exit=%d\n' "$order" "$volume" "$rc"
+  done
 done
 ```
 
@@ -239,6 +293,33 @@ isolates the path-to-reference conversion. A difference by order suggests
 first-use state. A failure shared by a reference Mac weakens the case for
 a TB371FC-specific mount issue. `-50` alone cannot establish a duplicate mount.
 Exit 1 flags a failed call or object comparison. Inspect `stale` separately.
+
+#### Volume root controls on owner-smc-09
+
+On 2027-01-03 (UTC+8), all four locked-session processes reached
+`stage=done rc=1`. Each made four direct `FSPathMakeRef` calls on its
+volume root. Both original calls, the directory output variant and the
+final `/.` variant returned `-50` in every process.
+
+| Volume | First lookup | Direct calls returning `-50` | Child `same` | Parent `same` | Returned root (hex device, decimal inode) |
+|---|---|---:|---:|---:|---|
+| `/` | `root-first` | 4/4 | 1 | 1 | `1000002:2` |
+| `/` | `child-first` | 4/4 | 1 | 1 | `1000002:2` |
+| `/System/Volumes/Data` | `root-first` | 4/4 | 1 | 1 | `1000005:2` |
+| `/System/Volumes/Data` | `child-first` | 4/4 | 1 | 1 | `1000005:2` |
+
+All four processes reported `same_volume=1` for the `System` directory.
+`FSGetCatalogInfo` supplied each parent reference and `FSRefMakePath`
+resolved it to the correct root.
+The 16 direct failures account for all four exit codes. The observed failure
+is specific to obtaining the reference from the root path in these tests.
+The link to the `ctkd` abort remains open. Running the same four commands
+on a reference Mac with the same OS build would test whether the legacy API
+also returns `-50` there.
+
+Source `fa9cc93` produced the tested arm64 executable with SHA-256
+`63893e73d19a1b916d65d7f16a5efa055d038dc9643f072cbf37a2a5115f7c64`. The capture had SHA-256
+`48d2f646ccf1452c0969b158de1a748bae51df9f5eae3abed56599fda64ba393`.
 
 ### Planned
 

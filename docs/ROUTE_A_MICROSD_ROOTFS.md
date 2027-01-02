@@ -344,3 +344,24 @@ VDD, matched the full v83 digest and returned four zero error counters.
 The first observed successful release confirms the two RPMh completions.
 Pin voltage through the transition and a separate cold power-off test
 remain open.
+
+Three more recovery restarts and one orderly return each from
+`owner-smc-08` and `owner-smc-09` raised the total to 30 successful
+first probes. All five negotiated SDR50 at 100 MHz, 4-bit, 1.80 V
+signalling and 2.9–3.0 V VDD with caps `0x4047020f`. The complete
+38,699,008-byte reference matched each time. Both CRC counters and
+both timeout counters stayed at zero.
+
+| Outgoing Darwin build | Both RPMh releases acknowledged at Darwin uptime (s) | First card detection at Linux uptime (s) |
+|---|---:|---:|
+| `owner-smc-07` | 1014.661 | 1.947809 |
+| `owner-smc-08` | 1043.011 | 2.033980 |
+| `owner-smc-09` one-shot | 249.238 | 2.063515 |
+
+The next recovery restart after changing the saved menu entry found
+the card at 2.071370 s. UniXNU counted one missing command completion
+on startup of `owner-smc-08`, one on the first `owner-smc-09` start
+and two on its saved-entry start. These counts are independent of
+Linux's error counters. Only the three rows above have direct evidence
+of both releases. The unexpected `owner-smc-06` reset contributes one
+first probe only.
