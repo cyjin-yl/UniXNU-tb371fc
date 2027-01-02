@@ -4569,6 +4569,14 @@
       "sha256": "4e216818e99fd03921a6d7b5aad6d94b11c010ceb84043a22af993d1f10626db"
     },
     {
+      "path": "scripts/route_a_dp_empty.c",
+      "component": "route-a-macos",
+      "source": "Project-owned status-only Security.framework probe using a fresh random service and account pair.",
+      "validation": "Crater arm64 macOS rebuild matched the tested executable byte for byte. All 9 signature pages and 8 synthetic cases passed. Both empty queries returned -25300 on owner-smc-09. See docs/ROUTE_A_NPU_AND_APP_STORE.md.",
+      "bytes": 2017,
+      "sha256": "71936d13fdc230b0eaede75aff4a22e45d8b7d1dd9b7293a2dfb8f7faa63ecc6"
+    },
+    {
       "path": "scripts/route_a_key_check.c",
       "component": "route-a-macos",
       "source": "Project-owned source.",
@@ -4807,9 +4815,9 @@
         "previous_bytes": 10406,
         "previous_sha256": "d6f0b2a12086a73a00ad87f02987f47553b49f9d1d59f66b689a3e4c1de6fba0",
         "reason": "Isolate direct volume root conversion from parent lookup and first-use ordering.",
-        "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. The new controls await native execution."
+        "validation": "Two byte-identical arm64 macOS builds, all 13 signature pages verified and 91 synthetic logic checks. On owner-smc-09 all 16 direct root conversions returned -50. All four same-volume child and parent round trips preserved object identity."
       },
-      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands and owner-smc-08 results with the previous revision.",
+      "validation": "See docs/ROUTE_A_NPU_AND_APP_STORE.md for SDK commands, owner-smc-08 results with the previous revision and owner-smc-09 root controls with fa9cc93.",
       "bytes": 13870,
       "sha256": "a830a34992fb69b560109ef473dc33e29681f15ea36907163b4638cef91ca4f1"
     },
@@ -8565,5 +8573,5 @@
       "component": "route-a-macos"
     }
   ],
-  "file_count": 1005
+  "file_count": 1006
 }
