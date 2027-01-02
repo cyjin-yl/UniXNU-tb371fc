@@ -346,6 +346,20 @@ WindowServer hands the display service a half float frame of 2944x1840 (43 MB, u
 
 When the pointer and the background both change, the processor composites the pointer patch. The GPU copies the area around it in up to four rectangles. These copies share one ring submission and completion fence. Each rectangle keeps its own indirect buffer (IB), waits and cache flush. The caller waits for the entire batch before reusing the command page. A rejected rectangle prevents submission of the entire batch. The host test in `tests/test_route_a_native_adreno_scanout.py` checks the command bytes, submission count and late-fence handling with a mock ring. It does not measure GPU time or panel cadence.
 
+On the physical tablet `owner-smc-04` copied 794 of 798 swaps on the
+GPU in one startup sample. Four swaps had identical content. The driver
+reported 4,584 ms of cumulative copy time, zero late copies and zero
+patch geometry fallbacks. That kernel waited 200 µs between fence polls.
+
+The subsequent `scanoutWait` change uses the board's existing `naIdle`
+callback after a pending fence. The waiter drops the GPU lock first.
+When the thread can sleep and SPI 300 is attached, a GPU interrupt can
+wake it before the 100 µs timeout. An unrelated interrupt simply leads
+to another poll. Nonblocking contexts use the board's short delay.
+Clocks without an idle callback retain the original delay. The mock
+ring test exercises unrelated wakes, a stopped wait, late completion
+and reuse of the command page. A comparison on the tablet is pending.
+
 The compositor needs unscaled overlays and a background under the entire
 visible pointer patch. If either check fails, the display now goes directly
 to the ordinary layer path. Previously it could copy around the pointer,

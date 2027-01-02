@@ -103,11 +103,25 @@ struct Vm {
 } vm;
 struct Clock {
     int cookie;
-    uint64_t now_us(int) {static uint64_t t; return t+=10000001;}
+    int (*idle)(int)=nullptr;
+    uint64_t step=10000001;
+    uint64_t now_us(int) {static uint64_t t; return t+=step;}
 };
-static void IOLockLock(int) {}
-static void IOLockUnlock(int) {}
-static void delay_for_interval(int,int) {assert(false);}
+static bool locked, stopWait;
+static unsigned pauses, delays, retirements;
+static void IOLockLock(int) {assert(!locked); locked=true;}
+static void IOLockUnlock(int) {assert(locked); locked=false;}
+static void delay_for_interval(int n,int unit) {
+    assert(!locked && n==200 && unit==1000);
+    ++delays;
+    late=false;
+}
+static int waitForInterrupt(int cookie) {
+    assert(!locked && cookie==42);
+    ++pauses;
+    if (pauses==2) late=false;  // first wake belongs to another job
+    return stopWait;
+}
 struct NativeAdrenoSubmitBuffer {uint64_t handle,iova; size_t bytes;};
 struct Ring {
     NativeAdrenoSubmitBuffer ibs[4];
@@ -121,10 +135,10 @@ struct Ring {
     }
     IOReturn observeFence(uint32_t fence,Clock *,int) {
         ++waits;
-        assert(fence==submits);
+        assert(locked && fence==submits);
         return late?kIOReturnTimeout:kIOReturnSuccess;
     }
-    void retireCompleted() {}
+    void retireCompleted() {assert(locked && !late); ++retirements;}
 } ring;
 struct {bool published; int lock; unsigned output_bits; Vm *vm; Ring *submit; Clock clock;} g={true,0,40,&vm,&ring,{}};
 """ + gpu[begin:gpu.index("/* The GPU stopped for good", begin)] + r"""
@@ -296,6 +310,20 @@ int main() {
     late=false;
     assert(!display.engineCopy(&layer,layer.size,64,512,64,32,0x42475241,src,dst,false));
     assert(submits==5 && waits==7 && !gScanout.late);
+    assert(!delays && !pauses);
+    const unsigned retired=retirements;
+    g.clock={42,waitForInterrupt,100};
+    late=true;
+    assert(!scanoutWait(submits,g.clock.now_us(42)));
+    assert(pauses==2 && waits==10 && retirements==retired+1 && !delays);
+    late=true;
+    stopWait=true;
+    assert(display.engineCopy(&layer,layer.size,64,512,64,32,0x42475241,src,dst,false)==kIOReturnTimeout);
+    assert(gScanout.late==6 && pauses==3 && retirements==retired+1);
+    g.clock.idle=nullptr;
+    assert(!display.engineCopy(&layer,layer.size,64,512,64,32,0x42475241,src,dst,false));
+    assert(!gScanout.late && delays==1 && submits==7 && retirements==retired+3);
+    g.clock={};
     gScanout={};
     test_patch_fallback();
     return 0;

@@ -876,7 +876,13 @@ static IOReturn scanoutWait(uint32_t fence,uint64_t began)
         if(!status)(void)g.submit->retireCompleted();
         IOLockUnlock(g.lock);
         if(status!=kIOReturnTimeout || g.clock.now_us(g.clock.cookie)-began>ScanoutTimeoutUs)return status;
-        delay_for_interval(200,1000);
+        /* Share the ring's IRQ wait with client fence waits. A wake can
+         * belong to another job, so always poll this fence again before retiring. */
+        if(g.clock.idle) {
+            if(g.clock.idle(g.clock.cookie))return kIOReturnTimeout;
+        } else {
+            delay_for_interval(200,1000);
+        }
     }
 }
 extern "C" {
